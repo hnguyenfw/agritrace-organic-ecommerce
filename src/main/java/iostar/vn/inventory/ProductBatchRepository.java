@@ -59,6 +59,18 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
 	);
 
 	@Query("""
+			SELECT b.id FROM ProductBatch b
+			WHERE b.sku.id IN :skuIds
+			  AND b.status = :status
+			  AND b.onHandQty > b.reservedQty
+			ORDER BY b.id ASC
+			""")
+	List<Long> findAvailableIdsBySkuIdsAndStatus(
+			@Param("skuIds") Collection<Long> skuIds,
+			@Param("status") BatchStatus status
+	);
+
+	@Query("""
 			SELECT b FROM ProductBatch b
 			JOIN FETCH b.sku s
 			JOIN FETCH s.product p

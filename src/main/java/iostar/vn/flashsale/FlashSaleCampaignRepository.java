@@ -24,6 +24,20 @@ public interface FlashSaleCampaignRepository extends JpaRepository<FlashSaleCamp
 
 	Optional<FlashSaleCampaign> findByBatchIdAndActiveTrue(Long batchId);
 
+	record FlashSaleCheckoutRef(Long campaignId, Long batchId, Long skuId, long salePriceVnd) {
+	}
+
+	@Query("""
+			SELECT new iostar.vn.flashsale.FlashSaleCampaignRepository$FlashSaleCheckoutRef(
+				c.id, b.id, s.id, c.salePriceVnd
+			)
+			FROM FlashSaleCampaign c
+			JOIN c.batch b
+			JOIN b.sku s
+			WHERE c.id = :id
+			""")
+	Optional<FlashSaleCheckoutRef> findCheckoutRefById(@Param("id") Long id);
+
 	@Query("""
 			SELECT c FROM FlashSaleCampaign c
 			JOIN FETCH c.batch b
