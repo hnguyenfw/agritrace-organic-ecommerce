@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Flash Sale cận hạn</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="bg-mint-soft page-section">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Vị trí trang">
+        <a th:href="@{/}">Trang chủ</a>
+        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <span aria-current="page">Flash Sale</span>
+      </nav>
+
+      <div class="mb-6">
+        <p class="eyebrow" style="color:#c9682e">Giảm lãng phí thực phẩm · Tiết kiệm mỗi ngày</p>
+        <h1 class="section-title">Flash Sale nông sản cận hạn</h1>
+        <p class="section-subtitle">
+          Tất cả suất Flash Sale đều gắn trực tiếp với lô hàng cận hạn đã kiểm tra BR-175, có mã QR truy xuất minh bạch và giới hạn số lượng mỗi khách hàng.
+        </p>
+      </div>
+
+      <div class="empty-state" th:if="${#lists.isEmpty(campaigns)}">
+        <span class="empty-state-icon"><svg th:replace="~{fragments/icons :: clock(26)}"></svg></span>
+        <p class="fw-bold" style="margin:0">Hiện chưa có chương trình Flash Sale nào đang diễn ra</p>
+        <p class="text-sm text-soft mt-2">Hãy khám phá các sản phẩm tươi mới trong gian hàng AgriTrace nhé.</p>
+        <a th:href="@{/san-pham}" class="btn btn-primary btn-sm mt-3">Xem sản phẩm</a>
+      </div>
+
+      <div class="product-grid" th:if="${!#lists.isEmpty(campaigns)}">
+        <article class="product-card" th:each="fs : ${campaigns}"
+                 th:with="avail=${flashSaleService.getSaleAvailable(fs, fs.batch)}, sku=${fs.batch.sku}, prod=${fs.batch.sku.product}">
+          <a th:href="@{'/san-pham/' + ${prod.slug}}" class="product-media">
+            <img th:if="${prod.primaryImageUrl != null}" th:src="${prod.primaryImageUrl}" th:alt="${prod.name}" loading="lazy" />
+            <svg th:if="${prod.primaryImageUrl == null}" th:replace="~{fragments/icons :: leaf(36)}"></svg>
+            <span class="product-tag flash" th:text="'−' + ${fs.discountPercent} + '%'">−30%</span>
+          </a>
+          <div class="product-body">
+            <span class="product-farm">
+              <svg th:replace="~{fragments/icons :: clock(13)}"></svg>
+              HSD: <span th:text="${#temporals.format(fs.batch.expiryDate, 'dd/MM/yyyy')}">01/01/2027</span>
+            </span>
+            <h2 class="product-name">
+              <a th:href="@{'/san-pham/' + ${prod.slug}}" th:text="${prod.name}">Tên sản phẩm</a>
+            </h2>
+            <p class="text-xs text-soft mt-1" style="margin-bottom:0">
+              <span th:text="${sku.variantName}">Quy cách</span> · Lô <strong class="code-mono" th:text="${fs.batch.batchCode}">LOT</strong>
+            </p>
+            <p class="text-xs mt-1" style="margin-bottom:0;color:#8f5611">
+              Tối đa <strong th:text="${fs.maxQtyPerUser}">2</strong> <span th:text="${sku.unit}">gói</span> / khách · Còn <strong th:text="${avail}">5</strong> suất
+            </p>
+            <div class="product-price-row">
+              <div>
+                <span class="price-flash" th:text="${#numbers.formatInteger(fs.salePriceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+                <span class="price-old" th:text="${#numbers.formatInteger(sku.priceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+              </div>
+              <button type="button" class="btn btn-peach btn-sm" data-quick-add
+                      th:disabled="${avail <= 0}"
+                      th:attr="data-sku-id=${sku.id},data-sale-type='FLASH_SALE',data-flash-sale-id=${fs.id},data-qty=1,data-price=${fs.salePriceVnd},data-product-name=${prod.name},data-variant-name=${sku.variantName},data-unit=${sku.unit},data-image-url=${prod.primaryImageUrl ?: '/images/products/agri_rice_st25_1797776546878.jpg'},data-product-slug=${prod.slug},data-delivery-group=${prod.deliveryGroup.name()},data-weight-grams=${sku.weightGrams}">
+                Thêm nhanh
+              </button>
+            </div>
+            <a th:href="@{'/truy-xuat/' + ${fs.batch.qrToken}}" class="text-xs fw-bold mt-2 flex items-center gap-1" style="color:#276b54">
+              <svg th:replace="~{fragments/icons :: qr(14)}"></svg>
+              Xem hồ sơ QR lô hàng
+            </a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

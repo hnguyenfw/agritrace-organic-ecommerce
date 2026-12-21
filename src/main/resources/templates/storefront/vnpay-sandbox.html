@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Mô phỏng thanh toán VNPay</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="bg-mint-soft page-section">
+    <div class="container" style="max-width:720px">
+      <div class="card">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <p class="eyebrow" style="margin-bottom:4px">agritrace.vnpay.mode=simulator</p>
+            <h1 class="font-display" style="margin:0;font-size:1.85rem">Cổng mô phỏng VNPay Sandbox</h1>
+          </div>
+          <span class="badge badge-warn">Chế độ Simulator</span>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="checkout-grid-2 text-sm">
+          <div>
+            <div class="text-soft">Mã đơn hàng</div>
+            <strong class="code-mono" th:text="${order.orderCode}">AT-001</strong>
+          </div>
+          <div>
+            <div class="text-soft">Mã giao dịch (vnp_TxnRef)</div>
+            <strong class="code-mono" th:text="${txn.txnRef}">VNP001</strong>
+          </div>
+          <div>
+            <div class="text-soft">Số tiền thanh toán</div>
+            <strong style="font-size:18px;color:#174b3b" th:text="${#numbers.formatInteger(txn.amountVnd, 1, 'POINT')} + 'đ'">0đ</strong>
+          </div>
+          <div>
+            <div class="text-soft">Chữ ký HMAC-SHA512 yêu cầu</div>
+            <span class="badge" th:classappend="${signatureValid} ? 'badge-safe' : 'badge-danger'"
+                  th:text="${signatureValid} ? 'Hợp lệ' : 'Không hợp lệ'">Hợp lệ</span>
+          </div>
+        </div>
+
+        <p class="text-sm text-muted mt-4" style="margin-bottom:0">
+          Chọn 1 trong 5 kịch bản kiểm thử bên dưới để mô phỏng phản hồi VNPay (IPN, Return URL, QueryDR &amp; Đối soát):
+        </p>
+
+        <div class="sim-grid">
+          <!-- Button 1 -->
+          <form th:action="@{/sandbox/vnpay/action}" method="post">
+            <input type="hidden" name="txnRef" th:value="${txn.txnRef}" />
+            <input type="hidden" name="action" value="SUCCESS_IPN_AND_RETURN" />
+            <button type="submit" class="sim-btn success">
+              <span>1. Thanh toán thành công (IPN + Return)</span>
+              <span class="badge badge-safe">00 / 00</span>
+            </button>
+          </form>
+
+          <!-- Button 2 -->
+          <form th:action="@{/sandbox/vnpay/action}" method="post">
+            <input type="hidden" name="txnRef" th:value="${txn.txnRef}" />
+            <input type="hidden" name="action" value="SUCCESS_DELAYED_IPN" />
+            <button type="submit" class="sim-btn warn">
+              <span>2. Thành công nhưng trễ IPN (chỉ Return → &ldquo;Đang xác minh thanh toán&rdquo;)</span>
+              <span class="badge badge-warn">Delayed IPN</span>
+            </button>
+          </form>
+
+          <!-- Button 3 -->
+          <form th:action="@{/sandbox/vnpay/action}" method="post">
+            <input type="hidden" name="txnRef" th:value="${txn.txnRef}" />
+            <input type="hidden" name="action" value="CUSTOMER_CANCEL" />
+            <button type="submit" class="sim-btn danger">
+              <span>3. Khách hủy / thanh toán thất bại (nhả tồn kho)</span>
+              <span class="badge badge-danger">24 / 02</span>
+            </button>
+          </form>
+
+          <!-- Button 4 -->
+          <form th:action="@{/sandbox/vnpay/action}" method="post">
+            <input type="hidden" name="txnRef" th:value="${txn.txnRef}" />
+            <input type="hidden" name="action" value="ABANDON_FOR_QUERYDR" />
+            <button type="submit" class="sim-btn">
+              <span>4. Bỏ dở không thanh toán (giữ INITIATED để test QueryDR)</span>
+              <span class="badge badge-muted">QueryDR</span>
+            </button>
+          </form>
+
+          <!-- Button 5 -->
+          <form th:action="@{/sandbox/vnpay/action}" method="post" style="display:grid;gap:8px">
+            <input type="hidden" name="txnRef" th:value="${txn.txnRef}" />
+            <input type="hidden" name="action" value="SIM_QUERYDR_FAULT" />
+            <div class="sim-btn danger" style="cursor:default;flex-wrap:wrap">
+              <div>
+                <div>5. Giả lập lỗi mạng / lệch số tiền QueryDR (test /admin/doi-soat)</div>
+                <div class="text-xs text-soft mt-1" style="font-weight:500">Chọn kiểu lỗi để gán cho giao dịch này:</div>
+              </div>
+              <div class="flex gap-2 flex-wrap">
+                <button type="submit" name="faultType" value="SIM_NETWORK_ERROR" class="btn btn-danger btn-sm">Lỗi mạng</button>
+                <button type="submit" name="faultType" value="SIM_AMOUNT_MISMATCH" class="btn btn-danger-outline btn-sm">Lệch tiền</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

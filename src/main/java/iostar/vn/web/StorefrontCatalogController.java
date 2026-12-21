@@ -1,0 +1,208 @@
+package iostar.vn.web;
+
+import iostar.vn.auth.CustomUserDetails;
+import iostar.vn.catalog.CatalogService;
+import iostar.vn.catalog.Category;
+import iostar.vn.catalog.DeliveryGroup;
+import iostar.vn.catalog.Product;
+import iostar.vn.catalog.ProductImage;
+import iostar.vn.catalog.ProductSku;
+import iostar.vn.catalog.ProductSkuRepository;
+import iostar.vn.catalog.ProductStatus;
+import iostar.vn.common.ApiResponse;
+import iostar.vn.common.BusinessException;
+import iostar.vn.flashsale.FlashSaleCampaign;
+import iostar.vn.flashsale.FlashSaleService;
+import iostar.vn.inventory.InventoryService;
+import iostar.vn.order.FefoOrderService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Controller
+@RequiredArgsConstructor
+public class StorefrontCatalogController {
+
+	private final CatalogService catalogService;
+	private final ProductSkuRepository productSkuRepository;
+	private final InventoryService inventoryService;
+	private final FlashSaleService flashSaleService;
+	private final FefoOrderService fefoOrderService;
+
+	@GetMapping("/")
+	public String home(Model model) {
+		List<Category> categories = catalogService.listCategories(true);
+		List<CatalogService.ProductCardView> allCards = loadProductCards(null, null, null, null, null, false);
+		List<CatalogService.ProductCardView> featuredCards = allCards.stream().limit(8).toList();
+		List<FlashSaleCampaign> flashSales = flashSaleService.findActiveCampaignsForStorefront()
+				.stream().limit(4).toList();
+
+		model.addAttribute("categories", categories);
+		model.addAttribute("featuredProducts", featuredCards);
+		model.addAttribute("flashSales", flashSales);
+		model.addAttribute("flashSaleService", flashSaleService);
+		return "storefront/home";
+	}
+
+	@GetMapping("/san-pham")
+	public String catalog(
+			@RequestParam(required = false) String q,
+			@RequestParam(required = false) String category,
+			@RequestParam(required = false) DeliveryGroup group,
+			@RequestParam(required = false) Long minPrice,
+			@RequestParam(required = false) Long maxPrice,
+			@RequestParam(required = false, defaultValue = "false") boolean inStockOnly,
+			Model model
+	) {
+		List<Category> categories = catalogService.listCategories(true);
+		List<CatalogService.ProductCardView> products = loadProductCards(
+				q, category, group, minPrice, maxPrice, inStockOnly);
+
+		model.addAttribute("categories", categories);
+		model.addAttribute("products", products);
+		model.addAttribute("q", q);
+		model.addAttribute("selectedCategory", category);
+		model.addAttribute("selectedGroup", group);
+		model.addAttribute("minPrice", minPrice);
+		model.addAttribute("maxPrice", maxPrice);
+		model.addAttribute("inStockOnly", inStockOnly);
+		model.addAttribute("deliveryGroups", DeliveryGroup.values());
+		return "storefront/catalog";
+	}
+
+	@GetMapping("/danh-muc/{slug}")
+	public String categoryPage(@PathVariable String slug, Model model) {
+		List<Category> categories = catalogService.listCategories(true);
+		Category matched = categories.stream()
+				.filter(c -> c.getSlug().equalsIgnoreCase(slug))
+				.findFirst()
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy danh mục"));
+
+		List<CatalogService.ProductCardView> products = loadProductCards(null, matched.getSlug(), null, null, null, false);
+		model.addAttribute("categories", categories);
+		model.addAttribute("currentCategory", matched);
+		model.addAttribute("selectedCategory", matched.getSlug());
+		model.addAttribute("products", products);
+		model.addAttribute("inStockOnly", false);
+		model.addAttribute("deliveryGroups", DeliveryGroup.values());
+		return "storefront/catalog";
+	}
+
+	@GetMapping("/san-pham/{slug}")
+	public String productDetail(@PathVariable String slug, Model model) {
+		Product product;
+		try {
+			product = catalogService.getProductDetailBySlug(slug);
+		} catch (BusinessException ex) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+		}
+
+		// Task 3 deferred note: return 404 when product is inactive or its category is inactive
+		if (product.getStatus() != ProductStatus.ACTIVE || !product.getCategory().isActive()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Sản phẩm không còn được kinh doanh");
+		}
+
+		List<ProductImage> images = catalogService.listProductImages(product.getId());
+		List<ProductSku> skus = catalogService.listProductSkus(product.getId(), true);
+		List<Long> skuIds = skus.stream().map(ProductSku::getId).toList();
+		Map<Long, Integer> regularAvailableMap = inventoryService.getRegularAvailableMapForSkus(skuIds);
+		List<FlashSaleCampaign> flashSales = flashSaleService.findActiveCampaignsForProduct(product.getId());
+
+		model.addAttribute("product", product);
+		model.addAttribute("images", images);
+		model.addAttribute("skus", skus);
+		model.addAttribute("regularAvailableMap", regularAvailableMap);
+		model.addAttribute("flashSales", flashSales);
+		model.addAttribute("flashSaleService", flashSaleService);
+		return "storefront/product-detail";
+	}
+
+	@GetMapping("/api/products/{id}/availability")
+	@ResponseBody
+	public ResponseEntity<ApiResponse<Map<String, Object>>> productAvailability(
+			@PathVariable Long id,
+			@AuthenticationPrincipal CustomUserDetails principal
+	) {
+		List<ProductSku> skus = catalogService.listProductSkus(id, true);
+		List<Long> skuIds = skus.stream().map(ProductSku::getId).toList();
+		Map<Long, Integer> regularMap = inventoryService.getRegularAvailableMapForSkus(skuIds);
+		List<FlashSaleCampaign> activeFlash = flashSaleService.findActiveCampaignsForProduct(id);
+
+		Long userId = principal != null ? principal.getId() : null;
+		Map<Long, List<Map<String, Object>>> flashBySku = new LinkedHashMap<>();
+		for (FlashSaleCampaign c : activeFlash) {
+			Long skuId = c.getBatch().getSku().getId();
+			int saleAvailable = flashSaleService.getSaleAvailable(c, c.getBatch());
+			int alreadyBought = userId != null ? fefoOrderService.countUserFlashSaleQty(userId, c.getId()) : 0;
+			int userRemaining = Math.max(0, c.getMaxQtyPerUser() - alreadyBought);
+			int selectableMore = Math.max(0, Math.min(saleAvailable, userRemaining));
+
+			Map<String, Object> fsItem = new LinkedHashMap<>();
+			fsItem.put("campaignId", c.getId());
+			fsItem.put("title", c.getTitle());
+			fsItem.put("batchCode", c.getBatch().getBatchCode());
+			fsItem.put("expiryDate", c.getBatch().getExpiryDate() != null ? c.getBatch().getExpiryDate().toString() : "");
+			fsItem.put("discountPercent", c.getDiscountPercent());
+			fsItem.put("salePriceVnd", c.getSalePriceVnd());
+			fsItem.put("saleAvailable", saleAvailable);
+			fsItem.put("maxQtyPerUser", c.getMaxQtyPerUser());
+			fsItem.put("alreadyBought", alreadyBought);
+			fsItem.put("selectableMore", selectableMore);
+			fsItem.put("endAt", c.getEndAt() != null ? c.getEndAt().toString() : "");
+			flashBySku.computeIfAbsent(skuId, ignored -> new ArrayList<>()).add(fsItem);
+		}
+
+		List<Map<String, Object>> skuViews = new ArrayList<>();
+		for (ProductSku sku : skus) {
+			Map<String, Object> sv = new LinkedHashMap<>();
+			sv.put("skuId", sku.getId());
+			sv.put("skuCode", sku.getSkuCode());
+			sv.put("variantName", sku.getVariantName());
+			sv.put("unit", sku.getUnit());
+			sv.put("priceVnd", sku.getPriceVnd());
+			sv.put("compareAtPriceVnd", sku.getCompareAtPriceVnd());
+			sv.put("weightGrams", sku.getWeightGrams());
+			sv.put("regularAvailable", regularMap.getOrDefault(sku.getId(), 0));
+			sv.put("flashSales", flashBySku.getOrDefault(sku.getId(), List.of()));
+			skuViews.add(sv);
+		}
+
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("productId", id);
+		payload.put("asOf", LocalDate.now().toString());
+		payload.put("skus", skuViews);
+		return ResponseEntity.ok(ApiResponse.ok(payload));
+	}
+
+	private List<CatalogService.ProductCardView> loadProductCards(
+			String q,
+			String categorySlug,
+			DeliveryGroup group,
+			Long minPrice,
+			Long maxPrice,
+			boolean inStockOnly
+	) {
+		List<Long> allSkuIds = productSkuRepository.findAll().stream()
+				.filter(ProductSku::isActive)
+				.map(ProductSku::getId)
+				.toList();
+		Map<Long, Integer> availableMap = allSkuIds.isEmpty()
+				? Map.of()
+				: inventoryService.getRegularAvailableMapForSkus(allSkuIds);
+		return catalogService.searchStorefront(q, categorySlug, group, minPrice, maxPrice, inStockOnly, availableMap);
+	}
+}

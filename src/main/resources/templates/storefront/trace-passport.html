@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title th:text="'Truy xuất lô ' + ${passport.batchCode}">Truy xuất QR</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <div class="trace-page-wrap">
+    <nav class="breadcrumb" aria-label="Vị trí trang" style="padding-top:6px">
+      <a th:href="@{/}">Trang chủ</a>
+      <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+      <a th:href="@{/truy-xuat}">Truy xuất QR</a>
+      <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+      <span aria-current="page" class="code-mono" th:text="${passport.batchCode}">LOT</span>
+    </nav>
+
+    <!-- Status Card (mobile-360px optimized) -->
+    <section class="trace-status-card">
+
+      <!-- Prominent Red Warning Banner for EXPIRED or RECALLED -->
+      <div class="trace-warning-banner" role="alert"
+           th:if="${passport.status.name() == 'EXPIRED' or passport.status.name() == 'RECALLED'}">
+        <svg th:replace="~{fragments/icons :: x(24)}"></svg>
+        <div>
+          <div th:if="${passport.status.name() == 'RECALLED'}">
+            CẢNH BÁO THU HỒI: Lô hàng này đã bị THU HỒI — Không sử dụng sản phẩm!
+            <div class="text-sm mt-1" style="font-weight:500" th:if="${passport.recallReason != null}"
+                 th:text="'Lý do: ' + ${passport.recallReason}"></div>
+          </div>
+          <div th:if="${passport.status.name() == 'EXPIRED'}">
+            CẢNH BÁO HẾT HẠN: Lô hàng này đã HẾT HẠN SỬ DỤNG (<span th:text="${#temporals.format(passport.expiryDate, 'dd/MM/yyyy')}">01/01/2027</span>) — Không nên tiêu thụ!
+          </div>
+        </div>
+      </div>
+
+      <div class="trace-header-grid">
+        <div class="trace-product-img">
+          <img th:if="${passport.productImageUrl != null}" th:src="${passport.productImageUrl}" th:alt="${passport.productName}" />
+          <svg th:if="${passport.productImageUrl == null}" th:replace="~{fragments/icons :: leaf(40)}"></svg>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="badge"
+                  th:classappend="${passport.status.name() == 'SAFE'} ? 'badge-safe' : (${passport.status.name() == 'NEAR_EXPIRY'} ? 'badge-near-expiry' : (${passport.status.name() == 'RECALLED' or passport.status.name() == 'EXPIRED'} ? 'badge-danger' : 'badge-muted'))"
+                  th:text="${passport.status.displayName}">An toàn</span>
+            <span class="badge badge-info code-mono" th:text="${passport.batchCode}">BATCH</span>
+          </div>
+
+          <h1 class="font-display mt-2" style="margin-bottom:4px;font-size:clamp(1.45rem,4vw,2rem);line-height:1.2"
+              th:text="${passport.productName}">Tên sản phẩm</h1>
+          <p class="text-sm text-soft" style="margin:0">
+            <span th:text="${passport.variantName}">Quy cách</span> · <span th:text="${passport.unit}">Gói</span>
+            · SKU <span class="code-mono" th:text="${passport.skuCode}">SKU</span>
+          </p>
+
+          <!-- Provenance Label (FR-082) -->
+          <div class="provenance-row">
+            <span class="badge badge-muted">
+              <svg th:replace="~{fragments/icons :: shield(13)}"></svg>
+              <span th:text="${passport.dataSourceLabel}">Thông tin do AgriTrace ghi nhận</span>
+            </span>
+            <span class="badge badge-safe" th:if="${passport.hasCertifiedProofBadge}">
+              <svg th:replace="~{fragments/icons :: check(13)}"></svg>
+              Đã đính kèm bản sao chứng nhận
+            </span>
+          </div>
+        </div>
+
+        <div class="trace-qr-preview">
+          <img th:src="@{'/qr/' + ${passport.qrToken} + '.png?size=220'}" th:alt="'Mã QR ' + ${passport.batchCode}" />
+          <div class="text-xs text-soft mt-1">Quét để chia sẻ</div>
+        </div>
+      </div>
+
+      <div class="trace-meta-grid">
+        <div class="trace-meta-item">
+          <div class="trace-meta-label">Nông trại</div>
+          <div class="trace-meta-value" th:text="${passport.farmName}">Farm</div>
+        </div>
+        <div class="trace-meta-item">
+          <div class="trace-meta-label">Ngày thu hoạch</div>
+          <div class="trace-meta-value" th:text="${#temporals.format(passport.harvestDate, 'dd/MM/yyyy')}">01/01/2027</div>
+        </div>
+        <div class="trace-meta-item">
+          <div class="trace-meta-label">Hạn sử dụng</div>
+          <div class="trace-meta-value" th:text="${#temporals.format(passport.expiryDate, 'dd/MM/yyyy')}">01/01/2027</div>
+        </div>
+        <div class="trace-meta-item">
+          <div class="trace-meta-label">Nhóm bảo quản</div>
+          <div class="trace-meta-value" th:text="${passport.deliveryGroup.displayName}">STANDARD</div>
+        </div>
+      </div>
+
+      <!-- Task 3 deferred CTA: keeps accessible when INACTIVE with alternate CTA -->
+      <div class="flex flex-wrap gap-2 mt-4">
+        <a th:if="${passport.repurchaseActive}"
+           th:href="@{'/san-pham/' + ${passport.repurchaseSlug}}"
+           class="btn btn-primary">
+          Mua lại sản phẩm này
+          <svg th:replace="~{fragments/icons :: arrow(17)}"></svg>
+        </a>
+        <a th:if="${!passport.repurchaseActive}"
+           th:href="@{/san-pham}"
+           class="btn btn-outline">
+          Xem sản phẩm tương tự
+          <svg th:replace="~{fragments/icons :: arrow(17)}"></svg>
+        </a>
+        <a th:href="@{'/qr/' + ${passport.qrToken} + '.png?size=480'}" target="_blank" rel="noopener" class="btn btn-outline">
+          <svg th:replace="~{fragments/icons :: qr(17)}"></svg>
+          Tải ảnh QR
+        </a>
+      </div>
+    </section>
+
+    <!-- Farm & Location Map with text fallback -->
+    <section class="card mt-4">
+      <div class="flex items-center gap-2 mb-3">
+        <svg th:replace="~{fragments/icons :: map(20)}"></svg>
+        <h2 style="margin:0;font-size:18px;font-weight:800">Vùng trồng &amp; địa chỉ nông trại</h2>
+      </div>
+      <p class="text-sm fw-bold" style="margin:0" th:text="${passport.farmName} + ' (' + ${passport.farmCode} + ')'">Farm</p>
+      <p class="text-sm text-muted mt-1" style="margin-bottom:12px"
+         th:text="${passport.farmAddress != null ? passport.farmAddress + (passport.farmProvince != null ? ', ' + passport.farmProvince : '') : (passport.farmProvince ?: 'Việt Nam')}">Địa chỉ</p>
+      <div id="trace-map" class="trace-map-box"
+           th:attr="data-farm-name=${passport.farmName},data-province=${passport.farmProvince ?: ''},data-address=${passport.farmAddress ?: ''}">
+        <div>
+          <strong th:text="${passport.farmName}">Nông trại</strong>
+          <p class="text-sm text-muted mt-1" style="margin:4px 0 0"
+             th:text="${passport.farmAddress ?: (passport.farmProvince ?: 'Thông tin vùng trồng do AgriTrace ghi nhận.')}"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Valid Certifications Only -->
+    <section class="card mt-4">
+      <div class="flex items-center gap-2 mb-3">
+        <svg th:replace="~{fragments/icons :: shield(20)}"></svg>
+        <h2 style="margin:0;font-size:18px;font-weight:800">Chứng nhận còn hiệu lực theo lô</h2>
+      </div>
+      <p class="text-sm text-soft" style="margin:0" th:if="${#lists.isEmpty(passport.validCertifications)}">
+        Chưa có chứng nhận còn hiệu lực gắn với phạm vi và ngày thu hoạch của lô hàng này.
+      </p>
+      <div class="stack" th:if="${!#lists.isEmpty(passport.validCertifications)}">
+        <article th:each="cert : ${passport.validCertifications}"
+                 style="padding:14px;border-radius:14px;border:1px solid #dcebe3;background:#fbfdf9">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <strong th:text="${cert.type.displayName} + ' — ' + ${cert.certificateNumber}">VietGAP</strong>
+            <span class="badge badge-safe">Còn hiệu lực</span>
+          </div>
+          <p class="text-xs text-soft mt-1" style="margin-bottom:0">
+            <span th:if="${cert.issuer != null}" th:text="'Cấp bởi: ' + ${cert.issuer} + ' · '"></span>
+            Hiệu lực: <span th:text="${#temporals.format(cert.issueDate, 'dd/MM/yyyy')}"></span> –
+            <span th:text="${#temporals.format(cert.expiryDate, 'dd/MM/yyyy')}"></span>
+          </p>
+          <a th:if="${cert.documentUrl != null and !cert.documentUrl.isBlank()}"
+             th:href="${cert.documentUrl}" target="_blank" rel="noopener"
+             class="text-xs fw-bold mt-2 flex items-center gap-1" style="color:#276b54;text-decoration:underline">
+            Xem bản sao chứng nhận
+          </a>
+        </article>
+      </div>
+    </section>
+
+    <!-- Append-only Cultivation Log Timeline with expandable version history -->
+    <section class="card mt-4">
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
+        <div class="flex items-center gap-2">
+          <svg th:replace="~{fragments/icons :: clock(20)}"></svg>
+          <h2 style="margin:0;font-size:18px;font-weight:800">Nhật ký canh tác (chỉ-ghi-thêm)</h2>
+        </div>
+        <span class="badge badge-muted">Append-only</span>
+      </div>
+
+      <p class="text-sm text-soft" style="margin:8px 0 0" th:if="${#lists.isEmpty(passport.activeLogs)}">
+        Chưa có bản ghi nhật ký canh tác nào cho lô hàng này.
+      </p>
+
+      <div class="timeline" th:if="${!#lists.isEmpty(passport.activeLogs)}">
+        <article class="timeline-item" th:each="log : ${passport.activeLogs}"
+                 th:with="history=${passport.logHistoryByGroup.get(log.logGroupId)}">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="badge badge-safe" th:text="${log.stage.displayName}">Công đoạn</span>
+            <span class="text-xs text-soft fw-bold" th:text="${#temporals.format(log.activityDate, 'dd/MM/yyyy')}">01/01/2027</span>
+          </div>
+          <p class="text-sm mt-2" style="margin-bottom:0;line-height:1.6" th:text="${log.description}">Mô tả</p>
+          <p class="text-xs text-soft mt-1" style="margin-bottom:0" th:if="${log.correctionReason != null}">
+            Ghi chú đính chính (v<span th:text="${log.version}">2</span>): <span th:text="${log.correctionReason}"></span>
+          </p>
+          <div class="flex items-center gap-3 flex-wrap mt-2">
+            <a th:if="${log.evidenceUrl != null and !log.evidenceUrl.isBlank()}"
+               th:href="${log.evidenceUrl}" target="_blank" rel="noopener"
+               class="text-xs fw-bold" style="color:#276b54;text-decoration:underline">Xem ảnh minh chứng</a>
+            <button type="button" class="btn btn-outline btn-sm"
+                    style="min-height:32px;padding:4px 12px;font-size:12px"
+                    th:if="${history != null and #lists.size(history) > 1}"
+                    th:attr="data-toggle-history='history-' + ${log.id},data-closed-label='Xem lịch sử phiên bản (' + ${#lists.size(history)} + ')'"
+                    aria-expanded="false"
+                    th:text="'Xem lịch sử phiên bản (' + ${#lists.size(history)} + ')'">
+              Xem lịch sử phiên bản
+            </button>
+          </div>
+
+          <div class="timeline-history" hidden th:if="${history != null and #lists.size(history) > 1}" th:id="'history-' + ${log.id}">
+            <div class="text-xs fw-extra mb-2" style="color:#48685b">Toàn bộ phiên bản đã ghi nhận:</div>
+            <div th:each="ver : ${history}" class="mt-2" style="padding-top:6px;border-top:1px solid #dcebe3">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="fw-bold">v<span th:text="${ver.version}">1</span> · <span th:text="${ver.stage.displayName}"></span></span>
+                <span class="text-xs text-soft" th:text="${#temporals.format(ver.activityDate, 'dd/MM/yyyy')}"></span>
+              </div>
+              <div class="text-xs mt-1" th:text="${ver.description}"></div>
+              <div class="text-xs text-soft" th:if="${ver.correctionReason != null}" th:text="'Lý do: ' + ${ver.correctionReason}"></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </div>
+</th:block>
+</body>
+</html>

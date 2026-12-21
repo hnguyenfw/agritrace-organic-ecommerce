@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Verbatim Fieldscape SVG from phân trang/src/App.tsx -->
+<svg th:fragment="fieldscape" class="w-full" viewBox="0 0 560 435" fill="none" aria-hidden="true">
+  <defs>
+    <pattern id="farm-grain" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.65" fill="#143e32" opacity=".24" />
+    </pattern>
+  </defs>
+  <circle cx="409" cy="126" r="52" fill="#f1d99b" />
+  <path d="M0 233Q106 118 198 202T366 211Q467 131 560 197V435H0Z" fill="#a9d9b6" />
+  <path d="M0 253Q105 224 199 265Q306 302 388 233Q460 177 560 220V435H0Z" fill="#74b58f" />
+  <path d="M0 288Q134 238 282 303Q409 357 560 258V435H0Z" fill="#408967" />
+  <path d="M0 369Q124 293 275 330Q420 369 560 307V435H0Z" fill="#276b54" />
+  <path d="M326 435Q426 355 560 335V435Z" fill="#a6d7b0" />
+  <path d="M0 233Q106 118 198 202T366 211Q467 131 560 197V435H0Z" fill="url(#farm-grain)" />
+  <g stroke="#d8eedc" stroke-width="1.4" opacity=".75">
+    <path d="M0 319Q129 275 280 326M0 343Q123 294 271 337M0 397Q121 326 251 358M17 435Q125 356 239 381M74 435Q148 383 231 398M412 435Q477 395 560 379M371 435Q460 383 560 359M480 435L560 404" />
+  </g>
+  <g transform="translate(355 225)">
+    <path d="M-8 32 25 3l33 29H-8Z" fill="#174b3b" />
+    <path d="M0 31h49v32H0z" fill="#fbefc9" />
+    <path d="M19 43h13v20H19zM5 39h8v10H5zm31 0h8v10h-8z" fill="#408967" />
+  </g>
+  <g stroke="#276b54" stroke-width="2" stroke-linecap="round">
+    <path d="M286 134q8-7 15 0 7-7 15 0M259 113q6-5 11 0 5-5 11 0" />
+  </g>
+</svg>
+
+<!-- 19 Verbatim 24x24 icons from phân trang/src/App.tsx -->
+<svg th:fragment="arrow(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M5 12h14M13 6l6 6-6 6" />
+</svg>
+
+<svg th:fragment="bag(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M6 8h12l1 12H5L6 8Z" /><path d="M9 9V6a3 3 0 0 1 6 0v3" />
+</svg>
+
+<svg th:fragment="check(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="m5 12 4 4L19 6" />
+</svg>
+
+<svg th:fragment="chevron(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="m9 18 6-6-6-6" />
+</svg>
+
+<svg th:fragment="clock(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+</svg>
+
+<svg th:fragment="heart(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20.8 4.6a5.4 5.4 0 0 0-7.6 0L12 5.8l-1.2-1.2a5.4 5.4 0 1 0-7.6 7.6L12 21l8.8-8.8a5.4 5.4 0 0 0 0-7.6Z" />
+</svg>
+
+<svg th:fragment="leaf(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M20 4C12 4 6 7 5 13c-1 4 2 7 6 6 6-1 9-7 9-15Z" /><path d="M4 21c2-6 7-10 13-13" />
+</svg>
+
+<svg th:fragment="map(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z" /><path d="M9 3v15M15 6v15" />
+</svg>
+
+<svg th:fragment="menu(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 7h16M4 12h16M4 17h16" />
+</svg>
+
+<svg th:fragment="minus(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M5 12h14" />
+</svg>
+
+<svg th:fragment="plus(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 5v14M5 12h14" />
+</svg>
+
+<svg th:fragment="qr(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM15 14h2M20 14v3M14 18h3M19 20h1" />
+</svg>
+
+<svg th:fragment="search(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
+</svg>
+
+<svg th:fragment="shield(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6l-7-3Z" /><path d="m9 12 2 2 4-4" />
+</svg>
+
+<svg th:fragment="sparkle(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2L12 3Z" /><path d="m18 14 .8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8L18 14Z" />
+</svg>
+
+<svg th:fragment="star(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z" />
+</svg>
+
+<svg th:fragment="truck(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7z" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" />
+</svg>
+
+<svg th:fragment="user(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
+</svg>
+
+<svg th:fragment="x(size)" th:width="${size ?: 20}" th:height="${size ?: 20}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="m6 6 12 12M18 6 6 18" />
+</svg>
+
+</body>
+</html>

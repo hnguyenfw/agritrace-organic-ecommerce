@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Nông trại liên kết</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="page-section">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Vị trí trang">
+        <a th:href="@{/}">Trang chủ</a>
+        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <span aria-current="page">Nông trại</span>
+      </nav>
+
+      <div class="farm-hero mt-2">
+        <div class="farm-hero-art">
+          <svg th:replace="~{fragments/icons :: fieldscape}"></svg>
+        </div>
+        <p class="eyebrow" style="color:#276b54">Từ vùng trồng Việt</p>
+        <h1 class="section-title" style="max-width:16ch">Gặp gỡ những nông trại liên kết</h1>
+        <p class="section-subtitle" style="max-width:44ch;color:#315b4c">
+          Mỗi nông trại đối tác trên AgriTrace đều được lưu hồ sơ vùng trồng và chứng nhận còn hiệu lực theo phạm vi từng danh mục hoặc sản phẩm.
+        </p>
+      </div>
+
+      <div class="empty-state mt-6" th:if="${#lists.isEmpty(farms)}">
+        <span class="empty-state-icon"><svg th:replace="~{fragments/icons :: leaf(26)}"></svg></span>
+        <p class="fw-bold" style="margin:0">Chưa có nông trại nào được công bố</p>
+      </div>
+
+      <div class="farm-grid" th:if="${!#lists.isEmpty(farms)}">
+        <article class="card" th:each="farm : ${farms}">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="trust-icon" style="width:42px;height:42px"><svg th:replace="~{fragments/icons :: map(20)}"></svg></span>
+            <span class="badge badge-safe code-mono" th:text="${farm.code}">FARM-01</span>
+          </div>
+          <h2 style="margin:0;font-size:18px;font-weight:800" th:text="${farm.name}">Tên nông trại</h2>
+          <p class="text-sm text-soft mt-1" style="margin-bottom:0" th:text="${farm.province ?: 'Việt Nam'}">Tỉnh thành</p>
+          <p class="text-sm text-muted mt-2" th:if="${farm.address != null}" th:text="${farm.address}"></p>
+          <p class="text-sm text-muted mt-2" th:if="${farm.description != null}" th:text="${farm.description}"></p>
+
+          <div class="divider" th:if="${!#lists.isEmpty(certsByFarm.get(farm.id))}"></div>
+          <div class="flex flex-wrap gap-2" th:if="${!#lists.isEmpty(certsByFarm.get(farm.id))}">
+            <span class="badge badge-info" th:each="c : ${certsByFarm.get(farm.id)}"
+                  th:text="${c.type.displayName} + ' · ' + ${c.certificateNumber}">VietGAP</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

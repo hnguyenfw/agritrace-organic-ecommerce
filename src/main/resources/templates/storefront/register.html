@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Đăng ký</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="auth-section">
+    <div class="auth-shell">
+      <div class="auth-visual">
+        <a th:href="@{/}" class="btn btn-ghost btn-sm">
+          <span style="display:inline-flex;transform:rotate(180deg)"><svg th:replace="~{fragments/icons :: arrow(16)}"></svg></span>
+          Về trang chủ
+        </a>
+        <div style="position:relative;z-index:1;margin-top:34px;max-width:380px">
+          <p class="flex items-center gap-2 text-sm fw-bold" style="margin:0;letter-spacing:0.12em;text-transform:uppercase;color:#276b54">
+            <svg th:replace="~{fragments/icons :: leaf(18)}"></svg> Từ nông trại Việt
+          </p>
+          <p class="font-display" style="margin:12px 0 0;font-size:clamp(2rem,4vw,3.3rem);line-height:1.12;letter-spacing:-0.04em;color:#143e32">
+            Gieo thói quen<br /><em style="color:#286b54">ăn lành mỗi ngày.</em>
+          </p>
+          <p class="text-sm mt-3" style="max-width:300px;line-height:1.65;color:#315b4c">
+            Bắt đầu hành trình chọn nông sản theo mùa và hiểu rõ nguồn gốc thực phẩm bạn mang về nhà.
+          </p>
+        </div>
+        <div class="auth-fieldscape"><svg th:replace="~{fragments/icons :: fieldscape}"></svg></div>
+        <div class="auth-visual-badge">
+          <svg th:replace="~{fragments/icons :: shield(16)}"></svg>
+          Minh bạch theo từng lô
+        </div>
+      </div>
+
+      <div class="auth-form-wrap">
+        <div class="auth-form-box">
+          <nav class="auth-tabs" aria-label="Trang tài khoản">
+            <a th:href="@{/dang-nhap}">Đăng nhập</a>
+            <a th:href="@{/dang-ky}" aria-current="page">Đăng ký</a>
+          </nav>
+
+          <h1 class="font-display" style="margin:0;font-size:2.2rem;line-height:1.2">Tạo tài khoản</h1>
+          <p class="text-sm text-muted mt-2 mb-4">Điền thông tin để đăng ký thành viên AgriTrace.</p>
+
+          <div class="alert alert-danger mb-3 text-sm" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
+
+          <form th:action="@{/dang-ky}" method="post" class="stack">
+            <div class="field-group">
+              <label for="reg-name" class="field-label">Họ và tên</label>
+              <input id="reg-name" name="fullName" class="field" th:value="${fullName}" autocomplete="name" placeholder="Nguyễn Minh Anh" required />
+            </div>
+            <div class="field-group">
+              <label for="reg-email" class="field-label">Email</label>
+              <input id="reg-email" type="email" name="email" class="field" th:value="${email}" autocomplete="email" placeholder="ban@example.com" required />
+            </div>
+            <div class="field-group">
+              <label for="reg-password" class="field-label">Mật khẩu</label>
+              <div class="password-wrap">
+                <input id="reg-password" type="password" name="password" class="field" minlength="6" autocomplete="new-password" placeholder="Tối thiểu 6 ký tự" required />
+                <button type="button" class="password-toggle" data-toggle-password="reg-password" aria-label="Hiện mật khẩu">Hiện</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="reg-confirm" class="field-label">Xác nhận mật khẩu</label>
+              <input id="reg-confirm" type="password" name="confirmPassword" class="field" minlength="6" autocomplete="new-password" placeholder="Nhập lại mật khẩu" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block mt-2">
+              Đăng ký
+              <svg th:replace="~{fragments/icons :: arrow(18)}"></svg>
+            </button>
+          </form>
+
+          <p class="text-sm text-center text-muted mt-4">
+            Đã có tài khoản?
+            <a th:href="@{/dang-nhap}" class="fw-bold" style="color:#22664e;text-decoration:underline">Đăng nhập</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

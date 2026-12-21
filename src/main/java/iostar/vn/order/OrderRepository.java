@@ -22,6 +22,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
 	Optional<Order> findByOrderCode(String orderCode);
 
+	List<Order> findByUserIdOrderByCreatedAtDescIdDesc(Long userId);
+
 	boolean existsByOrderCode(String orderCode);
 
 	long countByUserIdAndOrderStatusAndPaymentMethod(

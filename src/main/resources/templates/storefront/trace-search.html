@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Truy xuất QR</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="page-section">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Vị trí trang">
+        <a th:href="@{/}">Trang chủ</a>
+        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <span aria-current="page">Truy xuất QR</span>
+      </nav>
+
+      <div class="trace-banner mt-2">
+        <div class="trace-banner-media">
+          <img th:src="@{/images/products/agri_dragonfruit_binhthuan_1797776546396.jpg}" alt="Nông sản có tem QR AgriTrace" />
+          <div class="trace-banner-overlay-card">
+            <div>
+              <p class="text-xs" style="margin:0;color:rgba(255,255,255,0.78)">Tra cứu công khai</p>
+              <p class="text-sm fw-bold" style="margin:3px 0 0;color:#fff">Không cần đăng nhập</p>
+            </div>
+            <span class="trace-banner-qr-box"><svg th:replace="~{fragments/icons :: qr(26)}"></svg></span>
+          </div>
+        </div>
+        <div class="trace-banner-body">
+          <p class="eyebrow" style="color:#8fdbba">Minh bạch nguồn gốc</p>
+          <h1 class="font-display" style="margin:0;font-size:clamp(1.9rem,4vw,2.7rem);line-height:1.15;color:#fff">
+            Truy xuất nguồn gốc lô hàng
+          </h1>
+          <p class="mt-3" style="color:#c2dbd1;line-height:1.65;margin-bottom:0">
+            Nhập mã lô hàng (ví dụ: <span class="code-mono">AT-20261221-...</span>) hoặc mã QR token trên tem sản phẩm để xem hộ chiếu số, chứng nhận còn hiệu lực và nhật ký canh tác.
+          </p>
+
+          <div class="alert alert-danger mt-4" th:if="${notFoundCode != null}">
+            <svg th:replace="~{fragments/icons :: x(18)}"></svg>
+            <div>Không tìm thấy thông tin truy xuất cho mã <strong class="code-mono" th:text="${notFoundCode}">CODE</strong>. Vui lòng kiểm tra lại tem sản phẩm.</div>
+          </div>
+
+          <form method="get" th:action="@{/truy-xuat}" class="mt-6">
+            <label for="trace-code-input" class="field-label" style="color:#fff">Mã lô hoặc mã QR token</label>
+            <div class="flex flex-wrap gap-2 mt-2">
+              <input id="trace-code-input" type="text" name="code" class="field" placeholder="Nhập mã lô hoặc QR token…" required style="flex:1;min-width:190px;background:#fff;color:#173d32" />
+              <button type="submit" class="btn btn-mint">
+                <svg th:replace="~{fragments/icons :: qr(18)}"></svg>
+                Tra cứu ngay
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

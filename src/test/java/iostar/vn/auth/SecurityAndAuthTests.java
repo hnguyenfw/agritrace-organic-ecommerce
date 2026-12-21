@@ -96,7 +96,7 @@ class SecurityAndAuthTests {
 		assertThat(traceResult.getRequest().getSession(false)).isNull();
 
 		MvcResult traceTokenResult = mockMvc.perform(get("/truy-xuat/AT-DEMO-001"))
-				.andExpect(status().isOk())
+				.andExpect(status().isNotFound())
 				.andReturn();
 		assertThat(traceTokenResult.getRequest().getSession(false)).isNull();
 	}
@@ -263,21 +263,6 @@ class SecurityAndAuthTests {
 		@Controller
 		static class TestPageController {
 
-			@GetMapping("/")
-			View home() {
-				return plainOkView("home");
-			}
-
-			@GetMapping("/truy-xuat")
-			View traceIndex() {
-				return plainOkView("trace");
-			}
-
-			@GetMapping("/truy-xuat/{qrToken}")
-			View traceDetail(@PathVariable String qrToken) {
-				return plainOkView("trace:" + qrToken);
-			}
-
 			@GetMapping("/tai-khoan")
 			View account() {
 				return plainOkView("account");
@@ -291,12 +276,6 @@ class SecurityAndAuthTests {
 
 		@RestController
 		static class TestApiController {
-
-			@PostMapping("/payment/vnpay/ipn")
-			@ResponseBody
-			String vnpayIpn() {
-				return "{\"RspCode\":\"00\"}";
-			}
 
 			@PostMapping("/api/trace/test-csrf")
 			@ResponseBody

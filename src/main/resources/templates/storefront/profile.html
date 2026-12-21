@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Hồ sơ cá nhân</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="bg-mint-soft page-section">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Vị trí trang">
+        <a th:href="@{/}">Trang chủ</a>
+        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <span aria-current="page">Hồ sơ cá nhân</span>
+      </nav>
+
+      <div class="flex items-center justify-between gap-4 flex-wrap mb-4">
+        <h1 class="section-title">Hồ sơ &amp; bảo mật</h1>
+        <form th:action="@{/dang-xuat}" method="post">
+          <button type="submit" class="btn btn-outline btn-sm">Đăng xuất</button>
+        </form>
+      </div>
+
+      <div class="account-tabs">
+        <a th:href="@{/tai-khoan/don-hang}">Đơn hàng của tôi</a>
+        <a th:href="@{/tai-khoan/ho-so}" class="active">Hồ sơ &amp; mật khẩu</a>
+      </div>
+
+      <div class="alert alert-success mb-4" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+      <div class="alert alert-danger mb-4" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
+
+      <div class="checkout-grid-2">
+        <div class="card">
+          <h2 style="margin:0 0 14px;font-size:18px;font-weight:800">Thông tin cá nhân</h2>
+          <form th:action="@{/tai-khoan/ho-so}" method="post" class="stack">
+            <div class="field-group">
+              <label class="field-label">Email</label>
+              <input class="field" th:value="${user != null ? user.email : ''}" disabled style="background:#edf3ef" />
+            </div>
+            <div class="field-group">
+              <label for="pf-name" class="field-label">Họ và tên</label>
+              <input id="pf-name" name="fullName" class="field" required th:value="${user != null ? user.fullName : ''}" />
+            </div>
+            <div class="field-group">
+              <label for="pf-phone" class="field-label">Số điện thoại</label>
+              <input id="pf-phone" name="phone" class="field" th:value="${user != null ? user.phone : ''}" placeholder="0901234567" />
+            </div>
+            <button type="submit" class="btn btn-primary">Lưu thông tin</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 style="margin:0 0 14px;font-size:18px;font-weight:800">Đổi mật khẩu</h2>
+          <form th:action="@{/tai-khoan/doi-mat-khau}" method="post" class="stack">
+            <div class="field-group">
+              <label for="cp-current" class="field-label">Mật khẩu hiện tại</label>
+              <div class="password-wrap">
+                <input id="cp-current" name="currentPassword" type="password" class="field" required />
+                <button type="button" class="password-toggle" data-toggle-password="cp-current" aria-label="Hiện mật khẩu">Hiện</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="cp-new" class="field-label">Mật khẩu mới</label>
+              <div class="password-wrap">
+                <input id="cp-new" name="newPassword" type="password" class="field" minlength="6" required />
+                <button type="button" class="password-toggle" data-toggle-password="cp-new" aria-label="Hiện mật khẩu">Hiện</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="cp-confirm" class="field-label">Xác nhận mật khẩu mới</label>
+              <input id="cp-confirm" name="confirmPassword" type="password" class="field" minlength="6" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Cập nhật mật khẩu</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

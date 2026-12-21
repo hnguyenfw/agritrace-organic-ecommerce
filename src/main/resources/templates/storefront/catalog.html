@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title th:text="${currentCategory != null ? currentCategory.name : 'Sản phẩm'}">Sản phẩm</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="bg-mint-soft page-section">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Vị trí trang">
+        <a th:href="@{/}">Trang chủ</a>
+        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <a th:href="@{/san-pham}">Sản phẩm</a>
+        <th:block th:if="${currentCategory != null}">
+          <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+          <span aria-current="page" th:text="${currentCategory.name}">Danh mục</span>
+        </th:block>
+      </nav>
+
+      <div class="mb-6">
+        <p class="eyebrow">Gian hàng AgriTrace</p>
+        <h1 class="section-title" th:text="${currentCategory != null ? currentCategory.name : 'Khám phá nông sản sạch'}">Khám phá nông sản sạch</h1>
+        <p class="section-subtitle" th:if="${currentCategory != null and currentCategory.description != null}" th:text="${currentCategory.description}"></p>
+      </div>
+
+      <!-- Category chips -->
+      <div class="chip-row">
+        <a th:href="@{/san-pham}" class="chip" th:classappend="${selectedCategory == null or selectedCategory.isBlank()} ? ' active' : ''">Tất cả</a>
+        <a th:each="cat : ${categories}"
+           th:href="@{'/danh-muc/' + ${cat.slug}}"
+           class="chip"
+           th:classappend="${selectedCategory == cat.slug} ? ' active' : ''"
+           th:text="${cat.name}">Danh mục</a>
+      </div>
+
+      <!-- Filter form -->
+      <form class="filter-bar" method="get" th:action="@{/san-pham}">
+        <input type="hidden" name="category" th:value="${selectedCategory}" th:if="${selectedCategory != null and !selectedCategory.isBlank()}" />
+        <input type="search" name="q" th:value="${q}" class="field" placeholder="Tìm theo tên, vùng trồng, nông trại…" style="flex:1;min-width:200px" />
+        <select name="group" class="field" style="width:auto;min-width:155px">
+          <option value="">Tất cả nhóm hàng</option>
+          <option th:each="g : ${deliveryGroups}" th:value="${g.name()}" th:text="${g.displayName}" th:selected="${selectedGroup == g}">Nhóm</option>
+        </select>
+        <label class="flex items-center gap-2 text-sm fw-bold" style="white-space:nowrap;padding:0 6px">
+          <input type="checkbox" name="inStockOnly" value="true" th:checked="${inStockOnly}" style="width:17px;height:17px;accent-color:#174b3b" />
+          Chỉ còn hàng
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+      </form>
+
+      <div class="empty-state" th:if="${#lists.isEmpty(products)}">
+        <span class="empty-state-icon"><svg th:replace="~{fragments/icons :: search(26)}"></svg></span>
+        <p class="fw-bold" style="margin:0">Không tìm thấy nông sản phù hợp</p>
+        <p class="text-sm text-soft mt-2">Hãy thử bỏ bộ lọc hoặc tìm bằng từ khóa khác.</p>
+        <a th:href="@{/san-pham}" class="btn btn-outline btn-sm mt-3">Xóa bộ lọc</a>
+      </div>
+
+      <div class="product-grid" th:if="${!#lists.isEmpty(products)}">
+        <article class="product-card" th:each="p : ${products}" th:classappend="${p.outOfStock} ? ' out-of-stock' : ''">
+          <a th:href="@{'/san-pham/' + ${p.slug}}" class="product-media">
+            <img th:if="${p.primaryImageUrl != null}" th:src="${p.primaryImageUrl}" th:alt="${p.name}" loading="lazy" />
+            <svg th:if="${p.primaryImageUrl == null}" th:replace="~{fragments/icons :: leaf(36)}"></svg>
+            <span class="product-tag" th:classappend="${p.outOfStock} ? ' soldout' : (${p.deliveryGroup.name() == 'FRESH'} ? ' fresh' : '')"
+                  th:text="${p.outOfStock} ? 'Tạm hết hàng' : ${p.deliveryGroup.displayName}">Còn hàng</span>
+          </a>
+          <div class="product-body">
+            <span class="product-farm">
+              <svg th:replace="~{fragments/icons :: map(13)}"></svg>
+              <span th:text="${p.farmName ?: (p.origin ?: 'Nông trại Việt')}">Nông trại</span>
+            </span>
+            <h2 class="product-name">
+              <a th:href="@{'/san-pham/' + ${p.slug}}" th:text="${p.name}">Tên sản phẩm</a>
+            </h2>
+            <p class="text-xs text-soft mt-1" style="margin-bottom:0" th:text="${p.categoryName}">Danh mục</p>
+            <div class="product-price-row">
+              <span class="price-now" th:if="${p.minPriceVnd != null}" th:text="${#numbers.formatInteger(p.minPriceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+              <span class="text-xs text-soft" th:if="${p.minPriceVnd == null}">Liên hệ</span>
+              <span class="text-xs fw-bold" th:style="${p.outOfStock ? 'color:#a13932' : 'color:#276b54'}" th:text="${p.stockLabel}">Còn hàng</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

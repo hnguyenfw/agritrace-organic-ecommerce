@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title th:text="${product.name}">Chi tiết sản phẩm</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="page-section">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Vị trí trang">
+        <a th:href="@{/}">Trang chủ</a>
+        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <a th:href="@{'/danh-muc/' + ${product.category.slug}}" th:text="${product.category.name}">Danh mục</a>
+        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <span aria-current="page" th:text="${product.name}">Sản phẩm</span>
+      </nav>
+
+      <div id="pdp-root" class="pdp-grid mt-3"
+           th:attr="data-product-id=${product.id},data-product-name=${product.name},data-product-slug=${product.slug},data-product-image=${product.primaryImageUrl ?: '/images/products/agri_rice_st25_1797776546878.jpg'},data-delivery-group=${product.deliveryGroup.name()}">
+
+        <!-- Gallery -->
+        <div>
+          <div class="pdp-gallery-main">
+            <img id="pdp-main-image"
+                 th:src="${product.primaryImageUrl ?: (!#lists.isEmpty(images) ? images[0].imageUrl : '/images/products/agri_rice_st25_1797776546878.jpg')}"
+                 th:alt="${product.name}" />
+          </div>
+          <div class="pdp-thumbs" th:if="${#lists.size(images) > 1}">
+            <button type="button" class="pdp-thumb" th:each="img, st : ${images}"
+                    th:classappend="${st.first} ? ' active' : ''"
+                    th:attr="data-src=${img.imageUrl}">
+              <img th:src="${img.imageUrl}" th:alt="${img.altText ?: product.name}" />
+            </button>
+          </div>
+        </div>
+
+        <!-- Product info & SKU switcher -->
+        <div>
+          <div class="flex items-center gap-2 flex-wrap mb-2">
+            <span class="badge badge-safe" th:text="${product.category.name}">Danh mục</span>
+            <span class="badge" th:classappend="${product.deliveryGroup.name() == 'FRESH'} ? 'badge-info' : 'badge-muted'"
+                  th:text="${product.deliveryGroup.displayName}">Nhóm giao hàng</span>
+          </div>
+          <h1 class="section-title" th:text="${product.name}">Tên sản phẩm</h1>
+          <p class="section-subtitle" th:if="${product.shortDescription != null}" th:text="${product.shortDescription}"></p>
+
+          <div class="flex items-center gap-4 flex-wrap mt-3 text-sm text-muted">
+            <span class="flex items-center gap-1" th:if="${product.farmName != null}">
+              <svg th:replace="~{fragments/icons :: map(16)}"></svg>
+              <strong th:text="${product.farmName}">Nông trại</strong>
+            </span>
+            <span th:if="${product.origin != null}">Xuất xứ: <strong th:text="${product.origin}">Việt Nam</strong></span>
+          </div>
+
+          <div class="mt-4" th:if="${!#lists.isEmpty(skus)}">
+            <p class="field-label" style="margin:0">Chọn quy cách (SKU)</p>
+            <div class="sku-pills">
+              <button type="button" class="sku-pill" th:each="sku, st : ${skus}"
+                      th:classappend="${st.first} ? ' active' : ''"
+                      th:attr="data-sku-id=${sku.id},data-sku-code=${sku.skuCode},data-variant-name=${sku.variantName},data-unit=${sku.unit},data-price-vnd=${sku.priceVnd},data-compare-price=${sku.compareAtPriceVnd},data-weight-grams=${sku.weightGrams},data-regular-available=${regularAvailableMap.get(sku.id) ?: 0}">
+                <span th:text="${sku.variantName}">500g</span>
+                <span class="text-xs text-soft" style="display:block;font-weight:600" th:text="${#numbers.formatInteger(sku.priceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Regular vs Flash Sale Offer Cards populated dynamically by storefront.js -->
+          <div id="pdp-offer-container" class="offer-grid">
+            <div class="offer-card" th:if="${#lists.isEmpty(skus)}">
+              <p class="fw-bold" style="margin:0;color:#a13932">Sản phẩm hiện chưa có quy cách đang mở bán.</p>
+            </div>
+          </div>
+
+          <div class="alert alert-info mt-4 text-sm" th:if="${product.deliveryGroup.name() == 'FRESH'}">
+            <svg th:replace="~{fragments/icons :: truck(18)}"></svg>
+            <div>
+              <strong>Lưu ý bảo quản &amp; giao hàng tươi (FRESH):</strong> Hỗ trợ Giao nhanh nội thành TP.HCM hoặc Nhận tại kho trung tâm.
+            </div>
+          </div>
+
+          <div class="card mt-6" th:if="${product.description != null}">
+            <h2 style="margin:0 0 10px;font-size:17px;font-weight:800">Mô tả chi tiết</h2>
+            <p class="text-sm text-muted" style="margin:0;white-space:pre-line;line-height:1.7" th:text="${product.description}"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

@@ -64,7 +64,7 @@ public class SandboxVnpayGateway implements VnpayGateway {
 		params.put("vnp_OrderInfo", "Thanh toan don hang " + order.getOrderCode());
 		params.put("vnp_OrderType", "other");
 		params.put("vnp_Locale", "vn");
-		params.put("vnp_ReturnUrl", baseUrl + "/thanh-toan/vnpay-return");
+		params.put("vnp_ReturnUrl", baseUrl + "/payment/vnpay/return");
 		params.put("vnp_IpAddr", (clientIp != null && !clientIp.isBlank()) ? clientIp.trim() : "127.0.0.1");
 		params.put("vnp_CreateDate", txn.getCreatedAt().format(VNP_DATE_FORMAT));
 		params.put("vnp_ExpireDate", txn.getExpireAt().format(VNP_DATE_FORMAT));

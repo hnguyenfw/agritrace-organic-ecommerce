@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Giỏ hàng</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="bg-mint-soft page-section">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Vị trí trang">
+        <a th:href="@{/}">Trang chủ</a>
+        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <span aria-current="page">Giỏ hàng</span>
+      </nav>
+      <div class="mb-6">
+        <p class="eyebrow">AgriTrace</p>
+        <h1 class="section-title">Giỏ hàng của bạn</h1>
+      </div>
+      <div id="cart-page-root">
+        <div class="empty-state">
+          <p class="fw-bold" style="margin:0">Đang tải giỏ hàng…</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

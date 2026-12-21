@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Đăng nhập</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="auth-section">
+    <div class="auth-shell">
+      <div class="auth-visual">
+        <a th:href="@{/}" class="btn btn-ghost btn-sm">
+          <span style="display:inline-flex;transform:rotate(180deg)"><svg th:replace="~{fragments/icons :: arrow(16)}"></svg></span>
+          Về trang chủ
+        </a>
+        <div style="position:relative;z-index:1;margin-top:34px;max-width:380px">
+          <p class="flex items-center gap-2 text-sm fw-bold" style="margin:0;letter-spacing:0.12em;text-transform:uppercase;color:#276b54">
+            <svg th:replace="~{fragments/icons :: leaf(18)}"></svg> Từ nông trại Việt
+          </p>
+          <p class="font-display" style="margin:12px 0 0;font-size:clamp(2rem,4vw,3.3rem);line-height:1.12;letter-spacing:-0.04em;color:#143e32">
+            Tươi từ vườn,<br /><em style="color:#286b54">lành đến bếp.</em>
+          </p>
+          <p class="text-sm mt-3" style="max-width:300px;line-height:1.65;color:#315b4c">
+            Đăng nhập để quản lý giỏ hàng, theo dõi đơn hàng theo lô và truy xuất nguồn gốc nông sản mọi lúc.
+          </p>
+        </div>
+        <div class="auth-fieldscape"><svg th:replace="~{fragments/icons :: fieldscape}"></svg></div>
+        <div class="auth-visual-badge">
+          <svg th:replace="~{fragments/icons :: map(16)}"></svg>
+          Từ vùng trồng đến bàn ăn
+        </div>
+      </div>
+
+      <div class="auth-form-wrap">
+        <div class="auth-form-box">
+          <nav class="auth-tabs" aria-label="Trang tài khoản">
+            <a th:href="@{/dang-nhap}" aria-current="page">Đăng nhập</a>
+            <a th:href="@{/dang-ky}">Đăng ký</a>
+          </nav>
+
+          <h1 class="font-display" style="margin:0;font-size:2.2rem;line-height:1.2">Đăng nhập</h1>
+          <p class="text-sm text-muted mt-2 mb-4">Chào mừng bạn trở lại với AgriTrace.</p>
+
+          <div class="alert alert-success mb-3 text-sm" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+          <div class="alert alert-danger mb-3 text-sm" th:if="${param.error != null}">
+            Email hoặc mật khẩu chưa chính xác. Vui lòng thử lại.
+          </div>
+          <div class="alert alert-danger mb-3 text-sm" th:if="${param.locked != null}">
+            Tài khoản của bạn đã bị khóa hoặc phiên đăng nhập đã hết hiệu lực.
+          </div>
+          <div class="alert alert-info mb-3 text-sm" th:if="${param.logout != null}">
+            Bạn đã đăng xuất khỏi hệ thống.
+          </div>
+
+          <form th:action="@{/dang-nhap}" method="post" class="stack">
+            <div class="field-group">
+              <label for="login-email" class="field-label">Email</label>
+              <input id="login-email" type="email" name="email" class="field" autocomplete="email" placeholder="ban@example.com" required />
+            </div>
+            <div class="field-group">
+              <div class="flex items-center justify-between">
+                <label for="login-password" class="field-label">Mật khẩu</label>
+                <a th:href="@{/quen-mat-khau}" class="text-xs fw-bold" style="color:#22664e;text-decoration:underline">Quên mật khẩu?</a>
+              </div>
+              <div class="password-wrap">
+                <input id="login-password" type="password" name="password" class="field" autocomplete="current-password" placeholder="Nhập mật khẩu" required />
+                <button type="button" class="password-toggle" data-toggle-password="login-password" aria-label="Hiện mật khẩu">Hiện</button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block mt-2">
+              Đăng nhập
+              <svg th:replace="~{fragments/icons :: arrow(18)}"></svg>
+            </button>
+          </form>
+
+          <p class="text-sm text-center text-muted mt-4">
+            Chưa có tài khoản?
+            <a th:href="@{/dang-ky}" class="fw-bold" style="color:#22664e;text-decoration:underline">Đăng ký ngay</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

@@ -29,6 +29,9 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 
 	Optional<PaymentTransaction> findByTxnRef(String txnRef);
 
+	@Query("SELECT t FROM PaymentTransaction t JOIN FETCH t.order WHERE t.txnRef = :txnRef")
+	Optional<PaymentTransaction> findByTxnRefWithOrder(@Param("txnRef") String txnRef);
+
 	boolean existsByTxnRef(String txnRef);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

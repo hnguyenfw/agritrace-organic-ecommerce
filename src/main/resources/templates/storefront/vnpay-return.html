@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Kết quả thanh toán VNPay</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <section class="bg-mint-soft page-section">
+    <div class="container" style="max-width:620px">
+      <div class="card text-center">
+        <div th:if="${!result.signatureValid}">
+          <span class="empty-state-icon" style="background:#fdeceb;color:#a13932">
+            <svg th:replace="~{fragments/icons :: x(28)}"></svg>
+          </span>
+          <h1 class="font-display" style="margin:0;font-size:1.8rem">Chữ ký phản hồi không hợp lệ</h1>
+          <p class="text-sm text-muted mt-2">Hệ thống không chấp nhận kết quả trả về từ liên kết này. Vui lòng kiểm tra trạng thái đơn hàng trong tài khoản.</p>
+        </div>
+
+        <div th:if="${result.signatureValid and result.paymentStatus != null and result.paymentStatus.name() == 'PAID'}">
+          <span class="empty-state-icon">
+            <svg th:replace="~{fragments/icons :: check(28)}"></svg>
+          </span>
+          <h1 class="font-display" style="margin:0;font-size:1.8rem">Thanh toán đã được xác nhận</h1>
+          <p class="text-sm text-muted mt-2">Hệ thống đã nhận xác nhận chính thức (IPN/QueryDR) cho đơn hàng của bạn.</p>
+        </div>
+
+        <div th:if="${result.signatureValid and result.paymentStatus != null and (result.paymentStatus.name() == 'FAILED' or result.paymentStatus.name() == 'EXPIRED')}">
+          <span class="empty-state-icon" style="background:#fdeceb;color:#a13932">
+            <svg th:replace="~{fragments/icons :: x(28)}"></svg>
+          </span>
+          <h1 class="font-display" style="margin:0;font-size:1.8rem">Thanh toán thất bại hoặc đã hủy</h1>
+          <p class="text-sm text-muted mt-2">Tồn kho giữ chỗ cho đơn hàng này đã được giải phóng.</p>
+        </div>
+
+        <div th:if="${result.signatureValid and (result.paymentStatus == null or result.paymentStatus.name() == 'PENDING')}">
+          <span class="empty-state-icon" style="background:#fff5e5;color:#8f5611">
+            <svg th:replace="~{fragments/icons :: clock(28)}"></svg>
+          </span>
+          <h1 class="font-display" style="margin:0;font-size:1.8rem">Đang xác minh thanh toán</h1>
+          <p class="text-sm text-muted mt-2">
+            Trang Return URL chỉ mang tính chất hiển thị (read-only). Hệ thống sẽ tự động cập nhật ngay khi nhận được xác nhận IPN hoặc đối soát QueryDR từ VNPay.
+          </p>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="text-sm" style="text-align:left;max-width:420px;margin:0 auto">
+          <div class="summary-row" th:if="${result.orderCode != null}">
+            <span>Mã đơn hàng</span>
+            <strong class="code-mono" th:text="${result.orderCode}">AT-001</strong>
+          </div>
+          <div class="summary-row" th:if="${result.txnRef != null}">
+            <span>Mã giao dịch</span>
+            <strong class="code-mono" th:text="${result.txnRef}">VNP001</strong>
+          </div>
+          <div class="summary-row" th:if="${result.amountVnd > 0}">
+            <span>Số tiền</span>
+            <strong th:text="${#numbers.formatInteger(result.amountVnd, 1, 'POINT')} + 'đ'">0đ</strong>
+          </div>
+          <div class="summary-row" th:if="${result.paymentStatus != null}">
+            <span>Trạng thái thanh toán</span>
+            <strong th:text="${result.paymentStatus.displayName}">PENDING</strong>
+          </div>
+          <div class="summary-row" th:if="${result.orderStatus != null}">
+            <span>Trạng thái đơn hàng</span>
+            <strong th:text="${result.orderStatus.displayName}">PENDING</strong>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mt-6" style="justify-content:center">
+          <a th:if="${result.orderCode != null}" th:href="@{'/tai-khoan/don-hang/' + ${result.orderCode}}" class="btn btn-primary">Xem đơn hàng</a>
+          <a th:href="@{/}" class="btn btn-outline">Về trang chủ</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</th:block>
+</body>
+</html>

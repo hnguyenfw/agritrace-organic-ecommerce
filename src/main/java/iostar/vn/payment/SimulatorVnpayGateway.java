@@ -53,14 +53,14 @@ public class SimulatorVnpayGateway implements VnpayGateway {
 		params.put("vnp_OrderInfo", "Thanh toan don hang " + order.getOrderCode());
 		params.put("vnp_OrderType", "other");
 		params.put("vnp_Locale", "vn");
-		params.put("vnp_ReturnUrl", baseUrl + "/thanh-toan/vnpay-return");
+		params.put("vnp_ReturnUrl", baseUrl + "/payment/vnpay/return");
 		params.put("vnp_IpAddr", (clientIp != null && !clientIp.isBlank()) ? clientIp.trim() : "127.0.0.1");
 		params.put("vnp_CreateDate", txn.getCreatedAt().format(VNP_DATE_FORMAT));
 		params.put("vnp_ExpireDate", txn.getExpireAt().format(VNP_DATE_FORMAT));
 
 		String signature = VnpaySignatureUtil.signParams(params, hybridProperties.getVnpay().getHashSecret());
 		params.put("vnp_SecureHash", signature);
-		return baseUrl + "/thanh-toan/vnpay-sim?" + VnpaySignatureUtil.buildQueryString(params);
+		return baseUrl + "/sandbox/vnpay/pay?" + VnpaySignatureUtil.buildQueryString(params);
 	}
 
 	@Override

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Trang chủ</title>
+</head>
+<body>
+<th:block th:fragment="content">
+
+  <!-- Hero Section -->
+  <section class="hero-wrap">
+    <div class="hero">
+      <div class="hero-overlay"></div>
+      <div class="container hero-content">
+        <div class="hero-inner">
+          <div class="hero-pill">
+            <svg th:replace="~{fragments/icons :: sparkle(15)}"></svg>
+            Tươi lành từ nông trại Việt
+          </div>
+          <h1 class="hero-title">
+            Gói trọn vị tươi,<br /><em>trao trọn an tâm.</em>
+          </h1>
+          <p class="hero-copy">
+            Nông sản sạch tuyển chọn mỗi ngày, kiểm soát hạn sử dụng theo từng lô hàng FEFO và minh bạch hành trình bằng mã QR từ vùng trồng đến bàn ăn.
+          </p>
+          <div class="hero-cta-row">
+            <a th:href="@{/san-pham}" class="btn btn-primary">
+              Khám phá nông sản
+              <svg th:replace="~{fragments/icons :: arrow(18)}"></svg>
+            </a>
+            <a th:href="@{/truy-xuat}" class="btn btn-ghost">
+              <svg th:replace="~{fragments/icons :: qr(18)}"></svg>
+              Truy xuất QR
+            </a>
+          </div>
+          <div class="hero-trust-row">
+            <span class="hero-trust-item">
+              <span class="hero-trust-icon"><svg th:replace="~{fragments/icons :: check(14)}"></svg></span>
+              Kiểm soát theo lô
+            </span>
+            <span class="hero-trust-item">
+              <span class="hero-trust-icon"><svg th:replace="~{fragments/icons :: check(14)}"></svg></span>
+              Giao nhanh trong ngày
+            </span>
+            <span class="hero-trust-item">
+              <span class="hero-trust-icon"><svg th:replace="~{fragments/icons :: check(14)}"></svg></span>
+              Chứng nhận minh bạch
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="hero-floating-card">
+        <span class="hero-floating-icon"><svg th:replace="~{fragments/icons :: shield(22)}"></svg></span>
+        <div>
+          <p class="text-xs text-soft" style="margin:0">Lô hàng hôm nay</p>
+          <p class="text-sm fw-extra" style="margin:2px 0 0">Đã kiểm định theo BR-175</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Categories Section -->
+  <section class="container" style="padding-top:56px;padding-bottom:56px" th:if="${!#lists.isEmpty(categories)}">
+    <div class="flex items-center justify-between gap-4 flex-wrap mb-6">
+      <div>
+        <p class="eyebrow">Tìm theo nhu cầu</p>
+        <h2 class="section-title">Gian hàng tươi mỗi ngày</h2>
+      </div>
+      <a th:href="@{/san-pham}" class="flex items-center gap-2 text-sm fw-bold" style="color:#22664e">
+        Xem tất cả
+        <svg th:replace="~{fragments/icons :: arrow(17)}"></svg>
+      </a>
+    </div>
+    <div class="cat-grid">
+      <a th:each="cat : ${categories}" th:href="@{'/danh-muc/' + ${cat.slug}}" class="cat-card">
+        <div class="cat-media">
+          <img th:if="${cat.imageUrl != null and !cat.imageUrl.isBlank()}" th:src="${cat.imageUrl}" th:alt="${cat.name}" loading="lazy" />
+          <svg th:if="${cat.imageUrl == null or cat.imageUrl.isBlank()}" th:replace="~{fragments/icons :: leaf(34)}"></svg>
+        </div>
+        <h3 class="cat-name" th:text="${cat.name}">Danh mục</h3>
+        <p class="cat-desc" th:text="${cat.description ?: 'Nông sản chọn lọc'}">Mô tả</p>
+      </a>
+    </div>
+  </section>
+
+  <!-- Flash Sale Highlight -->
+  <section class="bg-mint-soft" style="padding:52px 0" th:if="${!#lists.isEmpty(flashSales)}">
+    <div class="container">
+      <div class="flex items-center justify-between gap-4 flex-wrap mb-6">
+        <div>
+          <p class="eyebrow" style="color:#c9682e">Giải cứu nông sản cận hạn</p>
+          <h2 class="section-title">Flash Sale đang mở bán</h2>
+        </div>
+        <a th:href="@{/flash-sale}" class="btn btn-peach btn-sm">
+          Xem tất cả ưu đãi
+          <svg th:replace="~{fragments/icons :: arrow(16)}"></svg>
+        </a>
+      </div>
+      <div class="product-grid">
+        <article class="product-card" th:each="fs : ${flashSales}">
+          <a th:href="@{'/san-pham/' + ${fs.batch.sku.product.slug}}" class="product-media">
+            <img th:if="${fs.batch.sku.product.primaryImageUrl != null}" th:src="${fs.batch.sku.product.primaryImageUrl}" th:alt="${fs.batch.sku.product.name}" loading="lazy" />
+            <svg th:if="${fs.batch.sku.product.primaryImageUrl == null}" th:replace="~{fragments/icons :: leaf(36)}"></svg>
+            <span class="product-tag flash" th:text="'−' + ${fs.discountPercent} + '%'">−30%</span>
+          </a>
+          <div class="product-body">
+            <span class="product-farm">
+              <svg th:replace="~{fragments/icons :: clock(13)}"></svg>
+              HSD: <span th:text="${#temporals.format(fs.batch.expiryDate, 'dd/MM/yyyy')}">01/01/2027</span>
+            </span>
+            <h3 class="product-name">
+              <a th:href="@{'/san-pham/' + ${fs.batch.sku.product.slug}}" th:text="${fs.batch.sku.product.name}">Tên sản phẩm</a>
+            </h3>
+            <p class="text-xs text-soft mt-1" style="margin-bottom:0" th:text="${fs.batch.sku.variantName} + ' · ' + ${fs.batch.batchCode}">Quy cách</p>
+            <div class="product-price-row">
+              <div>
+                <span class="price-flash" th:text="${#numbers.formatInteger(fs.salePriceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+                <span class="price-old" th:text="${#numbers.formatInteger(fs.batch.sku.priceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+              </div>
+              <span class="text-xs fw-bold" style="color:#8f5611" th:text="'Còn ' + ${flashSaleService.getSaleAvailable(fs, fs.batch)} + ' suất'">Còn 5 suất</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Featured Products -->
+  <section class="bg-mint-soft" style="padding:56px 0">
+    <div class="container">
+      <div class="flex items-center justify-between gap-4 flex-wrap mb-6">
+        <div>
+          <p class="eyebrow">Nông sản nổi bật</p>
+          <h2 class="section-title">Được yêu thích tuần này</h2>
+        </div>
+        <a th:href="@{/san-pham}" class="flex items-center gap-2 text-sm fw-bold" style="color:#22664e">
+          Xem toàn bộ gian hàng
+          <svg th:replace="~{fragments/icons :: arrow(17)}"></svg>
+        </a>
+      </div>
+
+      <div class="empty-state" th:if="${#lists.isEmpty(featuredProducts)}">
+        <span class="empty-state-icon"><svg th:replace="~{fragments/icons :: leaf(26)}"></svg></span>
+        <p class="fw-bold" style="margin:0">Gian hàng đang cập nhật nông sản theo mùa vụ</p>
+        <p class="text-sm text-soft mt-2">Bạn có thể tra cứu mã QR lô hàng hoặc quay lại sau ít phút.</p>
+      </div>
+
+      <div class="product-grid" th:if="${!#lists.isEmpty(featuredProducts)}">
+        <article class="product-card" th:each="p : ${featuredProducts}" th:classappend="${p.outOfStock} ? ' out-of-stock' : ''">
+          <a th:href="@{'/san-pham/' + ${p.slug}}" class="product-media">
+            <img th:if="${p.primaryImageUrl != null}" th:src="${p.primaryImageUrl}" th:alt="${p.name}" loading="lazy" />
+            <svg th:if="${p.primaryImageUrl == null}" th:replace="~{fragments/icons :: leaf(36)}"></svg>
+            <span class="product-tag" th:classappend="${p.outOfStock} ? ' soldout' : (${p.deliveryGroup.name() == 'FRESH'} ? ' fresh' : '')"
+                  th:text="${p.outOfStock} ? 'Tạm hết hàng' : ${p.deliveryGroup.displayName}">Còn hàng</span>
+          </a>
+          <div class="product-body">
+            <span class="product-farm">
+              <svg th:replace="~{fragments/icons :: map(13)}"></svg>
+              <span th:text="${p.farmName ?: (p.origin ?: 'Nông trại Việt')}">Nông trại</span>
+            </span>
+            <h3 class="product-name">
+              <a th:href="@{'/san-pham/' + ${p.slug}}" th:text="${p.name}">Tên nông sản</a>
+            </h3>
+            <div class="product-price-row">
+              <span class="price-now" th:if="${p.minPriceVnd != null}" th:text="${#numbers.formatInteger(p.minPriceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+              <span class="text-xs text-soft" th:if="${p.minPriceVnd == null}">Liên hệ</span>
+              <span class="text-xs fw-bold" th:style="${p.outOfStock ? 'color:#a13932' : 'color:#276b54'}" th:text="${p.stockLabel}">Còn hàng</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- QR Traceability Highlight Banner -->
+  <section class="container" style="padding-top:64px;padding-bottom:64px">
+    <div class="trace-banner">
+      <div class="trace-banner-media">
+        <img th:src="@{/images/products/agri_tea_thainguyen_1797776548214.jpg}" alt="Vùng trồng trà Thái Nguyên" loading="lazy" />
+        <div class="trace-banner-overlay-card">
+          <div>
+            <p class="text-xs" style="margin:0;color:rgba(255,255,255,0.78)">Hộ chiếu số theo từng lô</p>
+            <p class="text-sm fw-bold" style="margin:3px 0 0;color:#fff">AgriTrace QR Passport</p>
+          </div>
+          <span class="trace-banner-qr-box"><svg th:replace="~{fragments/icons :: qr(26)}"></svg></span>
+        </div>
+      </div>
+      <div class="trace-banner-body">
+        <p class="eyebrow" style="color:#8fdbba">Minh bạch từng mùa vụ</p>
+        <h2 class="font-display" style="margin:0;font-size:clamp(1.9rem,3.8vw,2.75rem);line-height:1.14;color:#fff">
+          Biết rõ nơi thực phẩm của bạn bắt đầu.
+        </h2>
+        <p class="mt-4" style="color:#c2dbd1;line-height:1.7;margin-bottom:0">
+          Quét mã QR trên mỗi gói hàng để xem nông trại, chứng nhận VietGAP/OCOP còn hiệu lực theo ngày thu hoạch và nhật ký canh tác chỉ-ghi-thêm (append-only).
+        </p>
+        <ul class="trace-check-list">
+          <li><span class="trace-check-dot"><svg th:replace="~{fragments/icons :: check(14)}"></svg></span>Thông tin nông trại &amp; bản đồ vùng trồng</li>
+          <li><span class="trace-check-dot"><svg th:replace="~{fragments/icons :: check(14)}"></svg></span>Chứng nhận theo đúng phạm vi &amp; thời hạn</li>
+          <li><span class="trace-check-dot"><svg th:replace="~{fragments/icons :: check(14)}"></svg></span>Lịch sử đính chính nhật ký minh bạch</li>
+        </ul>
+        <div class="mt-6">
+          <a th:href="@{/truy-xuat}" class="btn btn-mint">
+            <svg th:replace="~{fragments/icons :: qr(18)}"></svg>
+            Truy xuất ngay
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust Strip -->
+  <section class="trust-strip">
+    <div class="container trust-grid">
+      <div class="trust-item">
+        <span class="trust-icon"><svg th:replace="~{fragments/icons :: leaf(22)}"></svg></span>
+        <div>
+          <p class="trust-num">FEFO</p>
+          <p class="trust-title">Xuất lô chuẩn hạn</p>
+          <p class="trust-copy">Ưu tiên lô hết hạn trước đủ đệm BR-175</p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <span class="trust-icon"><svg th:replace="~{fragments/icons :: shield(22)}"></svg></span>
+        <div>
+          <p class="trust-num">100%</p>
+          <p class="trust-title">Truy xuất theo lô</p>
+          <p class="trust-copy">Ghi nhận nguồn gốc rõ ràng trên mỗi QR</p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <span class="trust-icon"><svg th:replace="~{fragments/icons :: truck(22)}"></svg></span>
+        <div>
+          <p class="trust-num">&lt; 24h</p>
+          <p class="trust-title">Giao nhanh nội thành</p>
+          <p class="trust-copy">Giữ trọn độ tươi cho nông sản FRESH</p>
+        </div>
+      </div>
+      <div class="trust-item">
+        <span class="trust-icon"><svg th:replace="~{fragments/icons :: star(22)}"></svg></span>
+        <div>
+          <p class="trust-num">QR +</p>
+          <p class="trust-title">Nhật ký bất biến</p>
+          <p class="trust-copy">Lưu giữ toàn bộ phiên bản đính chính</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</th:block>
+</body>
+</html>

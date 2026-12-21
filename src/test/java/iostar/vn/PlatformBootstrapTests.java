@@ -46,13 +46,21 @@ class PlatformBootstrapTests {
 		assertThat(handlerMappings.values())
 				.noneMatch(hm -> hm.getClass().getName().contains("RepositoryRestHandlerMapping"));
 
+		boolean rootMappedByStorefront = false;
 		for (HandlerMapping mapping : handlerMappings.values()) {
 			if (mapping instanceof RequestMappingHandlerMapping rmhm) {
-				for (RequestMappingInfo info : rmhm.getHandlerMethods().keySet()) {
-					assertThat(info.getPatternValues()).doesNotContain("/");
+				for (var entry : rmhm.getHandlerMethods().entrySet()) {
+					RequestMappingInfo info = entry.getKey();
+					if (info.getPatternValues().contains("/")) {
+						assertThat(entry.getValue().getBeanType().getName())
+								.doesNotContain("RepositoryRest")
+								.contains("iostar.vn.web.StorefrontCatalogController");
+						rootMappedByStorefront = true;
+					}
 				}
 			}
 		}
+		assertThat(rootMappedByStorefront).isTrue();
 
 		assertThat(environment.getProperty("spring.graphql.http.enabled", Boolean.class)).isFalse();
 		assertThat(hybridProperties.getBaseUrl()).isNotBlank();
