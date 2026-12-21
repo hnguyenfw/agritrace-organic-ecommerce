@@ -566,18 +566,131 @@ class VnpayPaymentAndLifecycleTests {
 		assertThat(reloadBatch(batch.getId()).getReservedQty()).isEqualTo(1); // Only VNPay order remains reserved
 	}
 
+	@Test
+	void handoverBlocksNonExpiredBatchFailingBr175() {
+		User buyer = createUser("buyer-br175-ho");
+		ProductSku freshSku = createSku(DeliveryGroup.FRESH, 40_000L);
+		// Initially SAFE for FRESH (> 2 days threshold): baseToday + 3
+		ProductBatch batch = createBatch(freshSku, baseToday.plusDays(3), 10);
+
+		CheckoutDtos.CheckoutRequest req = new CheckoutDtos.CheckoutRequest(
+				UUID.randomUUID().toString(),
+				List.of(new CheckoutDtos.CheckoutLineRequest(freshSku.getId(), SaleType.REGULAR, null, 2, null)),
+				"Nguyễn Văn Fresh",
+				"0901234567",
+				202,
+				"TP. Hồ Chí Minh",
+				1442,
+				"Quận 1",
+				"20101",
+				"Phường Bến Nghé",
+				"123 Lê Lợi",
+				DeliveryMode.FRESH_SAME_DAY,
+				PaymentMethod.COD,
+				null
+		);
+		Order order = fefoOrderService.placeOrder(buyer.getId(), req).order();
+		orderLifecycleService.approveCodOrder(order.getId(), 1L, "admin@agritrace.vn");
+		orderLifecycleService.startPacking(order.getId(), 1L, "admin@agritrace.vn");
+
+		// Advance clock 3 days + 9 hours -> baseToday+3 at 19:00 (after D4 cutoff 18:00).
+		// Batch is NOT EXPIRED yet (expiry 23:59:59), but FRESH_SAME_DAY handover ETA is tomorrow 10:00 -> fails BR-175!
+		mutableClock.advance(Duration.ofDays(3).plusHours(9));
+
+		assertThatThrownBy(() -> orderLifecycleService.confirmHandover(
+				order.getId(), true, "Khách đồng ý cận hạn", 1L, "admin@agritrace.vn"))
+				.isInstanceOf(BusinessException.class)
+				.satisfies(ex -> assertThat(((BusinessException) ex).getCode()).isEqualTo("BATCH_BR175_FAILED"));
+
+		ProductBatch unchanged = reloadBatch(batch.getId());
+		assertThat(unchanged.getOnHandQty()).isEqualTo(10);
+		assertThat(unchanged.getReservedQty()).isEqualTo(2);
+		assertThat(unchanged.getIssuedQty()).isEqualTo(0);
+		assertThat(orderRepository.findById(order.getId()).orElseThrow().isStockDeducted()).isFalse();
+	}
+
+	@Test
+	void duplicateIpnPreservesOriginalMetadataAndPending0001IsNoOp() {
+		User buyer = createUser("buyer-ipn-dup");
+		ProductSku sku = createSku(DeliveryGroup.STANDARD, 65_000L);
+		ProductBatch batch = createBatch(sku, baseToday.plusDays(30), 10);
+
+		Order order = placeOrder(buyer.getId(), sku.getId(), SaleType.REGULAR, null, 2, PaymentMethod.VNPAY, null);
+		vnpayService.createPaymentUrl(order, "127.0.0.1");
+		PaymentTransaction txn = latestTxn(order.getId());
+
+		// 1) Non-terminal 00/01 (pending/in-progress) must NOT fail order or release stock
+		Map<String, String> pendingResp = vnpayService.handleIpnCallback(
+				buildSignedVnpayParams(txn.getTxnRef(), order.getTotalAmountVnd(), "00", "01", "PENDING-NO"));
+		assertThat(pendingResp.get("RspCode")).isEqualTo("00");
+		assertThat(orderRepository.findById(order.getId()).orElseThrow().getOrderStatus()).isEqualTo(OrderStatus.PENDING);
+		assertThat(paymentTransactionRepository.findById(txn.getId()).orElseThrow().getStatus())
+				.isEqualTo(PaymentTransactionStatus.INITIATED);
+		assertThat(reloadBatch(batch.getId()).getReservedQty()).isEqualTo(2);
+
+		// 2) Valid 00/00 settles transaction with FIRST-TXN-NO
+		Map<String, String> firstResp = vnpayService.handleIpnCallback(
+				buildSignedVnpayParams(txn.getTxnRef(), order.getTotalAmountVnd(), "00", "00", "FIRST-TXN-NO"));
+		assertThat(firstResp.get("RspCode")).isEqualTo("00");
+		PaymentTransaction settled = paymentTransactionRepository.findById(txn.getId()).orElseThrow();
+		assertThat(settled.getStatus()).isEqualTo(PaymentTransactionStatus.PAID);
+		assertThat(settled.getVnpTransactionNo()).isEqualTo("FIRST-TXN-NO");
+		String originalRawPayload = settled.getRawPayload();
+
+		// 3) Duplicate 00/00 replay with different vnp_TransactionNo returns 02 and preserves original metadata
+		Map<String, String> dupResp = vnpayService.handleIpnCallback(
+				buildSignedVnpayParams(txn.getTxnRef(), order.getTotalAmountVnd(), "00", "00", "SECOND-REPLAY-NO"));
+		assertThat(dupResp.get("RspCode")).isEqualTo("02");
+		PaymentTransaction afterReplay = paymentTransactionRepository.findById(txn.getId()).orElseThrow();
+		assertThat(afterReplay.getVnpTransactionNo()).isEqualTo("FIRST-TXN-NO");
+		assertThat(afterReplay.getRawPayload()).isEqualTo(originalRawPayload);
+	}
+
+	@Test
+	void confirmCodCollectedIsIdempotentWithoutOverwritingTimestamps() {
+		User buyer = createUser("buyer-cod-idem");
+		ProductSku sku = createSku(DeliveryGroup.STANDARD, 50_000L);
+		createBatch(sku, baseToday.plusDays(30), 10);
+
+		Order order = placeOrder(buyer.getId(), sku.getId(), SaleType.REGULAR, null, 1, PaymentMethod.COD, null);
+		orderLifecycleService.approveCodOrder(order.getId(), 1L, "admin@agritrace.vn");
+		orderLifecycleService.startPacking(order.getId(), 1L, "admin@agritrace.vn");
+		orderLifecycleService.confirmHandover(order.getId(), false, null, 1L, "admin@agritrace.vn");
+		orderLifecycleService.markDelivered(order.getId(), 1L, "admin@agritrace.vn");
+
+		Order first = orderLifecycleService.confirmCodCollected(order.getId(), 1L, "admin@agritrace.vn");
+		LocalDateTime firstPaidAt = first.getPaidAt();
+		LocalDateTime firstCompletedAt = first.getCompletedAt();
+		assertThat(first.getOrderStatus()).isEqualTo(OrderStatus.COMPLETED);
+
+		mutableClock.advance(Duration.ofHours(2));
+		Order second = orderLifecycleService.confirmCodCollected(order.getId(), 1L, "admin@agritrace.vn");
+		assertThat(second.getPaidAt()).isEqualTo(firstPaidAt);
+		assertThat(second.getCompletedAt()).isEqualTo(firstCompletedAt);
+	}
+
 	private Map<String, String> buildSignedVnpayParams(
 			String txnRef,
 			long amountVnd,
 			String responseCode,
 			String transactionStatus
 	) {
+		return buildSignedVnpayParams(txnRef, amountVnd, responseCode, transactionStatus, "14000001");
+	}
+
+	private Map<String, String> buildSignedVnpayParams(
+			String txnRef,
+			long amountVnd,
+			String responseCode,
+			String transactionStatus,
+			String transactionNo
+	) {
 		Map<String, String> params = new LinkedHashMap<>();
 		params.put("vnp_TmnCode", hybridProperties.getVnpay().getTmnCode());
 		params.put("vnp_Amount", String.valueOf(amountVnd * 100L));
 		params.put("vnp_BankCode", "NCB");
 		params.put("vnp_OrderInfo", "Thanh toan don hang " + txnRef);
-		params.put("vnp_TransactionNo", "14000001");
+		params.put("vnp_TransactionNo", transactionNo);
 		params.put("vnp_ResponseCode", responseCode);
 		params.put("vnp_TransactionStatus", transactionStatus);
 		params.put("vnp_TxnRef", txnRef);

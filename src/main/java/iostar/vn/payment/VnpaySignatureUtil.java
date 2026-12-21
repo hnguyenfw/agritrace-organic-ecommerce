@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -46,9 +47,16 @@ public final class VnpaySignatureUtil {
 			return false;
 		}
 		String expectedHash = signParams(params, secret);
+		return constantTimeEqualsIgnoreCase(expectedHash, receivedHash);
+	}
+
+	public static boolean constantTimeEqualsIgnoreCase(String expected, String actual) {
+		if (expected == null || actual == null) {
+			return false;
+		}
 		return MessageDigest.isEqual(
-				expectedHash.toLowerCase().getBytes(StandardCharsets.UTF_8),
-				receivedHash.trim().toLowerCase().getBytes(StandardCharsets.UTF_8)
+				expected.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8),
+				actual.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)
 		);
 	}
 

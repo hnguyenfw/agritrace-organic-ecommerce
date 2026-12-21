@@ -182,11 +182,6 @@ public class OrderLifecycleService {
 				order, item, sku, product, oldBatch.getId(), damagedQty, allowNearExpiry,
 				"NO_REPLACEMENT_BATCH", lockedBatches, today, now);
 
-		if (replacementSummary.isEmpty()) {
-			throw new BusinessException("NO_REPLACEMENT_BATCH", HttpStatus.CONFLICT,
-					"Không có lô hàng thay thế phù hợp theo BR-175");
-		}
-
 		order.setUpdatedAt(now);
 		orderRepository.saveAndFlush(order);
 
@@ -235,8 +230,12 @@ public class OrderLifecycleService {
 		Product product = sku.getProduct();
 		ProductBatch oldBatch = lockedBatches.get(ref.batchId());
 		int qtyToSwap = oldAlloc.getAllocatedQty();
-
-		oldBatch.setReservedQty(Math.max(0, oldBatch.getReservedQty() - qtyToSwap));
+		if (oldBatch.getReservedQty() < qtyToSwap) {
+			throw new BusinessException("INVARIANT_VIOLATION", HttpStatus.CONFLICT,
+					"Số lượng giữ chỗ của lô " + oldBatch.getBatchCode()
+							+ " nhỏ hơn số lượng cần đổi (" + oldBatch.getReservedQty() + " < " + qtyToSwap + ")");
+		}
+		oldBatch.setReservedQty(oldBatch.getReservedQty() - qtyToSwap);
 		oldBatch.setUpdatedAt(now);
 		productBatchRepository.save(oldBatch);
 
@@ -310,6 +309,11 @@ public class OrderLifecycleService {
 		}
 
 		// Recompute BR-175 / batch status at Clock.now() for every RESERVED allocation before mutating
+		LocalDate ghnDate = order.getGhnExpectedDate() != null
+				? order.getGhnExpectedDate()
+				: (order.getExpectedDeliveryAt() != null ? order.getExpectedDeliveryAt().toLocalDate() : today);
+		LocalDateTime handoverEta = br175Evaluator.calculateExpectedDelivery(order.getDeliveryMode(), ghnDate, now);
+
 		List<String> overriddenBatches = new ArrayList<>();
 		for (OrderBatchAllocation alloc : reservedAllocations) {
 			OrderItem item = alloc.getOrderItem();
@@ -330,6 +334,12 @@ public class OrderLifecycleService {
 			if (liveStatus == BatchStatus.EXPIRED || liveStatus == BatchStatus.DISPOSED) {
 				throw new BusinessException("BATCH_EXPIRED_BLOCKED", HttpStatus.CONFLICT,
 						"Lô hàng " + batch.getBatchCode() + " đã hết hạn hoặc tiêu hủy (" + liveStatus + ")");
+			}
+			// Re-verify BR-175 at Clock.now() handover ETA
+			if (!br175Evaluator.isBatchEligible(batch.getExpiryDate(), product.getDeliveryGroup(), handoverEta)) {
+				throw new BusinessException("BATCH_BR175_FAILED", HttpStatus.CONFLICT,
+						"Lô hàng " + batch.getBatchCode()
+								+ " không còn đáp ứng đệm an toàn BR-175 tại thời điểm bàn giao");
 			}
 			// Guard REGULAR lots that slipped into NEAR_EXPIRY
 			if (item.getSaleType() == SaleType.REGULAR && liveStatus == BatchStatus.NEAR_EXPIRY) {
@@ -361,12 +371,19 @@ public class OrderLifecycleService {
 
 			if (item.getFlashSaleCampaign() != null) {
 				FlashSaleCampaign campaign = lockedCampaigns.get(item.getFlashSaleCampaign().getId());
-				if (campaign != null) {
-					campaign.setReservedQty(Math.max(0, campaign.getReservedQty() - qty));
-					campaign.setSoldQty(campaign.getSoldQty() + qty);
-					campaign.setUpdatedAt(now);
-					flashSaleCampaignRepository.save(campaign);
+				if (campaign == null) {
+					throw new BusinessException("CAMPAIGN_LOCK_MISSING", HttpStatus.CONFLICT,
+							"Không khóa được chiến dịch Flash Sale #" + item.getFlashSaleCampaign().getId());
 				}
+				if (campaign.getReservedQty() < qty) {
+					throw new BusinessException("INVARIANT_VIOLATION", HttpStatus.CONFLICT,
+							"Số lượng giữ chỗ của Flash Sale #" + campaign.getId()
+									+ " nhỏ hơn số lượng bàn giao (" + campaign.getReservedQty() + " < " + qty + ")");
+				}
+				campaign.setReservedQty(campaign.getReservedQty() - qty);
+				campaign.setSoldQty(campaign.getSoldQty() + qty);
+				campaign.setUpdatedAt(now);
+				flashSaleCampaignRepository.save(campaign);
 			}
 
 			alloc.setStatus(AllocationStatus.ISSUED);
@@ -432,18 +449,28 @@ public class OrderLifecycleService {
 					"Không thể thu tiền cho đơn đã hủy hoặc thất bại");
 		}
 		LocalDateTime now = LocalDateTime.now(clock);
-		order.setPaymentStatus(PaymentStatus.PAID);
-		order.setPaidAt(now);
-		if (order.getShipmentStatus() == ShipmentStatus.DELIVERED) {
-			order.setOrderStatus(OrderStatus.COMPLETED);
-			order.setCompletedAt(now);
+		boolean changed = false;
+		if (order.getPaymentStatus() != PaymentStatus.PAID) {
+			order.setPaymentStatus(PaymentStatus.PAID);
+			if (order.getPaidAt() == null) {
+				order.setPaidAt(now);
+			}
+			changed = true;
 		}
-		order.setUpdatedAt(now);
-		orderRepository.save(order);
-
-		auditService.record(actorId, actorEmail, "ORDER", "COD_COLLECTED",
-				"order:" + order.getOrderCode(), AuditSeverity.INFO,
-				"status=" + order.getOrderStatus() + "; payment=PAID");
+		if (order.getShipmentStatus() == ShipmentStatus.DELIVERED && order.getOrderStatus() != OrderStatus.COMPLETED) {
+			order.setOrderStatus(OrderStatus.COMPLETED);
+			if (order.getCompletedAt() == null) {
+				order.setCompletedAt(now);
+			}
+			changed = true;
+		}
+		if (changed) {
+			order.setUpdatedAt(now);
+			orderRepository.save(order);
+			auditService.record(actorId, actorEmail, "ORDER", "COD_COLLECTED",
+					"order:" + order.getOrderCode(), AuditSeverity.INFO,
+					"status=" + order.getOrderStatus() + "; payment=PAID");
+		}
 		initializeOrderGraph(order);
 		return order;
 	}
@@ -588,18 +615,33 @@ public class OrderLifecycleService {
 				}
 				int qty = alloc.getAllocatedQty();
 				ProductBatch batch = lockedBatches.get(alloc.getBatch().getId());
-				if (batch != null) {
-					batch.setReservedQty(Math.max(0, batch.getReservedQty() - qty));
-					batch.setUpdatedAt(now);
-					productBatchRepository.save(batch);
+				if (batch == null) {
+					throw new BusinessException("BATCH_LOCK_MISSING", HttpStatus.CONFLICT,
+							"Không khóa được lô hàng " + alloc.getBatchCodeSnapshot());
 				}
+				if (batch.getReservedQty() < qty) {
+					throw new BusinessException("INVARIANT_VIOLATION", HttpStatus.CONFLICT,
+							"Số lượng giữ chỗ của lô " + batch.getBatchCode()
+									+ " nhỏ hơn số lượng cần giải phóng (" + batch.getReservedQty() + " < " + qty + ")");
+				}
+				batch.setReservedQty(batch.getReservedQty() - qty);
+				batch.setUpdatedAt(now);
+				productBatchRepository.save(batch);
+
 				if (item.getFlashSaleCampaign() != null) {
 					FlashSaleCampaign campaign = lockedCampaigns.get(item.getFlashSaleCampaign().getId());
-					if (campaign != null) {
-						campaign.setReservedQty(Math.max(0, campaign.getReservedQty() - qty));
-						campaign.setUpdatedAt(now);
-						flashSaleCampaignRepository.save(campaign);
+					if (campaign == null) {
+						throw new BusinessException("CAMPAIGN_LOCK_MISSING", HttpStatus.CONFLICT,
+								"Không khóa được chiến dịch Flash Sale #" + item.getFlashSaleCampaign().getId());
 					}
+					if (campaign.getReservedQty() < qty) {
+						throw new BusinessException("INVARIANT_VIOLATION", HttpStatus.CONFLICT,
+								"Số lượng giữ chỗ của Flash Sale #" + campaign.getId()
+										+ " nhỏ hơn số lượng cần giải phóng (" + campaign.getReservedQty() + " < " + qty + ")");
+					}
+					campaign.setReservedQty(campaign.getReservedQty() - qty);
+					campaign.setUpdatedAt(now);
+					flashSaleCampaignRepository.save(campaign);
 				}
 				alloc.setStatus(AllocationStatus.RELEASED);
 				alloc.setUpdatedAt(now);

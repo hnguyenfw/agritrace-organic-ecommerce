@@ -175,17 +175,15 @@ public class VnpayService {
 		String txnStatus = params.get("vnp_TransactionStatus");
 		String amountStr = params.get("vnp_Amount");
 
-		txn.setVnpTransactionNo(params.get("vnp_TransactionNo"));
-		txn.setVnpBankCode(params.get("vnp_BankCode"));
-		txn.setVnpResponseCode(responseCode);
-		txn.setVnpTransactionStatus(txnStatus);
-		txn.setVnpPayDate(params.get("vnp_PayDate"));
-		txn.setRawPayload(truncate(params.toString(), 4000));
-		txn.setUpdatedAt(now);
+		// Reject duplicate callbacks on already-settled transactions BEFORE mutating metadata
+		if (txn.getStatus() == PaymentTransactionStatus.PAID && order.getPaymentStatus() == PaymentStatus.PAID) {
+			return ipnResponse("02", "Order already confirmed");
+		}
 
 		Long amountMinor = parseLongOrNull(amountStr);
 		long expectedMinor = txn.getAmountVnd() * 100L;
 		if (amountMinor == null || amountMinor != expectedMinor) {
+			applyIpnMetadata(txn, params, responseCode, txnStatus, now);
 			txn.setStatus(PaymentTransactionStatus.NEEDS_RECONCILIATION);
 			txn.setReconciliationNote("IPN amount mismatch: expected " + expectedMinor + ", got " + amountStr);
 			paymentTransactionRepository.save(txn);
@@ -195,18 +193,21 @@ public class VnpayService {
 			return ipnResponse("04", "Invalid amount");
 		}
 
-		if (txn.getStatus() == PaymentTransactionStatus.PAID && order.getPaymentStatus() == PaymentStatus.PAID) {
-			return ipnResponse("02", "Order already confirmed");
-		}
-
 		boolean success = "00".equals(responseCode)
 				&& (txnStatus == null || txnStatus.isBlank() || "00".equals(txnStatus));
+		boolean pending = "00".equals(responseCode) && "01".equals(txnStatus);
+
+		if (pending) {
+			// Non-terminal in-progress status (00/01): keep PENDING/INITIATED, do NOT release stock
+			return ipnResponse("00", "Confirm Success");
+		}
 
 		if (success) {
 			if (order.getOrderStatus() == OrderStatus.FAILED
 					|| order.getOrderStatus() == OrderStatus.CANCELLED
 					|| order.isStockReleased()) {
 				// Late 00 IPN on already closed order: NEVER reopen order or re-reserve stock!
+				applyIpnMetadata(txn, params, responseCode, txnStatus, now);
 				txn.setStatus(PaymentTransactionStatus.NEEDS_RECONCILIATION);
 				txn.setReconciliationNote("Late 00 IPN received on " + order.getOrderStatus()
 						+ " order (stock_released=" + order.isStockReleased() + ")");
@@ -219,6 +220,7 @@ public class VnpayService {
 				return ipnResponse("00", "Confirm Success");
 			}
 			if (order.getOrderStatus() == OrderStatus.PENDING) {
+				applyIpnMetadata(txn, params, responseCode, txnStatus, now);
 				txn.setStatus(PaymentTransactionStatus.PAID);
 				paymentTransactionRepository.save(txn);
 
@@ -244,6 +246,7 @@ public class VnpayService {
 		} else {
 			if (txn.getStatus() == PaymentTransactionStatus.INITIATED
 					&& order.getOrderStatus() == OrderStatus.PENDING) {
+				applyIpnMetadata(txn, params, responseCode, txnStatus, now);
 				txn.setStatus(PaymentTransactionStatus.FAILED);
 				paymentTransactionRepository.save(txn);
 
@@ -528,6 +531,22 @@ public class VnpayService {
 			candidate = prefix + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
 		} while (paymentTransactionRepository.existsByTxnRef(candidate));
 		return candidate;
+	}
+
+	private static void applyIpnMetadata(
+			PaymentTransaction txn,
+			Map<String, String> params,
+			String responseCode,
+			String txnStatus,
+			LocalDateTime now
+	) {
+		txn.setVnpTransactionNo(params.get("vnp_TransactionNo"));
+		txn.setVnpBankCode(params.get("vnp_BankCode"));
+		txn.setVnpResponseCode(responseCode);
+		txn.setVnpTransactionStatus(txnStatus);
+		txn.setVnpPayDate(params.get("vnp_PayDate"));
+		txn.setRawPayload(truncate(params.toString(), 4000));
+		txn.setUpdatedAt(now);
 	}
 
 	private static Map<String, String> ipnResponse(String code, String message) {

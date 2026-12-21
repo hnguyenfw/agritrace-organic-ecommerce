@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -103,6 +104,7 @@ public class SandboxVnpayGateway implements VnpayGateway {
 		payload.put("vnp_SecureHash", secureHash);
 
 		String responseBody;
+		JsonNode root;
 		try {
 			String jsonPayload = objectMapper.writeValueAsString(payload);
 			responseBody = restClient.post()
@@ -112,15 +114,14 @@ public class SandboxVnpayGateway implements VnpayGateway {
 					.body(jsonPayload)
 					.retrieve()
 					.body(String.class);
-		} catch (RestClientException ex) {
+			if (responseBody == null || responseBody.isBlank()) {
+				throw new VnpayNetworkException("VNPay sandbox QueryDR returned empty response");
+			}
+			root = objectMapper.readTree(responseBody);
+		} catch (RestClientException | JacksonException ex) {
 			throw new VnpayNetworkException("VNPay sandbox QueryDR request failed", ex);
 		}
 
-		if (responseBody == null || responseBody.isBlank()) {
-			throw new VnpayNetworkException("VNPay sandbox QueryDR returned empty response");
-		}
-
-		JsonNode root = objectMapper.readTree(responseBody);
 		String respId = root.path("vnp_ResponseId").asString("");
 		String respCommand = root.path("vnp_Command").asString("");
 		String respTmnCode = root.path("vnp_TmnCode").asString("");
@@ -143,7 +144,8 @@ public class SandboxVnpayGateway implements VnpayGateway {
 				respAmountStr, respBankCode, respPayDate, respTxnNo, respTxnType,
 				respTxnStatus, respOrderInfo, respPromoCode, respPromoAmount);
 		boolean sigValid = !respHash.isBlank()
-				&& VnpaySignatureUtil.hmacSha512(secret, verifyData).equalsIgnoreCase(respHash.trim());
+				&& VnpaySignatureUtil.constantTimeEqualsIgnoreCase(
+						VnpaySignatureUtil.hmacSha512(secret, verifyData), respHash);
 
 		Long amountMinor = null;
 		if (!respAmountStr.isBlank()) {
