@@ -9,7 +9,9 @@ import iostar.vn.common.ApiResponse;
 import iostar.vn.order.CheckoutDtos;
 import iostar.vn.order.FefoOrderService;
 import iostar.vn.order.Order;
+import iostar.vn.order.OrderStatus;
 import iostar.vn.order.PaymentMethod;
+import iostar.vn.order.PaymentStatus;
 import iostar.vn.payment.VnpayService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -79,7 +81,9 @@ public class CheckoutController {
 		Order order = result.order();
 
 		String paymentUrl = null;
-		if (order.getPaymentMethod() == PaymentMethod.VNPAY) {
+		if (order.getPaymentMethod() == PaymentMethod.VNPAY
+				&& order.getOrderStatus() == OrderStatus.PENDING
+				&& order.getPaymentStatus() == PaymentStatus.PENDING) {
 			String clientIp = servletRequest.getRemoteAddr();
 			paymentUrl = vnpayService.createPaymentUrl(order, clientIp);
 		}

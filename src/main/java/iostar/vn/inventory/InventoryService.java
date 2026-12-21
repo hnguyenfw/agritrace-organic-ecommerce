@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -310,7 +311,7 @@ public class InventoryService {
 					"Nội dung nhật ký không được để trống");
 		}
 
-		CultivationLog previous = cultivationLogRepository.findById(previousLogId)
+		CultivationLog previous = cultivationLogRepository.findByIdForUpdate(previousLogId)
 				.orElseThrow(() -> new BusinessException("LOG_NOT_FOUND", HttpStatus.NOT_FOUND, "Không tìm thấy bản ghi nhật ký"));
 		if (previous.getSupersededById() != null) {
 			throw new BusinessException("LOG_ALREADY_SUPERSEDED", HttpStatus.CONFLICT,
@@ -550,6 +551,9 @@ public class InventoryService {
 			if (entry.getSupersededById() == null) {
 				activeLogs.add(entry);
 			}
+		}
+		for (List<CultivationLog> groupLogs : historyByGroup.values()) {
+			groupLogs.sort(Comparator.comparingInt(CultivationLog::getVersion));
 		}
 
 		String dataSourceLabel = isBlank(batch.getDataSourceLabel())

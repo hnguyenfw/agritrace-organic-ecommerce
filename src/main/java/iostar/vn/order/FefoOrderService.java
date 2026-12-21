@@ -408,9 +408,10 @@ public class FefoOrderService {
 				}
 
 				// Re-verify live sale price after lock
-				if (pl.unitPriceSnapshotVnd != null && pl.unitPriceSnapshotVnd != campaign.getSalePriceVnd()) {
+				if (campaign.getSalePriceVnd() != pl.unitPriceVnd
+						|| (pl.unitPriceSnapshotVnd != null && pl.unitPriceSnapshotVnd != campaign.getSalePriceVnd())) {
 					throw new BusinessException("PRICE_CHANGED", HttpStatus.CONFLICT,
-							"Giá Flash Sale đã thay đổi. Vui lòng cập nhật giỏ hàng");
+							"Giá Flash Sale đã thay đổi. Vui lòng cập nhật giỏ hàng.");
 				}
 
 				batch.setReservedQty(batch.getReservedQty() + pl.quantity);

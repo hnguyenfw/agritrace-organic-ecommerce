@@ -12,6 +12,7 @@ import iostar.vn.order.OrderBatchAllocationRepository;
 import iostar.vn.order.OrderLifecycleService;
 import iostar.vn.order.OrderRepository;
 import iostar.vn.order.OrderStatus;
+import iostar.vn.order.PaymentMethod;
 import iostar.vn.order.PaymentStatus;
 import iostar.vn.settings.SystemSettingsService;
 import lombok.RequiredArgsConstructor;
@@ -74,6 +75,16 @@ public class VnpayService {
 				.orElseThrow(() -> new BusinessException("ORDER_NOT_FOUND", HttpStatus.NOT_FOUND,
 						"Không tìm thấy đơn hàng"));
 
+		if (managedOrder.getPaymentMethod() != PaymentMethod.VNPAY
+				|| managedOrder.getOrderStatus() != OrderStatus.PENDING
+				|| managedOrder.getPaymentStatus() != PaymentStatus.PENDING) {
+			throw new BusinessException(
+					"INVALID_ORDER_STATE",
+					HttpStatus.CONFLICT,
+					"Chỉ có thể tạo liên kết thanh toán VNPay cho đơn hàng đang chờ thanh toán"
+			);
+		}
+
 		LocalDateTime now = LocalDateTime.now(clock);
 		int expireMinutes = systemSettingsService.getInt("D1_VNPAY_EXPIRE_MINUTES");
 		LocalDateTime expireAt = managedOrder.getPaymentExpiresAt() != null
@@ -83,6 +94,15 @@ public class VnpayService {
 			managedOrder.setPaymentExpiresAt(expireAt);
 			managedOrder.setUpdatedAt(now);
 			orderRepository.save(managedOrder);
+		}
+
+		List<PaymentTransaction> existingTxns = paymentTransactionRepository
+				.findByOrderIdForUpdateOrderByLatest(managedOrder.getId());
+		for (PaymentTransaction existing : existingTxns) {
+			if (existing.getStatus() == PaymentTransactionStatus.INITIATED
+					&& existing.getAmountVnd() == managedOrder.getTotalAmountVnd()) {
+				return vnpayGateway.buildPaymentUrl(existing, managedOrder, existing.getClientIp());
+			}
 		}
 
 		String txnRef = generateUniqueTxnRef(now);

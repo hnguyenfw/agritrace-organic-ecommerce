@@ -887,7 +887,8 @@ public class DataSeeder {
 					status = OrderStatus.COMPLETED;
 					shipStatus = ShipmentStatus.DELIVERED;
 					payStatus = PaymentStatus.PAID;
-					completedAt = createdAt.plusDays(1);
+					LocalDateTime candidateCompletedAt = createdAt.plusDays(1);
+					completedAt = candidateCompletedAt.isAfter(now) ? now : candidateCompletedAt;
 					stockDeducted = true;
 				} else if (bucket < 16) {
 					status = OrderStatus.CANCELLED;

@@ -98,7 +98,7 @@ public interface FlashSaleCampaignRepository extends JpaRepository<FlashSaleCamp
 			SELECT COALESCE(SUM(c.quotaQty), 0)
 			FROM FlashSaleCampaign c
 			WHERE c.startAt < :endExclusive
-			  AND c.endAt >= :start
+			  AND c.endAt > :start
 			  AND (:categoryId IS NULL OR c.batch.sku.product.category.id = :categoryId)
 			""")
 	long sumQuotaOverlappingWindow(

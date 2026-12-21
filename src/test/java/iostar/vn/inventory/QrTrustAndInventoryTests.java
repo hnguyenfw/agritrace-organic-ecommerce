@@ -431,6 +431,55 @@ class QrTrustAndInventoryTests {
 	}
 
 	@Test
+	void backdatedLogCorrectionStaysOrderedByVersionAndRejectsDoubleCorrection() {
+		LocalDate harvestDate = today.minusDays(1);
+		ProductBatch batch = inventoryService.createBatch(
+				new InventoryService.CreateBatchCommand(
+						"LO-VER-001", farmA.getId(), tomatoSku.getId(),
+						harvestDate, today.plusDays(5), 10, null, "Lô kiểm tra version"),
+				1L, "admin@agritrace.vn");
+
+		CultivationLog v1 = inventoryService.appendCultivationLog(
+				new InventoryService.AppendLogCommand(
+						batch.getId(), CultivationStage.WATERING, harvestDate.minusDays(2),
+						"Tưới nhỏ giọt (nhầm ngày)", null),
+				null, 1L, "staff@agritrace.vn");
+
+		// Backdated v2 (earlier activityDate than v1)
+		CultivationLog v2 = inventoryService.correctCultivationLog(
+				v1.getId(),
+				new InventoryService.AppendLogCommand(
+						batch.getId(), CultivationStage.WATERING, harvestDate.minusDays(5),
+						"Tưới nhỏ giọt (đính chính lùi ngày)", "Nhập sai ngày tưới"),
+				null, 1L, "manager@agritrace.vn");
+
+		// Double-correction on superseded v1 must return 409
+		assertThatThrownBy(() -> inventoryService.correctCultivationLog(
+				v1.getId(),
+				new InventoryService.AppendLogCommand(
+						batch.getId(), CultivationStage.WATERING, harvestDate.minusDays(4),
+						"Đính chính lần hai trên v1", "Ghi đè"),
+				null, 1L, "manager@agritrace.vn"))
+				.isInstanceOf(BusinessException.class)
+				.satisfies(ex -> {
+					BusinessException be = (BusinessException) ex;
+					assertThat(be.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+					assertThat(be.getCode()).isEqualTo("LOG_ALREADY_SUPERSEDED");
+				});
+
+		PublicTracePassport passport = inventoryService.getPublicPassport(batch.getQrToken());
+		assertThat(passport.logHistoryByGroup().get(v1.getLogGroupId()))
+				.extracting(CultivationLog::getId, CultivationLog::getVersion)
+				.containsExactly(
+						org.assertj.core.groups.Tuple.tuple(v1.getId(), 1),
+						org.assertj.core.groups.Tuple.tuple(v2.getId(), 2)
+				);
+		assertThat(passport.activeLogs())
+				.extracting(CultivationLog::getId)
+				.containsExactly(v2.getId());
+	}
+
+	@Test
 	void qrCodeServiceProducesValidNonEmptyPng() {
 		byte[] png = qrCodeService.generateQrPng("test-qr-token-123", 256);
 

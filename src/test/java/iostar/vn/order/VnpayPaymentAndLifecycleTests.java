@@ -669,6 +669,56 @@ class VnpayPaymentAndLifecycleTests {
 		assertThat(second.getCompletedAt()).isEqualTo(firstCompletedAt);
 	}
 
+	@Test
+	void createPaymentUrlReusesActiveInitiatedTxnAndRejectsNonPendingOrders() {
+		User buyer = createUser("buyer-create-guard");
+		ProductSku sku = createSku(DeliveryGroup.STANDARD, 50_000L);
+		createBatch(sku, baseToday.plusDays(30), 10);
+
+		Order order = placeOrder(buyer.getId(), sku.getId(), SaleType.REGULAR, null, 2, PaymentMethod.VNPAY, null);
+		String firstUrl = vnpayService.createPaymentUrl(order, "127.0.0.1");
+		String replayUrl = vnpayService.createPaymentUrl(order, "127.0.0.1");
+		assertThat(replayUrl).isEqualTo(firstUrl);
+		assertThat(paymentTransactionRepository.findAllByOrderByCreatedAtDescIdDesc().stream()
+				.filter(t -> t.getOrder().getId().equals(order.getId()))
+				.toList()).hasSize(1);
+
+		PaymentTransaction txn = latestTxn(order.getId());
+		Map<String, String> ipnResp = vnpayService.handleIpnCallback(
+				buildSignedVnpayParams(txn.getTxnRef(), order.getTotalAmountVnd(), "00", "00"));
+		assertThat(ipnResp.get("RspCode")).isEqualTo("00");
+
+		Order paidOrder = orderRepository.findById(order.getId()).orElseThrow();
+		assertThat(paidOrder.getOrderStatus()).isEqualTo(OrderStatus.CONFIRMED);
+		assertThat(paidOrder.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+
+		assertThatThrownBy(() -> vnpayService.createPaymentUrl(paidOrder, "127.0.0.1"))
+				.isInstanceOf(BusinessException.class)
+				.satisfies(ex -> {
+					BusinessException be = (BusinessException) ex;
+					assertThat(be.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+					assertThat(be.getCode()).isEqualTo("INVALID_ORDER_STATE");
+				});
+
+		Order failedOrder = placeOrder(buyer.getId(), sku.getId(), SaleType.REGULAR, null, 1, PaymentMethod.VNPAY, null);
+		vnpayService.createPaymentUrl(failedOrder, "127.0.0.1");
+		PaymentTransaction failedTxn = latestTxn(failedOrder.getId());
+		simulatorVnpayGateway.setSimulatedOutcome(failedTxn.getTxnRef(), "SIM_UNPAID");
+		mutableClock.advance(Duration.ofMinutes(16));
+		vnpayService.runQueryDrSweep(false);
+
+		Order reloadedFailed = orderRepository.findById(failedOrder.getId()).orElseThrow();
+		assertThat(reloadedFailed.getOrderStatus()).isEqualTo(OrderStatus.FAILED);
+
+		assertThatThrownBy(() -> vnpayService.createPaymentUrl(reloadedFailed, "127.0.0.1"))
+				.isInstanceOf(BusinessException.class)
+				.satisfies(ex -> {
+					BusinessException be = (BusinessException) ex;
+					assertThat(be.getStatus()).isEqualTo(HttpStatus.CONFLICT);
+					assertThat(be.getCode()).isEqualTo("INVALID_ORDER_STATE");
+				});
+	}
+
 	private Map<String, String> buildSignedVnpayParams(
 			String txnRef,
 			long amountVnd,
