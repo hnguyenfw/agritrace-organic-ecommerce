@@ -292,12 +292,6 @@ class SecurityAndAuthTests {
 		@RestController
 		static class TestApiController {
 
-			@GetMapping("/api/admin/dashboard/summary")
-			@ResponseBody
-			String adminSummary() {
-				return "{\"ok\":true}";
-			}
-
 			@PostMapping("/payment/vnpay/ipn")
 			@ResponseBody
 			String vnpayIpn() {

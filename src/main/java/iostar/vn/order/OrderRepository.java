@@ -1,12 +1,15 @@
 package iostar.vn.order;
 
+import iostar.vn.cart.SaleType;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
@@ -38,5 +41,278 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			@Param("userId") Long userId,
 			@Param("flashSaleId") Long flashSaleId,
 			@Param("excludedStatuses") Collection<OrderStatus> excludedStatuses
+	);
+
+	// --- Dashboard KPI & Chart Aggregate Queries (DB-side) ---
+
+	@Query("""
+			SELECT COALESCE(SUM(o.subtotalVnd), 0)
+			FROM Order o
+			WHERE o.orderStatus = :completedStatus
+			  AND o.completedAt >= :start
+			  AND o.completedAt < :endExclusive
+			""")
+	long sumCompletedNetRevenue(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT COALESCE(SUM(oi.lineTotalVnd), 0)
+			FROM OrderItem oi
+			WHERE oi.order.orderStatus = :completedStatus
+			  AND oi.order.completedAt >= :start
+			  AND oi.order.completedAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			""")
+	long sumCompletedNetRevenueByCategory(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT COUNT(o.id)
+			FROM Order o
+			WHERE o.createdAt >= :start
+			  AND o.createdAt < :endExclusive
+			""")
+	long countOrdersCreatedBetween(
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT COUNT(DISTINCT oi.order.id)
+			FROM OrderItem oi
+			WHERE oi.order.createdAt >= :start
+			  AND oi.order.createdAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			""")
+	long countOrdersCreatedBetweenByCategory(
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT COUNT(o.id)
+			FROM Order o
+			WHERE o.orderStatus = :completedStatus
+			  AND o.completedAt >= :start
+			  AND o.completedAt < :endExclusive
+			""")
+	long countOrdersCompletedBetween(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT COUNT(DISTINCT oi.order.id)
+			FROM OrderItem oi
+			WHERE oi.order.orderStatus = :completedStatus
+			  AND oi.order.completedAt >= :start
+			  AND oi.order.completedAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			""")
+	long countOrdersCompletedBetweenByCategory(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT COUNT(o.id)
+			FROM Order o
+			WHERE o.orderStatus = :cancelledStatus
+			  AND o.createdAt >= :start
+			  AND o.createdAt < :endExclusive
+			""")
+	long countOrdersByStatusCreatedBetween(
+			@Param("cancelledStatus") OrderStatus cancelledStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT COUNT(DISTINCT oi.order.id)
+			FROM OrderItem oi
+			WHERE oi.order.orderStatus = :cancelledStatus
+			  AND oi.order.createdAt >= :start
+			  AND oi.order.createdAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			""")
+	long countOrdersByStatusCreatedBetweenByCategory(
+			@Param("cancelledStatus") OrderStatus cancelledStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT COALESCE(SUM(oi.quantity), 0),
+			       COALESCE(SUM(oi.quantity * oi.weightGramsSnapshot), 0)
+			FROM OrderItem oi
+			WHERE oi.saleType = :saleType
+			  AND oi.order.orderStatus = :completedStatus
+			  AND oi.order.completedAt >= :start
+			  AND oi.order.completedAt < :endExclusive
+			  AND (:categoryId IS NULL OR oi.sku.product.category.id = :categoryId)
+			""")
+	List<Object[]> aggregateCompletedItemsBySaleType(
+			@Param("saleType") SaleType saleType,
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT COALESCE(SUM(oi.quantity), 0),
+			       COALESCE(SUM(oi.quantity * oi.weightGramsSnapshot), 0)
+			FROM OrderItem oi
+			WHERE oi.order.orderStatus = :failedStatus
+			  AND oi.order.stockDeducted = true
+			  AND oi.order.shipmentStatus = :deliveryFailedStatus
+			  AND oi.order.failedAt >= :start
+			  AND oi.order.failedAt < :endExclusive
+			  AND (:categoryId IS NULL OR oi.sku.product.category.id = :categoryId)
+			""")
+	List<Object[]> aggregateDeliveryFailedLoss(
+			@Param("failedStatus") OrderStatus failedStatus,
+			@Param("deliveryFailedStatus") ShipmentStatus deliveryFailedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT YEAR(o.completedAt), MONTH(o.completedAt), DAY(o.completedAt),
+			       COALESCE(SUM(o.subtotalVnd), 0)
+			FROM Order o
+			WHERE o.orderStatus = :completedStatus
+			  AND o.completedAt >= :start
+			  AND o.completedAt < :endExclusive
+			GROUP BY YEAR(o.completedAt), MONTH(o.completedAt), DAY(o.completedAt)
+			ORDER BY YEAR(o.completedAt), MONTH(o.completedAt), DAY(o.completedAt)
+			""")
+	List<Object[]> sumCompletedRevenueByDay(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT YEAR(oi.order.completedAt), MONTH(oi.order.completedAt), DAY(oi.order.completedAt),
+			       COALESCE(SUM(oi.lineTotalVnd), 0)
+			FROM OrderItem oi
+			WHERE oi.order.orderStatus = :completedStatus
+			  AND oi.order.completedAt >= :start
+			  AND oi.order.completedAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			GROUP BY YEAR(oi.order.completedAt), MONTH(oi.order.completedAt), DAY(oi.order.completedAt)
+			ORDER BY YEAR(oi.order.completedAt), MONTH(oi.order.completedAt), DAY(oi.order.completedAt)
+			""")
+	List<Object[]> sumCompletedRevenueByDayAndCategory(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT YEAR(o.completedAt), MONTH(o.completedAt),
+			       COALESCE(SUM(o.subtotalVnd), 0)
+			FROM Order o
+			WHERE o.orderStatus = :completedStatus
+			  AND o.completedAt >= :start
+			  AND o.completedAt < :endExclusive
+			GROUP BY YEAR(o.completedAt), MONTH(o.completedAt)
+			ORDER BY YEAR(o.completedAt), MONTH(o.completedAt)
+			""")
+	List<Object[]> sumCompletedRevenueByMonth(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT YEAR(oi.order.completedAt), MONTH(oi.order.completedAt),
+			       COALESCE(SUM(oi.lineTotalVnd), 0)
+			FROM OrderItem oi
+			WHERE oi.order.orderStatus = :completedStatus
+			  AND oi.order.completedAt >= :start
+			  AND oi.order.completedAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			GROUP BY YEAR(oi.order.completedAt), MONTH(oi.order.completedAt)
+			ORDER BY YEAR(oi.order.completedAt), MONTH(oi.order.completedAt)
+			""")
+	List<Object[]> sumCompletedRevenueByMonthAndCategory(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT YEAR(o.createdAt), MONTH(o.createdAt), DAY(o.createdAt), COUNT(o.id)
+			FROM Order o
+			WHERE o.createdAt >= :start
+			  AND o.createdAt < :endExclusive
+			GROUP BY YEAR(o.createdAt), MONTH(o.createdAt), DAY(o.createdAt)
+			ORDER BY YEAR(o.createdAt), MONTH(o.createdAt), DAY(o.createdAt)
+			""")
+	List<Object[]> countOrdersCreatedByDay(
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT YEAR(oi.order.createdAt), MONTH(oi.order.createdAt), DAY(oi.order.createdAt),
+			       COUNT(DISTINCT oi.order.id)
+			FROM OrderItem oi
+			WHERE oi.order.createdAt >= :start
+			  AND oi.order.createdAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			GROUP BY YEAR(oi.order.createdAt), MONTH(oi.order.createdAt), DAY(oi.order.createdAt)
+			ORDER BY YEAR(oi.order.createdAt), MONTH(oi.order.createdAt), DAY(oi.order.createdAt)
+			""")
+	List<Object[]> countOrdersCreatedByDayAndCategory(
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT YEAR(o.createdAt), MONTH(o.createdAt), COUNT(o.id)
+			FROM Order o
+			WHERE o.createdAt >= :start
+			  AND o.createdAt < :endExclusive
+			GROUP BY YEAR(o.createdAt), MONTH(o.createdAt)
+			ORDER BY YEAR(o.createdAt), MONTH(o.createdAt)
+			""")
+	List<Object[]> countOrdersCreatedByMonth(
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT YEAR(oi.order.createdAt), MONTH(oi.order.createdAt),
+			       COUNT(DISTINCT oi.order.id)
+			FROM OrderItem oi
+			WHERE oi.order.createdAt >= :start
+			  AND oi.order.createdAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			GROUP BY YEAR(oi.order.createdAt), MONTH(oi.order.createdAt)
+			ORDER BY YEAR(oi.order.createdAt), MONTH(oi.order.createdAt)
+			""")
+	List<Object[]> countOrdersCreatedByMonthAndCategory(
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
 	);
 }

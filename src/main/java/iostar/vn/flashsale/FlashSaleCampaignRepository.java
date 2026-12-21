@@ -93,4 +93,17 @@ public interface FlashSaleCampaignRepository extends JpaRepository<FlashSaleCamp
 			ORDER BY c.createdAt DESC, c.id DESC
 			""")
 	List<FlashSaleCampaign> findAllWithDetails();
+
+	@Query("""
+			SELECT COALESCE(SUM(c.quotaQty), 0)
+			FROM FlashSaleCampaign c
+			WHERE c.startAt < :endExclusive
+			  AND c.endAt >= :start
+			  AND (:categoryId IS NULL OR c.batch.sku.product.category.id = :categoryId)
+			""")
+	long sumQuotaOverlappingWindow(
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
 }
