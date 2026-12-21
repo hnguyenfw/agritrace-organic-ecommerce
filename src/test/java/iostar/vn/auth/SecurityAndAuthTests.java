@@ -267,11 +267,6 @@ class SecurityAndAuthTests {
 			View account() {
 				return plainOkView("account");
 			}
-
-			@GetMapping("/admin/dashboard")
-			View adminDashboard() {
-				return plainOkView("admin-dashboard");
-			}
 		}
 
 		@RestController

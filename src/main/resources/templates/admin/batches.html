@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Lô hàng, Nhật ký & QR', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header no-print" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Lô hàng, Nhật ký canh tác &amp; Tem QR</h1>
+      <p class="page-subtitle">Theo dõi tồn kho H/R/F, ghi nhật ký bất biến append-only, in tem QR và lập phiếu điều chỉnh FR-082</p>
+    </div>
+    <button th:if="${activeTab == 'qr'}" type="button" class="btn btn-primary btn-sm" data-print-page="true">In tem QR</button>
+  </div>
+
+  <!-- 4 Tabs -->
+  <div class="no-print">
+    <nav class="tab-strip" aria-label="4 phân hệ quản lý lô hàng">
+      <a th:href="@{/admin/lo-hang(tab='batches',batchId=${selectedBatch != null ? selectedBatch.id : null})}"
+         th:classappend="${activeTab == 'batches' ? ' active' : ''}" class="tab-link">1. Lô hàng H/R/F</a>
+      <a th:href="@{/admin/lo-hang(tab='timeline',batchId=${selectedBatch != null ? selectedBatch.id : null})}"
+         th:classappend="${activeTab == 'timeline' ? ' active' : ''}" class="tab-link">2. Nhật ký Append-only</a>
+      <a th:href="@{/admin/lo-hang(tab='qr',batchId=${selectedBatch != null ? selectedBatch.id : null})}"
+         th:classappend="${activeTab == 'qr' ? ' active' : ''}" class="tab-link">3. Cấp/In Tem QR</a>
+      <a th:href="@{/admin/lo-hang(tab='adjustments',batchId=${selectedBatch != null ? selectedBatch.id : null})}"
+         th:classappend="${activeTab == 'adjustments' ? ' active' : ''}" class="tab-link">4. Phiếu điều chỉnh tồn FR-082</a>
+    </nav>
+  </div>
+
+  <!-- ==================== TAB 1: BATCHES H/R/F ==================== -->
+  <div th:if="${activeTab == 'batches'}" class="stack-lg">
+    <div id="create-batch" class="card card-pad">
+      <div class="row-between mb-3">
+        <div>
+          <h2 class="card-title" th:text="${editingBatch != null ? 'Cập nhật lô ' + editingBatch.batchCode : 'Nhập lô hàng mới'}">Nhập lô hàng</h2>
+          <p class="card-desc">Nhãn nguồn dữ liệu được cố định là “Thông tin do AgriTrace ghi nhận”.</p>
+        </div>
+        <a th:if="${editingBatch != null}" th:href="@{/admin/lo-hang(tab='batches')}" class="btn btn-outline btn-xs">Hủy sửa</a>
+      </div>
+      <form th:action="@{/admin/lo-hang}" method="post" class="form-grid-4">
+        <input type="hidden" name="id" th:if="${editingBatch != null}" th:value="${editingBatch.id}" />
+        <div class="field" th:if="${editingBatch == null}">
+          <label for="batch-code">Mã lô (tự sinh nếu trống)</label>
+          <input id="batch-code" name="batchCode" class="input font-mono" placeholder="AT-20261221-..." />
+        </div>
+        <div class="field">
+          <label for="batch-farm">Nông trại *</label>
+          <select id="batch-farm" name="farmId" class="select" required>
+            <option value="">— Chọn nông trại —</option>
+            <option th:each="f : ${farms}" th:value="${f.id}" th:text="${f.code + ' · ' + f.name}"
+                    th:selected="${editingBatch != null and editingBatch.farm.id == f.id}">Farm</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="batch-sku">SKU sản phẩm *</label>
+          <select id="batch-sku" name="skuId" class="select" required>
+            <option value="">— Chọn SKU —</option>
+            <option th:each="s : ${skus}" th:value="${s.id}" th:text="${s.skuCode + ' · ' + s.product.name + ' (' + s.variantName + ')'}"
+                    th:selected="${editingBatch != null and editingBatch.sku.id == s.id}">SKU</option>
+          </select>
+        </div>
+        <div class="field" th:if="${editingBatch == null}">
+          <label for="batch-qty">Số lượng nhập (H) *</label>
+          <input id="batch-qty" type="number" name="receivedQty" min="1" required class="input font-mono" value="20" />
+        </div>
+        <div class="field">
+          <label for="batch-harvest">Ngày thu hoạch *</label>
+          <input id="batch-harvest" type="date" name="harvestDate" required class="input"
+                 th:value="${editingBatch != null ? editingBatch.harvestDate : today}" />
+        </div>
+        <div class="field">
+          <label for="batch-expiry">Hạn sử dụng *</label>
+          <input id="batch-expiry" type="date" name="expiryDate" required class="input"
+                 th:value="${editingBatch != null ? editingBatch.expiryDate : today.plusDays(7)}" />
+        </div>
+        <div class="field col-span-2">
+          <label for="batch-note">Ghi chú nhập kho</label>
+          <input id="batch-note" name="note" class="input"
+                 th:value="${editingBatch != null ? editingBatch.note : ''}" />
+        </div>
+        <div class="col-span-full">
+          <button type="submit" class="btn btn-primary"
+                  th:text="${editingBatch != null ? 'Cập nhật lô hàng' : 'Tạo lô &amp; Sinh mã QR'}">Tạo lô</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Tồn kho theo lô H / R / F (<span class="font-mono" th:text="${#lists.size(batches)}">0</span>)</h2>
+        <span class="text-xs text-muted">H = Tồn thực · R = Đang giữ chỗ · F = Khả dụng tự do (H - R)</span>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Mã lô</th>
+            <th>Sản phẩm / SKU</th>
+            <th>Nông trại</th>
+            <th>Thu hoạch / HSD</th>
+            <th class="num">H</th>
+            <th class="num">R</th>
+            <th class="num">F</th>
+            <th>Trạng thái</th>
+            <th class="sticky-action">Thao tác</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:if="${#lists.isEmpty(batches)}">
+            <td colspan="9" class="empty-box">Chưa có lô hàng nào.</td>
+          </tr>
+          <tr th:each="b : ${batches}">
+            <td>
+              <div class="font-mono fw-700" th:text="${b.batchCode}">AT-001</div>
+              <div class="text-xs text-muted" th:text="${b.dataSourceLabel}">Nguồn</div>
+            </td>
+            <td>
+              <div class="fw-700" th:text="${b.sku.product.name}">Sản phẩm</div>
+              <div class="text-xs font-mono text-muted" th:text="${b.sku.skuCode + ' · ' + b.sku.variantName}">SKU</div>
+            </td>
+            <td th:text="${b.farm.name}">Farm</td>
+            <td class="font-mono text-xs">
+              <div>TH: <span th:text="${b.harvestDate}">—</span></div>
+              <div>HSD: <strong th:text="${b.expiryDate}">—</strong></div>
+            </td>
+            <td class="num fw-700" th:text="${b.onHandQty}">0</td>
+            <td class="num text-warn" th:text="${b.reservedQty}">0</td>
+            <td class="num text-accent fw-700" th:text="${b.freeQty}">0</td>
+            <td>
+              <span class="badge"
+                    th:classappend="${b.status.name() == 'SAFE' ? ' badge-safe' : (b.status.name() == 'NEAR_EXPIRY' ? ' badge-near' : (b.status.name() == 'DISPOSED' ? ' badge-disposed' : ' badge-danger'))}"
+                    th:text="${b.status.displayName}">SAFE</span>
+            </td>
+            <td class="sticky-action">
+              <div class="row-wrap" style="gap:5px">
+                <a th:href="@{/admin/lo-hang(tab='batches',editBatchId=${b.id})}" class="btn btn-outline btn-xs">Sửa</a>
+                <a th:href="@{/admin/lo-hang(tab='timeline',batchId=${b.id})}" class="btn btn-accent-soft btn-xs">Nhật ký</a>
+                <a th:href="@{/admin/lo-hang(tab='qr',batchId=${b.id})}" class="btn btn-outline btn-xs">QR</a>
+                <button th:if="${b.status.name() != 'DISPOSED' and b.status.name() != 'RECALLED'}"
+                        type="button" class="btn btn-danger-outline btn-xs"
+                        data-open-modal="recall-batch-modal"
+                        th:attr="data-form-action=@{/admin/lo-hang/{id}/recall(id=${b.id})},data-fill-batch-code=${b.batchCode}">
+                  Thu hồi
+                </button>
+              </div>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 2: APPEND-ONLY TIMELINE ==================== -->
+  <div th:if="${activeTab == 'timeline'}" class="stack-lg">
+    <div class="card card-pad">
+      <form th:action="@{/admin/lo-hang}" method="get" class="row-wrap" style="align-items:flex-end">
+        <input type="hidden" name="tab" value="timeline" />
+        <div class="field" style="min-width:300px;flex:1">
+          <label for="tl-batch-select">Chọn lô hàng để xem &amp; ghi nối tiếp nhật ký</label>
+          <select id="tl-batch-select" name="batchId" class="select">
+            <option th:each="b : ${batches}" th:value="${b.id}"
+                    th:text="${b.batchCode + ' · ' + b.sku.product.name + ' (' + b.farm.name + ')'}"
+                    th:selected="${selectedBatch != null and selectedBatch.id == b.id}">Batch</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-outline">Xem nhật ký</button>
+      </form>
+    </div>
+
+    <div class="split-grid" th:if="${selectedBatch != null}">
+      <div class="card card-pad">
+        <h2 class="card-title mb-2">Ghi nối tiếp mốc nhật ký</h2>
+        <p class="card-desc mb-3">Mọi bản ghi là bất biến (append-only). Sai sót sẽ được đính chính bằng phiên bản mới.</p>
+        <form th:action="@{/admin/lo-hang/timeline}" method="post" enctype="multipart/form-data" class="stack-sm">
+          <input type="hidden" name="batchId" th:value="${selectedBatch.id}" />
+          <div class="field">
+            <label for="tl-stage">Công đoạn *</label>
+            <select id="tl-stage" name="stage" class="select" required>
+              <option th:each="st : ${stages}" th:value="${st}" th:text="${st.displayName}">Stage</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="tl-date">Ngày thực hiện *</label>
+            <input id="tl-date" type="date" name="activityDate" class="input" required th:value="${today}" />
+          </div>
+          <div class="field">
+            <label for="tl-desc">Nội dung công việc *</label>
+            <textarea id="tl-desc" name="description" class="textarea" required placeholder="Ghi rõ phân bón, kiểm tra sâu bệnh, thời tiết..."></textarea>
+          </div>
+          <div class="field">
+            <label for="tl-evidence">Ảnh minh chứng</label>
+            <input id="tl-evidence" type="file" name="evidence" accept="image/*" class="input" />
+          </div>
+          <button type="submit" class="btn btn-primary">Niêm phong mốc nhật ký</button>
+        </form>
+      </div>
+
+      <div class="card card-pad">
+        <div class="row-between mb-4">
+          <div>
+            <h2 class="card-title">Lịch sử lô <span class="font-mono" th:text="${selectedBatch.batchCode}"></span></h2>
+            <p class="card-desc" th:text="${selectedBatch.sku.product.name + ' · ' + selectedBatch.farm.name}"></p>
+          </div>
+          <a th:href="@{/truy-xuat/{token}(token=${selectedBatch.qrToken})}" target="_blank" class="btn btn-outline btn-xs">Mở hộ chiếu công khai</a>
+        </div>
+
+        <div th:if="${#lists.isEmpty(logs)}" class="empty-box">Chưa có bản ghi nhật ký nào cho lô hàng này.</div>
+        <div th:if="${!#lists.isEmpty(logs)}" class="timeline">
+          <div th:each="log : ${logs}" class="timeline-entry" th:classappend="${log.supersededById != null ? ' superseded' : ''}">
+            <div class="row-between">
+              <div class="row-wrap" style="gap:6px">
+                <span class="badge badge-safe" th:text="${log.stage.displayName}">Stage</span>
+                <span class="badge badge-neutral font-mono" th:text="'v' + ${log.version}">v1</span>
+                <span class="badge badge-warn" th:if="${log.supersededById != null}">Đã được đính chính</span>
+                <span class="font-mono text-xs text-muted" th:text="${log.activityDate}">2026-12-21</span>
+              </div>
+              <button th:if="${log.supersededById == null}" type="button"
+                      class="btn btn-outline btn-xs"
+                      data-open-modal="correct-log-modal"
+                      th:attr="data-form-action=@{/admin/lo-hang/timeline/{id}/correct(id=${log.id})},data-fill-stage=${log.stage.name()},data-fill-activity-date=${log.activityDate},data-fill-version-label='v' + (${log.version} + 1)">
+                Đính chính phiên bản mới
+              </button>
+            </div>
+            <p class="text-sm mt-2 mb-2" th:text="${log.description}" style="margin-bottom:6px">Mô tả</p>
+            <div class="text-xs text-muted" th:if="${log.correctionReason != null}">
+              Lý do đính chính: <strong th:text="${log.correctionReason}"></strong>
+            </div>
+            <div class="text-xs text-soft mt-1">
+              Ghi nhận bởi: <span class="font-mono" th:text="${log.recordedByEmail ?: 'ADMIN'}">admin</span>
+              <span th:if="${log.evidenceUrl != null}"> · <a th:href="${log.evidenceUrl}" target="_blank" class="text-accent">Xem minh chứng</a></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 3: QR LABEL PRINTING ==================== -->
+  <div th:if="${activeTab == 'qr'}" class="stack-md">
+    <div class="card card-pad no-print">
+      <div class="row-between">
+        <div>
+          <h2 class="card-title">Tem QR truy xuất nguồn gốc</h2>
+          <p class="card-desc">Nhấn “In tem QR” để in trực tiếp sheet tem (tự ẩn menu &amp; nút điều khiển theo chuẩn @media print)</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-print-page="true">In tem QR</button>
+      </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(batches)}" class="card empty-box">Chưa có lô hàng nào để cấp tem QR.</div>
+    <div class="qr-grid" th:if="${!#lists.isEmpty(batches)}">
+      <div th:each="b : ${batches}" class="qr-sticker">
+        <div class="fw-700 text-xs" style="color:var(--color-accent);letter-spacing:0.04em">AGRITRACE · TRUY XUẤT QR</div>
+        <img th:src="@{/qr/{token}.png(token=${b.qrToken},size=220)}" th:alt="'Mã QR lô ' + ${b.batchCode}" />
+        <div class="font-mono fw-700 text-sm" th:text="${b.batchCode}">AT-001</div>
+        <div class="text-xs fw-600 mt-1" th:text="${b.sku.product.name}">Sản phẩm</div>
+        <div class="text-xs text-muted" th:text="${b.sku.variantName} + ' · ' + ${b.farm.name}">Quy cách</div>
+        <div class="text-xs font-mono mt-1">HSD: <strong th:text="${b.expiryDate}">2026-12-30</strong></div>
+        <div class="text-xs mt-2 no-print">
+          <a th:href="@{/truy-xuat/{token}(token=${b.qrToken})}" target="_blank" class="btn btn-outline btn-xs">Mở trang quét</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 4: STOCK ADJUSTMENTS (FR-082) ==================== -->
+  <div th:if="${activeTab == 'adjustments'}" class="split-grid">
+    <div class="card card-pad">
+      <h2 class="card-title mb-2">Lập phiếu điều chỉnh tồn (FR-082)</h2>
+      <p class="card-desc mb-3">Nhập số âm (VD: -2) cho hư hỏng/thất thoát/tiêu hủy. Riêng kiểm kê (STOCKTAKE_ADJUST) hỗ trợ tăng/giảm.</p>
+      <form th:action="@{/admin/lo-hang/adjustments}" method="post" class="stack-sm">
+        <div class="field">
+          <label for="adj-batch">Lô hàng *</label>
+          <select id="adj-batch" name="batchId" class="select" required>
+            <option th:each="b : ${batches}" th:value="${b.id}"
+                    th:text="${b.batchCode + ' · ' + b.sku.product.name + ' (H=' + b.onHandQty + ', R=' + b.reservedQty + ', F=' + b.freeQty + ')'}"
+                    th:selected="${selectedBatch != null and selectedBatch.id == b.id}">Batch</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adj-reason">Lý do điều chỉnh *</label>
+          <select id="adj-reason" name="reason" class="select" required>
+            <option th:each="r : ${adjustmentReasons}" th:value="${r}" th:text="${r.displayName + ' (' + r.name() + ')'}">DAMAGED</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="adj-delta">Chênh lệch số lượng (delta) *</label>
+          <input id="adj-delta" type="number" name="deltaQty" class="input font-mono" required placeholder="-2" value="-1" />
+        </div>
+        <div class="field">
+          <label for="adj-note">Ghi chú biên bản</label>
+          <textarea id="adj-note" name="note" class="textarea" placeholder="Mô tả tình trạng kiểm đếm hoặc lý do tiêu hủy..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Xác nhận lập phiếu</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Lịch sử phiếu điều chỉnh (<span class="font-mono" th:text="${#lists.size(adjustments)}">0</span>)</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Mã phiếu</th>
+            <th>Mã lô</th>
+            <th>Lý do</th>
+            <th class="num">Delta</th>
+            <th class="num">H Trước → Sau</th>
+            <th>Người lập</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:if="${#lists.isEmpty(adjustments)}">
+            <td colspan="6" class="empty-box">Chưa có phiếu điều chỉnh nào.</td>
+          </tr>
+          <tr th:each="a : ${adjustments}">
+            <td class="font-mono fw-700" th:text="${a.voucherCode}">ADJ-001</td>
+            <td class="font-mono" th:text="${a.batch.batchCode}">AT-001</td>
+            <td>
+              <span class="badge" th:classappend="${a.reason.name() == 'EXPIRED_DISPOSED' ? ' badge-danger' : ' badge-warn'}"
+                    th:text="${a.reason.displayName}">DAMAGED</span>
+              <div class="text-xs text-muted mt-1" th:text="${a.note}"></div>
+            </td>
+            <td class="num fw-700" th:classappend="${a.deltaQty < 0 ? ' text-danger' : ' text-accent'}"
+                th:text="${a.deltaQty > 0 ? '+' + a.deltaQty : a.deltaQty}">-1</td>
+            <td class="num" th:text="${a.beforeOnHandQty + ' → ' + a.afterOnHandQty}">10 → 9</td>
+            <td class="text-xs">
+              <div class="font-mono" th:text="${a.actorEmail ?: 'SYSTEM'}">admin</div>
+              <div class="text-soft" th:text="${#temporals.format(a.createdAt, 'dd/MM/yyyy HH:mm')}">—</div>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recall Batch Modal -->
+  <dialog id="recall-batch-modal" class="admin-modal" aria-labelledby="recall-batch-title">
+    <form th:action="@{/admin/lo-hang}" method="post" data-dynamic-action="true">
+      <div class="modal-head">
+        <h3 id="recall-batch-title" class="card-title">Thu hồi khẩn cấp lô <span class="font-mono" data-bind="batch-code"></span></h3>
+        <button type="button" class="btn btn-outline btn-xs" data-close-modal="true">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <p class="text-sm text-danger mb-3">Lô bị thu hồi sẽ lập tức hiển thị cảnh báo đỏ trên hộ chiếu QR công khai và bị chặn bàn giao xuất kho.</p>
+        <div class="field">
+          <label for="recall-reason">Lý do thu hồi (bắt buộc) *</label>
+          <textarea id="recall-reason" name="reason" class="textarea" required placeholder="Nêu rõ nguyên nhân thu hồi..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="true">Hủy</button>
+        <button type="submit" class="btn btn-danger btn-sm">Xác nhận thu hồi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Correct Cultivation Log Version Modal -->
+  <dialog id="correct-log-modal" class="admin-modal" aria-labelledby="correct-log-title">
+    <form th:action="@{/admin/lo-hang/timeline}" method="post" enctype="multipart/form-data" data-dynamic-action="true">
+      <input type="hidden" name="batchId" th:if="${selectedBatch != null}" th:value="${selectedBatch.id}" />
+      <div class="modal-head">
+        <h3 id="correct-log-title" class="card-title">Đính chính nhật ký (<span class="font-mono" data-bind="version-label">v2</span>)</h3>
+        <button type="button" class="btn btn-outline btn-xs" data-close-modal="true">Đóng</button>
+      </div>
+      <div class="modal-body stack-sm">
+        <div class="field">
+          <label for="corr-stage">Công đoạn *</label>
+          <select id="corr-stage" name="stage" class="select" required data-bind="stage">
+            <option th:each="st : ${stages}" th:value="${st}" th:text="${st.displayName}">Stage</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="corr-date">Ngày thực hiện *</label>
+          <input id="corr-date" type="date" name="activityDate" class="input" required data-bind="activity-date" />
+        </div>
+        <div class="field">
+          <label for="corr-desc">Nội dung đính chính *</label>
+          <textarea id="corr-desc" name="description" class="textarea" required></textarea>
+        </div>
+        <div class="field">
+          <label for="corr-reason">Lý do đính chính *</label>
+          <input id="corr-reason" name="correctionReason" class="input" required placeholder="Ghi rõ lý do cần đính chính..." />
+        </div>
+        <div class="field">
+          <label for="corr-evidence">Ảnh minh chứng mới (tùy chọn)</label>
+          <input id="corr-evidence" type="file" name="evidence" accept="image/*" class="input" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="true">Hủy</button>
+        <button type="submit" class="btn btn-primary btn-sm">Lưu phiên bản mới</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+</body>
+</html>

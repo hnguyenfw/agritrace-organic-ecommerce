@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Chi tiết đơn hàng & FEFO', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header no-print" style="margin-bottom:0">
+    <div>
+      <div class="text-xs text-muted mb-2"><a th:href="@{/admin/don-hang}" class="text-accent fw-600">← Quay lại danh sách đơn hàng</a></div>
+      <h1 class="page-title">Đơn hàng <span class="font-mono" th:text="${order.orderCode}">AT-ORD</span></h1>
+      <p class="page-subtitle">
+        Khách hàng: <strong th:text="${order.recipientName}">Tên</strong> ·
+        <span class="font-mono" th:text="${order.recipientPhone}">090</span> ·
+        <span th:text="${order.user.email}">email</span>
+      </p>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" data-print-page="true">In phiếu soạn FEFO</button>
+  </div>
+
+  <!-- 3 Independent Status Badges -->
+  <div class="status-trio">
+    <div class="status-box">
+      <div class="status-box-label">1. Trạng thái đơn hàng</div>
+      <span class="badge"
+            th:classappend="${order.orderStatus.name() == 'COMPLETED' ? ' badge-safe' : (order.orderStatus.name() == 'CANCELLED' or order.orderStatus.name() == 'FAILED' ? ' badge-danger' : ' badge-info')}"
+            th:text="${order.orderStatus.displayName + ' (' + order.orderStatus.name() + ')'}">PENDING</span>
+    </div>
+    <div class="status-box">
+      <div class="status-box-label">2. Trạng thái thanh toán (<span th:text="${order.paymentMethod}">COD</span>)</div>
+      <span class="badge"
+            th:classappend="${order.paymentStatus.name() == 'PAID' ? ' badge-safe' : (order.paymentStatus.name() == 'REFUND_PENDING' ? ' badge-warn' : (order.paymentStatus.name() == 'FAILED' ? ' badge-danger' : ' badge-neutral'))}"
+            th:text="${order.paymentStatus.displayName + ' (' + order.paymentStatus.name() + ')'}">UNPAID</span>
+    </div>
+    <div class="status-box">
+      <div class="status-box-label">3. Trạng thái vận chuyển</div>
+      <span class="badge badge-neutral"
+            th:text="${order.shipmentStatus.displayName + ' (' + order.shipmentStatus.name() + ')'}">NOT_CREATED</span>
+    </div>
+  </div>
+
+  <!-- Risk Warnings -->
+  <div th:if="${hasRecalledOrExpiredRisk}" class="flash-banner flash-error no-print">
+    <strong>CẢNH BÁO CHẶN XUẤT KHO:</strong> Đơn hàng có lô đang giữ chỗ đã bị THU HỒI (RECALLED) hoặc HẾT HẠN (EXPIRED). Bắt buộc đổi lô hoặc hủy đơn trước khi bàn giao.
+  </div>
+  <div th:if="${hasRegularNearExpiryRisk and !hasRecalledOrExpiredRisk}" class="flash-banner flash-warn no-print">
+    <strong>Cảnh báo cận hạn (BR-175):</strong> Có lô hàng của dòng bán thường (REGULAR) đã chuyển sang NEAR_EXPIRY. Khi bàn giao phải đổi sang lô an toàn hoặc tick xác nhận khách đã đồng ý kèm ghi chú.
+  </div>
+
+  <!-- Customer & Delivery Summary -->
+  <div class="two-col">
+    <div class="card card-pad">
+      <h2 class="card-title mb-3">Thông tin nhận hàng &amp; Giao vận</h2>
+      <div class="stack-sm text-sm">
+        <div><span class="text-muted">Phương thức:</span> <strong th:text="${order.deliveryMode.displayName}">Giao</strong></div>
+        <div th:if="${order.carrierLabel != null}"><span class="text-muted">Đơn vị vận chuyển:</span> <span th:text="${order.carrierLabel}"></span></div>
+        <div th:if="${order.addressLine != null}">
+          <span class="text-muted">Địa chỉ:</span>
+          <span th:text="${order.addressLine + (order.wardName != null ? ', ' + order.wardName : '') + (order.districtName != null ? ', ' + order.districtName : '') + (order.provinceName != null ? ', ' + order.provinceName : '')}"></span>
+        </div>
+        <div th:if="${order.expectedDeliveryAt != null}">
+          <span class="text-muted">ETA dự kiến (BR-175):</span>
+          <span class="font-mono" th:text="${#temporals.format(order.expectedDeliveryAt, 'dd/MM/yyyy HH:mm')}"></span>
+        </div>
+        <div th:if="${order.note != null}"><span class="text-muted">Ghi chú khách:</span> <span th:text="${order.note}"></span></div>
+        <div th:if="${order.cancelReason != null}" class="text-danger"><strong>Lý do hủy:</strong> <span th:text="${order.cancelReason}"></span></div>
+        <div th:if="${order.deliveryFailReason != null}" class="text-danger"><strong>Lý do giao thất bại:</strong> <span th:text="${order.deliveryFailReason.displayName}"></span></div>
+      </div>
+    </div>
+
+    <div class="card card-pad">
+      <h2 class="card-title mb-3">Tổng hợp tiền &amp; Trạng thái tồn kho</h2>
+      <div class="stack-sm text-sm">
+        <div class="row-between"><span class="text-muted">Tạm tính hàng hóa</span><span class="font-mono" th:text="${#numbers.formatInteger(order.subtotalVnd, 1, 'POINT')} + ' đ'">0 đ</span></div>
+        <div class="row-between"><span class="text-muted">Phí vận chuyển</span><span class="font-mono" th:text="${#numbers.formatInteger(order.shippingFeeVnd, 1, 'POINT')} + ' đ'">0 đ</span></div>
+        <div class="row-between" style="border-top:1px solid var(--color-border-hairline);padding-top:8px">
+          <strong>Tổng thanh toán</strong>
+          <strong class="font-mono" style="font-size:16px;color:var(--color-accent)" th:text="${#numbers.formatInteger(order.totalAmountVnd, 1, 'POINT')} + ' đ'">0 đ</strong>
+        </div>
+        <div class="row-wrap mt-2">
+          <span class="badge" th:classappend="${order.stockDeducted ? ' badge-safe' : ' badge-neutral'}"
+                th:text="${order.stockDeducted ? 'Đã xuất kho (stock_deducted=true)' : 'Chưa xuất kho'}">stock</span>
+          <span class="badge badge-warn" th:if="${order.stockReleased}">Đã giải phóng tồn giữ chỗ</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEFO Picking Slip -->
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Phiếu soạn hàng FEFO (theo từng lô phân bổ)</h2>
+        <p class="card-desc">Kiểm tra hạn sử dụng thực tế trước khi đóng gói &amp; bàn giao vận chuyển</p>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+        <tr>
+          <th>Sản phẩm / SKU</th>
+          <th>Loại bán</th>
+          <th>Mã lô (Snapshot)</th>
+          <th>HSD lô</th>
+          <th class="num">SL phân bổ</th>
+          <th>TT phân bổ</th>
+          <th>TT lô hiện tại</th>
+          <th class="sticky-action no-print">Thao tác lô</th>
+        </tr>
+        </thead>
+        <tbody>
+        <th:block th:each="item : ${order.items}">
+          <tr th:each="alloc : ${item.allocations}">
+            <td>
+              <div class="fw-700" th:text="${item.productNameSnapshot}">Sản phẩm</div>
+              <div class="text-xs font-mono text-muted" th:text="${item.skuCodeSnapshot + ' · ' + item.variantNameSnapshot}">SKU</div>
+            </td>
+            <td>
+              <span class="badge" th:classappend="${item.saleType.name() == 'FLASH_SALE' ? ' badge-near' : ' badge-neutral'}"
+                    th:text="${item.saleType}">REGULAR</span>
+            </td>
+            <td class="font-mono fw-700" th:text="${alloc.batchCodeSnapshot}">AT-001</td>
+            <td class="font-mono text-xs" th:text="${alloc.expiryDateSnapshot}">2026-12-30</td>
+            <td class="num fw-700" th:text="${alloc.allocatedQty}">1</td>
+            <td>
+              <span class="badge"
+                    th:classappend="${alloc.status.name() == 'ISSUED' ? ' badge-safe' : (alloc.status.name() == 'RESERVED' ? ' badge-info' : ' badge-neutral')}"
+                    th:text="${alloc.status}">RESERVED</span>
+            </td>
+            <td>
+              <span class="badge"
+                    th:with="live=${liveBatchStatuses.get(alloc.id)}"
+                    th:classappend="${live.name() == 'SAFE' ? ' badge-safe' : (live.name() == 'NEAR_EXPIRY' ? ' badge-near' : ' badge-danger')}"
+                    th:text="${live.displayName}">SAFE</span>
+            </td>
+            <td class="sticky-action no-print">
+              <div class="row-wrap" style="gap:6px" th:if="${alloc.status.name() == 'RESERVED'}">
+                <button th:if="${order.orderStatus.name() == 'PACKING'}"
+                        type="button" class="btn btn-danger-outline btn-xs"
+                        data-open-modal="damage-swap-modal"
+                        th:attr="data-form-action=@{/admin/don-hang/{oid}/allocations/{aid}/damage-swap(oid=${order.id},aid=${alloc.id})},data-fill-batch-code=${alloc.batchCodeSnapshot},data-fill-max-qty=${alloc.allocatedQty}">
+                  Báo gói hỏng / Đổi lô
+                </button>
+                <form th:if="${(order.orderStatus.name() == 'CONFIRMED' or order.orderStatus.name() == 'PACKING') and item.saleType.name() == 'REGULAR' and liveBatchStatuses.get(alloc.id).name() == 'NEAR_EXPIRY'}"
+                      th:action="@{/admin/don-hang/{oid}/allocations/{aid}/swap-safe(oid=${order.id},aid=${alloc.id})}"
+                      method="post" style="margin:0">
+                  <button type="submit" class="btn btn-warn btn-xs">Đổi sang lô SAFE</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        </th:block>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Action Controls -->
+  <div class="card card-pad no-print">
+    <h2 class="card-title mb-3">Thao tác xử lý đơn hàng</h2>
+    <div class="row-wrap" style="gap:10px;align-items:flex-start">
+      <!-- Approve COD -->
+      <form th:if="${order.paymentMethod.name() == 'COD' and order.orderStatus.name() == 'PENDING'}"
+            th:action="@{/admin/don-hang/{id}/approve-cod(id=${order.id})}" method="post" style="margin:0">
+        <button type="submit" class="btn btn-primary">Duyệt đơn COD (→ CONFIRMED)</button>
+      </form>
+
+      <!-- Start Packing -->
+      <form th:if="${order.orderStatus.name() == 'CONFIRMED'}"
+            th:action="@{/admin/don-hang/{id}/start-packing(id=${order.id})}" method="post" style="margin:0">
+        <button type="submit" class="btn btn-primary">Bắt đầu đóng gói (→ PACKING)</button>
+      </form>
+
+      <!-- Mark Delivered -->
+      <form th:if="${order.orderStatus.name() == 'SHIPPING'}"
+            th:action="@{/admin/don-hang/{id}/deliver(id=${order.id})}" method="post" style="margin:0">
+        <button type="submit" class="btn btn-primary">Xác nhận đã giao hàng</button>
+      </form>
+
+      <!-- Confirm COD Collected -->
+      <form th:if="${order.paymentMethod.name() == 'COD' and order.paymentStatus.name() != 'PAID' and order.orderStatus.name() != 'CANCELLED' and order.orderStatus.name() != 'FAILED'}"
+            th:action="@{/admin/don-hang/{id}/cod-collected(id=${order.id})}" method="post" style="margin:0">
+        <button type="submit" class="btn btn-accent-soft">Xác nhận đã thu tiền COD</button>
+      </form>
+
+      <!-- Cancel Order Modal Trigger -->
+      <button th:if="${order.orderStatus.name() == 'PENDING' or order.orderStatus.name() == 'CONFIRMED' or order.orderStatus.name() == 'PACKING' or order.orderStatus.name() == 'PACKED'}"
+              type="button" class="btn btn-danger-outline" data-open-modal="cancel-order-modal">
+        Hủy đơn hàng
+      </button>
+
+      <!-- Delivery Failed Modal Trigger -->
+      <button th:if="${order.orderStatus.name() == 'SHIPPING'}"
+              type="button" class="btn btn-danger-outline" data-open-modal="fail-delivery-modal">
+        Báo giao thất bại
+      </button>
+    </div>
+
+    <!-- Handover Form with Near-Expiry Guard -->
+    <div th:if="${order.orderStatus.name() == 'PACKING' or order.orderStatus.name() == 'PACKED'}"
+         class="mt-4 card-pad" style="background:var(--color-surface-soft);border:1px solid var(--color-border-hairline);border-radius:var(--radius-lg)">
+      <h3 class="card-title mb-2">Bàn giao vận chuyển &amp; Xuất kho FEFO</h3>
+      <form th:action="@{/admin/don-hang/{id}/handover(id=${order.id})}" method="post" class="stack-sm">
+        <div th:if="${hasRegularNearExpiryRisk}" class="stack-sm" style="padding:10px 12px;background:var(--color-warn-bg);border:1px solid var(--color-warn-border);border-radius:var(--radius-md)">
+          <label class="checkbox-row">
+            <input type="checkbox" name="confirmNearExpiryAcceptedByCustomer" value="true" />
+            Tôi xác nhận khách hàng đã đồng ý nhận lô cận hạn (NEAR_EXPIRY) cho đơn thường
+          </label>
+          <div class="field">
+            <label for="handover-override-note">Ghi chú xác nhận (bắt buộc nếu xuất lô cận hạn)</label>
+            <input id="handover-override-note" name="overrideNote" class="input" placeholder="VD: Đã gọi xác nhận với khách lúc 14:30..." />
+          </div>
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary" th:disabled="${hasRecalledOrExpiredRisk}">
+            Xác nhận bàn giao vận chuyển (Xuất kho)
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Report Damaged & Swap Batch -->
+  <dialog id="damage-swap-modal" class="admin-modal" aria-labelledby="damage-swap-title">
+    <form th:action="@{/admin/don-hang}" method="post" data-dynamic-action="true">
+      <div class="modal-head">
+        <h3 id="damage-swap-title" class="card-title">Báo gói hỏng / Đổi lô <span class="font-mono" data-bind="batch-code"></span></h3>
+        <button type="button" class="btn btn-outline btn-xs" data-close-modal="true">Đóng</button>
+      </div>
+      <div class="modal-body stack-sm">
+        <p class="text-xs text-muted">Hệ thống sẽ nhả giữ chỗ lô cũ, lập phiếu điều chỉnh DAMAGED và tự động phân bổ lô thay thế hợp lệ theo FEFO/BR-175.</p>
+        <div class="field">
+          <label for="dmg-qty">Số lượng bị hỏng *</label>
+          <input id="dmg-qty" type="number" name="damagedQty" min="1" required class="input font-mono" data-bind="max-qty" />
+        </div>
+        <div class="field">
+          <label for="dmg-note">Ghi chú tình trạng hư hỏng</label>
+          <textarea id="dmg-note" name="note" class="textarea" placeholder="Mô tả tình trạng dập/vỡ khi kiểm đóng gói..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="true">Hủy</button>
+        <button type="submit" class="btn btn-danger btn-sm">Xác nhận báo hỏng &amp; Đổi lô</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Cancel Order Reason -->
+  <dialog id="cancel-order-modal" class="admin-modal" aria-labelledby="cancel-order-title">
+    <form th:action="@{/admin/don-hang/{id}/cancel(id=${order.id})}" method="post">
+      <div class="modal-head">
+        <h3 id="cancel-order-title" class="card-title">Hủy đơn hàng <span class="font-mono" th:text="${order.orderCode}"></span></h3>
+        <button type="button" class="btn btn-outline btn-xs" data-close-modal="true">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="cancel-reason-input">Lý do hủy đơn (bắt buộc) *</label>
+          <textarea id="cancel-reason-input" name="reason" class="textarea" required placeholder="Nhập lý do hủy đơn..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="true">Đóng</button>
+        <button type="submit" class="btn btn-danger btn-sm">Xác nhận hủy đơn</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Delivery Failed Reason -->
+  <dialog id="fail-delivery-modal" class="admin-modal" aria-labelledby="fail-delivery-title">
+    <form th:action="@{/admin/don-hang/{id}/delivery-failed(id=${order.id})}" method="post">
+      <div class="modal-head">
+        <h3 id="fail-delivery-title" class="card-title">Báo giao hàng thất bại</h3>
+        <button type="button" class="btn btn-outline btn-xs" data-close-modal="true">Đóng</button>
+      </div>
+      <div class="modal-body stack-sm">
+        <p class="text-xs text-muted">Lưu ý: Đơn giao thất bại sẽ không tự động hoàn nhập kho bán lại đối với nông sản dễ hỏng.</p>
+        <div class="field">
+          <label for="fail-reason-select">Lý do giao thất bại *</label>
+          <select id="fail-reason-select" name="reason" class="select" required>
+            <option th:each="r : ${deliveryFailReasons}" th:value="${r}" th:text="${r.displayName}">Reason</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="true">Hủy</button>
+        <button type="submit" class="btn btn-danger btn-sm">Ghi nhận thất bại</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+</body>
+</html>

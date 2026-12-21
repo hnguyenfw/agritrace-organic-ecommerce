@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Flash Sale cận hạn', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Flash Sale cận hạn (D5)</h1>
+      <p class="page-subtitle">Kích hoạt nhanh chiến dịch xả kho 1-chạm theo mẫu D5 hoặc tùy chỉnh khung giờ/suất bán</p>
+    </div>
+  </div>
+
+  <!-- 1-Click D5 Preset Banner -->
+  <div class="card card-pad" style="background:var(--color-accent-soft);border-color:var(--color-accent-border)">
+    <div class="row-between">
+      <div>
+        <h2 class="card-title text-accent">Mẫu nhanh D5 (1-chạm)</h2>
+        <p class="text-sm text-muted mt-1">
+          Khung giờ mặc định: <strong class="font-mono" th:text="${d5StartTime + ' – ' + d5EndTime}">16:00 – 20:00</strong>
+          · Giảm giá: <strong class="font-mono" th:text="${d5DiscountPercent} + '%'">30%</strong>
+          · Giới hạn/khách: <strong class="font-mono" th:text="${d5MaxPerUser}">2</strong>
+        </p>
+      </div>
+      <a th:href="@{/admin/cau-hinh}" class="btn btn-outline btn-xs">Sửa mẫu D5</a>
+    </div>
+
+    <div class="mt-3" th:if="${#lists.isEmpty(nearExpiryBatches)}">
+      <div class="text-sm text-muted">Hiện chưa có lô hàng nào ở trạng thái cận hạn (NEAR_EXPIRY) còn tồn khả dụng.</div>
+    </div>
+    <div class="three-col mt-3" th:if="${!#lists.isEmpty(nearExpiryBatches)}">
+      <div th:each="b : ${nearExpiryBatches}" class="card card-pad">
+        <div class="font-mono fw-700 text-xs text-warn" th:text="${b.batchCode}">AT-NEAR</div>
+        <div class="fw-700 text-sm mt-1" th:text="${b.sku.product.name}">Sản phẩm</div>
+        <div class="text-xs text-muted" th:text="${b.sku.variantName + ' · HSD: ' + b.expiryDate + ' · F=' + b.freeQty}">—</div>
+        <form th:action="@{/admin/flash-sale/d5-preset}" method="post" class="mt-3">
+          <input type="hidden" name="batchId" th:value="${b.id}" />
+          <button type="submit" class="btn btn-primary btn-sm btn-block">Kích hoạt D5 ngay (-<span th:text="${d5DiscountPercent}">30</span>%)</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Flash Sale Form -->
+  <div class="card card-pad">
+    <h2 class="card-title mb-3">Tạo chiến dịch Flash Sale tùy chỉnh</h2>
+    <form th:action="@{/admin/flash-sale}" method="post" class="form-grid-3">
+      <div class="field">
+        <label for="fs-batch">Lô cận hạn (NEAR_EXPIRY) *</label>
+        <select id="fs-batch" name="batchId" class="select" required>
+          <option value="">— Chọn lô cận hạn —</option>
+          <option th:each="b : ${nearExpiryBatches}" th:value="${b.id}"
+                  th:text="${b.batchCode + ' · ' + b.sku.product.name + ' (F=' + b.freeQty + ')'}">Batch</option>
+        </select>
+      </div>
+      <div class="field col-span-2">
+        <label for="fs-title">Tiêu đề chiến dịch</label>
+        <input id="fs-title" name="title" class="input" placeholder="Flash Sale giải cứu nông sản cận hạn..." />
+      </div>
+      <div class="field">
+        <label for="fs-discount">Giảm giá (%) *</label>
+        <input id="fs-discount" type="number" name="discountPercent" min="1" max="90" required class="input font-mono" th:value="${d5DiscountPercent}" />
+      </div>
+      <div class="field">
+        <label for="fs-quota">Số suất bán (quota) *</label>
+        <input id="fs-quota" type="number" name="quotaQty" min="1" required class="input font-mono" value="10" />
+      </div>
+      <div class="field">
+        <label for="fs-max">Giới hạn / khách *</label>
+        <input id="fs-max" type="number" name="maxQtyPerUser" min="1" required class="input font-mono" th:value="${d5MaxPerUser}" />
+      </div>
+      <div class="field">
+        <label for="fs-start">Bắt đầu *</label>
+        <input id="fs-start" type="datetime-local" name="startAt" required class="input font-mono"
+               th:value="${#temporals.format(defaultStart, 'yyyy-MM-dd''T''HH:mm')}" />
+      </div>
+      <div class="field">
+        <label for="fs-end">Kết thúc *</label>
+        <input id="fs-end" type="datetime-local" name="endAt" required class="input font-mono"
+               th:value="${#temporals.format(defaultEnd, 'yyyy-MM-dd''T''HH:mm')}" />
+      </div>
+      <div class="field" style="justify-content:flex-end">
+        <button type="submit" class="btn btn-primary">Tạo chiến dịch</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Campaigns Table -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Danh sách chiến dịch (<span class="font-mono" th:text="${#lists.size(campaigns)}">0</span>)</h2>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+        <tr>
+          <th>Chiến dịch</th>
+          <th>Lô / SKU</th>
+          <th class="num">Giảm</th>
+          <th class="num">Giá Sale</th>
+          <th class="num">Quota / Giữ / Bán</th>
+          <th>Khung giờ</th>
+          <th>Trạng thái</th>
+          <th class="sticky-action">Thao tác</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${#lists.isEmpty(campaigns)}">
+          <td colspan="8" class="empty-box">Chưa có chiến dịch Flash Sale nào.</td>
+        </tr>
+        <tr th:each="c : ${campaigns}">
+          <td>
+            <div class="fw-700" th:text="${c.title}">Campaign</div>
+            <div class="text-xs text-muted" th:text="'Tối đa ' + ${c.maxQtyPerUser} + ' / khách'">—</div>
+          </td>
+          <td>
+            <div class="font-mono fw-700" th:text="${c.batch.batchCode}">AT-001</div>
+            <div class="text-xs text-muted" th:text="${c.batch.sku.product.name}">SP</div>
+          </td>
+          <td class="num text-danger fw-700" th:text="'-' + ${c.discountPercent} + '%'">-30%</td>
+          <td class="num" th:text="${#numbers.formatInteger(c.salePriceVnd, 1, 'POINT')} + ' đ'">0 đ</td>
+          <td class="num" th:text="${c.quotaQty + ' / ' + c.reservedQty + ' / ' + c.soldQty}">10 / 0 / 0</td>
+          <td class="font-mono text-xs">
+            <div th:text="${#temporals.format(c.startAt, 'dd/MM HH:mm')}">—</div>
+            <div class="text-muted" th:text="'→ ' + ${#temporals.format(c.endAt, 'dd/MM HH:mm')}">—</div>
+          </td>
+          <td>
+            <span class="badge" th:classappend="${c.active ? ' badge-safe' : ' badge-neutral'}"
+                  th:text="${c.active ? 'Đang bật' : 'Tạm dừng'}">Đang bật</span>
+          </td>
+          <td class="sticky-action">
+            <form th:action="@{/admin/flash-sale/{id}/toggle(id=${c.id})}" method="post" style="margin:0">
+              <input type="hidden" name="active" th:value="${!c.active}" />
+              <button type="submit" class="btn btn-xs"
+                      th:classappend="${c.active ? ' btn-warn' : ' btn-accent-soft'}"
+                      th:text="${c.active ? 'Tạm dừng' : 'Bật lại'}">Tạm dừng</button>
+            </form>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</body>
+</html>

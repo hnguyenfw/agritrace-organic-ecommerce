@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Đơn hàng & FEFO', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Đơn hàng &amp; Điều phối FEFO</h1>
+      <p class="page-subtitle">Quản lý 3 trạng thái độc lập (Đơn hàng, Thanh toán, Vận chuyển) và soạn hàng theo lô FEFO</p>
+    </div>
+  </div>
+
+  <!-- Status Filter Tabs -->
+  <div class="tab-strip" style="flex-wrap:wrap">
+    <a th:href="@{/admin/don-hang}" th:classappend="${selectedStatus == null ? ' active' : ''}" class="tab-link">
+      Tất cả (<span class="font-mono" th:text="${allCount}">0</span>)
+    </a>
+    <a th:each="s : ${orderStatuses}"
+       th:href="@{/admin/don-hang(status=${s})}"
+       th:classappend="${selectedStatus == s ? ' active' : ''}"
+       class="tab-link">
+      <span th:text="${s.displayName}">Status</span>
+      (<span class="font-mono" th:text="${countsByStatus.get(s.name())}">0</span>)
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+        <tr>
+          <th>Mã đơn</th>
+          <th>Khách hàng</th>
+          <th>Trạng thái đơn</th>
+          <th>Thanh toán</th>
+          <th>Vận chuyển</th>
+          <th class="num">Tổng tiền</th>
+          <th>Thời gian</th>
+          <th class="sticky-action">Thao tác</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${#lists.isEmpty(orders)}">
+          <td colspan="8" class="empty-box">Chưa có đơn hàng nào khớp bộ lọc.</td>
+        </tr>
+        <tr th:each="o : ${orders}">
+          <td>
+            <a th:href="@{/admin/don-hang/{id}(id=${o.id})}" class="font-mono fw-700 text-accent" th:text="${o.orderCode}">AT-ORD</a>
+            <div class="text-xs text-muted" th:text="${o.deliveryMode.displayName}">Delivery</div>
+          </td>
+          <td>
+            <div class="fw-600" th:text="${o.recipientName}">Tên KH</div>
+            <div class="text-xs text-muted font-mono" th:text="${o.recipientPhone}">090...</div>
+          </td>
+          <td>
+            <span class="badge"
+                  th:classappend="${o.orderStatus.name() == 'COMPLETED' ? ' badge-safe' : (o.orderStatus.name() == 'CANCELLED' or o.orderStatus.name() == 'FAILED' ? ' badge-danger' : ' badge-info')}"
+                  th:text="${o.orderStatus.displayName}">PENDING</span>
+          </td>
+          <td>
+            <div class="text-xs fw-700" th:text="${o.paymentMethod}">COD</div>
+            <span class="badge"
+                  th:classappend="${o.paymentStatus.name() == 'PAID' ? ' badge-safe' : (o.paymentStatus.name() == 'REFUND_PENDING' ? ' badge-warn' : (o.paymentStatus.name() == 'FAILED' ? ' badge-danger' : ' badge-neutral'))}"
+                  th:text="${o.paymentStatus.displayName}">UNPAID</span>
+          </td>
+          <td>
+            <span class="badge badge-neutral" th:text="${o.shipmentStatus.displayName}">NOT_CREATED</span>
+          </td>
+          <td class="num fw-700" th:text="${#numbers.formatInteger(o.totalAmountVnd, 1, 'POINT')} + ' đ'">0 đ</td>
+          <td class="font-mono text-xs text-muted" th:text="${#temporals.format(o.createdAt, 'dd/MM/yyyy HH:mm')}">—</td>
+          <td class="sticky-action">
+            <a th:href="@{/admin/don-hang/{id}(id=${o.id})}" class="btn btn-primary btn-xs">Xử lý FEFO</a>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</body>
+</html>

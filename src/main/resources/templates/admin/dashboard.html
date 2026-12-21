@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Dashboard', ~{::section})}">
+<body>
+<section id="dashboard-app" class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Tổng quan vận hành AgriTrace</h1>
+      <p class="page-subtitle">6 KPI cốt lõi, phân bổ hạn sử dụng FEFO và hàng đợi cảnh báo đối soát VNPay</p>
+    </div>
+    <button type="button" class="btn btn-outline btn-sm" id="dash-refresh-btn">Làm mới số liệu</button>
+  </div>
+
+  <!-- ZONE 1: Filter Bar -->
+  <div class="card">
+    <form id="dashboard-filter-form" class="filter-bar">
+      <div class="field" style="min-width:155px">
+        <label for="dash-from">Từ ngày</label>
+        <input type="date" id="dash-from" name="from" class="input" th:value="${defaultFrom}" />
+      </div>
+      <div class="field" style="min-width:155px">
+        <label for="dash-to">Đến ngày</label>
+        <input type="date" id="dash-to" name="to" class="input" th:value="${defaultTo}" />
+      </div>
+      <div class="field" style="min-width:140px">
+        <label for="dash-granularity">Độ chi tiết</label>
+        <select id="dash-granularity" name="granularity" class="select">
+          <option value="DAY" selected>Theo ngày</option>
+          <option value="MONTH">Theo tháng</option>
+        </select>
+      </div>
+      <div class="field" style="min-width:190px">
+        <label for="dash-category">Danh mục</label>
+        <select id="dash-category" name="categoryId" class="select">
+          <option value="">Tất cả danh mục</option>
+          <option th:each="cat : ${categories}" th:value="${cat.id}" th:text="${cat.name}">Rau củ</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Áp dụng bộ lọc</button>
+    </form>
+  </div>
+
+  <!-- ZONE 2: 6 Core KPI Cards with Drill-down links -->
+  <div class="kpi-grid" aria-label="6 KPI cốt lõi">
+    <article class="kpi-card" data-kpi="KPI-001">
+      <div class="kpi-label">
+        <span>1. Doanh thu thuần (KPI-001)</span>
+        <span class="badge badge-safe">Completed</span>
+      </div>
+      <div class="kpi-value" id="kpi-001-value">—</div>
+      <div class="kpi-meta">Tổng tiền hàng đơn đã hoàn thành (không gồm phí ship)</div>
+      <a th:href="@{/admin/don-hang(status='COMPLETED')}" class="kpi-drill">Xem đơn hoàn thành →</a>
+    </article>
+
+    <article class="kpi-card" data-kpi="KPI-002">
+      <div class="kpi-label">
+        <span>2. Đơn hàng &amp; Tỷ lệ hủy (KPI-002)</span>
+        <span class="badge badge-info">Orders</span>
+      </div>
+      <div class="kpi-value" id="kpi-002-value">—</div>
+      <div class="kpi-meta" id="kpi-002-meta">Đang tải số liệu...</div>
+      <a th:href="@{/admin/don-hang}" class="kpi-drill">Quản lý đơn hàng &amp; FEFO →</a>
+    </article>
+
+    <article class="kpi-card" data-kpi="KPI-003">
+      <div class="kpi-label">
+        <span>3. Giá trị đơn TB / AOV (KPI-003)</span>
+        <span class="badge badge-neutral">AOV</span>
+      </div>
+      <div class="kpi-value" id="kpi-003-value">—</div>
+      <div class="kpi-meta" id="kpi-003-meta">Trung bình đơn hoàn thành trong kỳ</div>
+      <a th:href="@{/admin/don-hang(status='COMPLETED')}" class="kpi-drill">Chi tiết doanh thu đơn →</a>
+    </article>
+
+    <article class="kpi-card" data-kpi="KPI-004">
+      <div class="kpi-label">
+        <span>4. Tồn khả dụng F / H (KPI-004)</span>
+        <span class="badge badge-warn">FEFO</span>
+      </div>
+      <div class="kpi-value" id="kpi-004-value">—</div>
+      <div class="kpi-meta" id="kpi-004-meta">Đang kiểm tra lô cận hạn &amp; hết hạn...</div>
+      <a th:href="@{/admin/lo-hang(tab='batches')}" class="kpi-drill">Kiểm tra lô hàng H/R/F →</a>
+    </article>
+
+    <article class="kpi-card" data-kpi="KPI-005">
+      <div class="kpi-label">
+        <span>5. Giải phóng Flash Sale (KPI-005)</span>
+        <span class="badge badge-near">D5</span>
+      </div>
+      <div class="kpi-value" id="kpi-005-value">—</div>
+      <div class="kpi-meta" id="kpi-005-meta">Tỷ lệ tiêu thụ hạn ngạch Flash Sale cận hạn</div>
+      <a th:href="@{/admin/flash-sale}" class="kpi-drill">Mở chiến dịch Flash Sale →</a>
+    </article>
+
+    <article class="kpi-card" data-kpi="KPI-006">
+      <div class="kpi-label">
+        <span>6. Tỷ lệ hao hụt (KPI-006)</span>
+        <span class="badge badge-danger">Loss</span>
+      </div>
+      <div class="kpi-value" id="kpi-006-value">—</div>
+      <div class="kpi-meta" id="kpi-006-meta">Hỏng, tiêu hủy hết hạn &amp; giao thất bại</div>
+      <a th:href="@{/admin/lo-hang(tab='adjustments')}" class="kpi-drill">Xem phiếu điều chỉnh FR-082 →</a>
+    </article>
+  </div>
+
+  <!-- ZONE 3: 7:5 Chart.js Grid -->
+  <div class="chart-grid">
+    <div class="card card-pad">
+      <div class="row-between mb-3">
+        <div>
+          <h2 class="card-title">Doanh thu thuần &amp; Số lượng đơn</h2>
+          <p class="card-desc">Biểu đồ kết hợp Bar + Line theo bộ lọc ngày/tháng</p>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="dashboard-combo-chart" aria-label="Biểu đồ doanh thu và số đơn hàng" role="img"></canvas>
+        <div id="combo-chart-fallback" hidden></div>
+      </div>
+    </div>
+
+    <div class="card card-pad">
+      <div class="mb-3">
+        <h2 class="card-title">Phân bổ trạng thái lô hàng</h2>
+        <p class="card-desc">An toàn, cận hạn, hết hạn chưa hủy &amp; đã tiêu hủy</p>
+      </div>
+      <div class="chart-wrap-sm">
+        <canvas id="dashboard-batch-status-chart" aria-label="Biểu đồ phân bổ trạng thái lô hàng" role="img"></canvas>
+        <div id="status-chart-fallback" hidden></div>
+      </div>
+      <div class="status-legend" id="batch-status-legend"></div>
+    </div>
+  </div>
+
+  <!-- ZONE 4: 2-Column Alert Queue -->
+  <div class="alert-grid">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Cảnh báo lô hàng FEFO</h2>
+          <p class="card-desc">Lô cận hạn chưa có Flash Sale &amp; lô hết hạn chưa tiêu hủy</p>
+        </div>
+        <span class="badge badge-warn font-mono" id="alert-batch-count">0</span>
+      </div>
+      <div style="padding:8px 18px;background:var(--color-surface-soft);border-bottom:1px solid var(--color-border-hairline);font-size:11px;font-weight:700;color:var(--color-warn-ink)">
+        CẬN HẠN CHƯA MỞ FLASH SALE
+      </div>
+      <div id="alert-near-expiry" class="alert-list">
+        <div class="empty-box">Đang tải cảnh báo...</div>
+      </div>
+      <div style="padding:8px 18px;background:#FEF2F2;border-top:1px solid var(--color-border-hairline);border-bottom:1px solid var(--color-border-hairline);font-size:11px;font-weight:700;color:var(--color-danger-ink)">
+        HẾT HẠN CHƯA TIÊU HỦY
+      </div>
+      <div id="alert-expired" class="alert-list">
+        <div class="empty-box">Đang tải cảnh báo...</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Cảnh báo VNPay &amp; Hoàn tiền</h2>
+          <p class="card-desc">Giao dịch cần đối soát QueryDR &amp; hoàn tiền mô phỏng đang chờ</p>
+        </div>
+        <span class="badge badge-danger font-mono" id="alert-payment-count">0</span>
+      </div>
+      <div style="padding:8px 18px;background:#FEF2F2;border-bottom:1px solid var(--color-border-hairline);font-size:11px;font-weight:700;color:var(--color-danger-ink)">
+        CẦN ĐỐI SOÁT VNPAY
+      </div>
+      <div id="alert-vnpay-reconcile" class="alert-list">
+        <div class="empty-box">Đang tải cảnh báo...</div>
+      </div>
+      <div style="padding:8px 18px;background:var(--color-surface-soft);border-top:1px solid var(--color-border-hairline);border-bottom:1px solid var(--color-border-hairline);font-size:11px;font-weight:700;color:var(--color-warn-ink)">
+        HOÀN TIỀN ĐANG CHỜ (REFUND_PENDING)
+      </div>
+      <div id="alert-refund-pending" class="alert-list">
+        <div class="empty-box">Đang tải cảnh báo...</div>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

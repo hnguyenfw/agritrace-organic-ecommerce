@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Cấu hình D1–D6', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Cấu hình hệ thống D1 – D6</h1>
+      <p class="page-subtitle">Quản lý tham số VNPay/QueryDR, ngưỡng cận hạn FEFO, múi giờ, vùng giao nhanh, mẫu Flash Sale D5 và đệm BR-175</p>
+    </div>
+  </div>
+
+  <form th:action="@{/admin/cau-hinh}" method="post" class="stack-md">
+    <div th:each="entry : ${groupedSettings}" class="card card-pad" th:if="${!#lists.isEmpty(entry.value)}">
+      <h2 class="card-title mb-3" th:text="${groupLabels.getOrDefault(entry.key, entry.key)}">Group</h2>
+      <div class="form-grid">
+        <div th:each="s : ${entry.value}" class="field">
+          <label th:for="${'setting_' + s.settingKey}">
+            <span th:text="${s.description}">Mô tả</span>
+            <span class="font-mono text-xs text-soft" th:text="' (' + ${s.settingKey} + ')'"></span>
+          </label>
+          <input th:id="${'setting_' + s.settingKey}"
+                 th:name="${'setting_' + s.settingKey}"
+                 th:value="${s.settingValue}"
+                 class="input font-mono" required />
+          <span class="text-xs text-soft" th:if="${s.updatedBy != null}">
+            Cập nhật bởi: <span th:text="${s.updatedBy}">SYSTEM</span>
+            <span th:if="${s.updatedAt != null}" th:text="' · ' + ${#temporals.format(s.updatedAt, 'dd/MM/yyyy HH:mm')}"></span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row-wrap">
+      <button type="submit" class="btn btn-primary">Lưu toàn bộ cấu hình D1–D6</button>
+    </div>
+  </form>
+</section>
+</body>
+</html>

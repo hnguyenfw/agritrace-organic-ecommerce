@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Danh mục', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Quản lý danh mục nông sản</h1>
+      <p class="page-subtitle">Cấu hình danh mục hiển thị trên cửa hàng và thứ tự sắp xếp</p>
+    </div>
+  </div>
+
+  <div class="split-grid">
+    <div class="card card-pad">
+      <h2 class="card-title mb-3" th:text="${editingCategory != null ? 'Chỉnh sửa danh mục' : 'Thêm danh mục mới'}">Thêm danh mục</h2>
+      <form th:action="@{/admin/danh-muc}" method="post" class="stack-sm">
+        <input type="hidden" name="id" th:if="${editingCategory != null}" th:value="${editingCategory.id}" />
+        <div class="field">
+          <label for="cat-name">Tên danh mục *</label>
+          <input id="cat-name" name="name" class="input" required
+                 th:value="${editingCategory != null ? editingCategory.name : ''}" placeholder="VD: Rau ăn lá hữu cơ" />
+        </div>
+        <div class="field">
+          <label for="cat-slug">Slug (tự tạo nếu để trống)</label>
+          <input id="cat-slug" name="slug" class="input font-mono"
+                 th:value="${editingCategory != null ? editingCategory.slug : ''}" placeholder="rau-an-la-huu-co" />
+        </div>
+        <div class="field">
+          <label for="cat-desc">Mô tả</label>
+          <textarea id="cat-desc" name="description" class="textarea"
+                    th:text="${editingCategory != null ? editingCategory.description : ''}"></textarea>
+        </div>
+        <div class="field">
+          <label for="cat-image">Đường dẫn ảnh đại diện</label>
+          <input id="cat-image" name="imageUrl" class="input"
+                 th:value="${editingCategory != null ? editingCategory.imageUrl : ''}" placeholder="/images/products/..." />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="cat-sort">Thứ tự</label>
+            <input id="cat-sort" type="number" name="sortOrder" class="input font-mono"
+                   th:value="${editingCategory != null ? editingCategory.sortOrder : 0}" />
+          </div>
+          <div class="field" style="justify-content:flex-end">
+            <label class="checkbox-row">
+              <input type="checkbox" name="active" value="true"
+                     th:checked="${editingCategory == null or editingCategory.active}" />
+              Đang kích hoạt
+            </label>
+          </div>
+        </div>
+        <div class="row-wrap mt-2">
+          <button type="submit" class="btn btn-primary"
+                  th:text="${editingCategory != null ? 'Cập nhật danh mục' : 'Lưu danh mục'}">Lưu danh mục</button>
+          <a th:if="${editingCategory != null}" th:href="@{/admin/danh-muc}" class="btn btn-outline">Hủy sửa</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Danh sách danh mục (<span class="font-mono" th:text="${#lists.size(categories)}">0</span>)</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>ID</th>
+            <th>Tên danh mục</th>
+            <th>Slug</th>
+            <th class="num">Thứ tự</th>
+            <th>Trạng thái</th>
+            <th class="sticky-action">Thao tác</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:if="${#lists.isEmpty(categories)}">
+            <td colspan="6" class="empty-box">Chưa có danh mục nào.</td>
+          </tr>
+          <tr th:each="c : ${categories}">
+            <td class="font-mono" th:text="${c.id}">1</td>
+            <td>
+              <div class="fw-700" th:text="${c.name}">Rau củ</div>
+              <div class="text-xs text-muted" th:text="${c.description}">Mô tả</div>
+            </td>
+            <td class="font-mono text-xs text-muted" th:text="${c.slug}">rau-cu</td>
+            <td class="num" th:text="${c.sortOrder}">0</td>
+            <td>
+              <span class="badge" th:classappend="${c.active ? ' badge-safe' : ' badge-neutral'}"
+                    th:text="${c.active ? 'Hiển thị' : 'Đã ẩn'}">Hiển thị</span>
+            </td>
+            <td class="sticky-action">
+              <div class="row-wrap" style="gap:6px">
+                <a th:href="@{/admin/danh-muc(editId=${c.id})}" class="btn btn-outline btn-xs">Sửa</a>
+                <form th:action="@{/admin/danh-muc/{id}/toggle(id=${c.id})}" method="post" style="margin:0">
+                  <button type="submit" class="btn btn-xs"
+                          th:classappend="${c.active ? ' btn-warn' : ' btn-accent-soft'}"
+                          th:text="${c.active ? 'Ẩn' : 'Bật'}">Ẩn</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

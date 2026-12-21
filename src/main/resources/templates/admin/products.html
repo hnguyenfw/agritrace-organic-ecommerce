@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Sản phẩm & SKU', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Sản phẩm &amp; Biến thể SKU</h1>
+      <p class="page-subtitle">Quản lý thông tin nông sản, upload hình ảnh và bảng giá theo quy cách SKU</p>
+    </div>
+  </div>
+
+  <!-- Create/Edit Product Form -->
+  <div class="card card-pad">
+    <div class="row-between mb-3">
+      <h2 class="card-title" th:text="${editingProduct != null ? 'Chỉnh sửa sản phẩm: ' + editingProduct.name : 'Thêm sản phẩm mới'}">Thêm sản phẩm</h2>
+      <a th:if="${editingProduct != null}" th:href="@{/admin/san-pham}" class="btn btn-outline btn-xs">Hủy chỉnh sửa</a>
+    </div>
+    <form th:action="@{/admin/san-pham}" method="post" enctype="multipart/form-data" class="form-grid-3">
+      <input type="hidden" name="id" th:if="${editingProduct != null}" th:value="${editingProduct.id}" />
+      <div class="field">
+        <label for="prod-name">Tên sản phẩm *</label>
+        <input id="prod-name" name="name" class="input" required
+               th:value="${editingProduct != null ? editingProduct.name : ''}" placeholder="VD: Dâu tây Đà Lạt" />
+      </div>
+      <div class="field">
+        <label for="prod-cat">Danh mục *</label>
+        <select id="prod-cat" name="categoryId" class="select" required>
+          <option value="">— Chọn danh mục —</option>
+          <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+                  th:selected="${editingProduct != null and editingProduct.category.id == c.id}">Danh mục</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="prod-group">Nhóm giao hàng *</label>
+        <select id="prod-group" name="deliveryGroup" class="select" required>
+          <option th:each="g : ${deliveryGroups}" th:value="${g}" th:text="${g.displayName}"
+                  th:selected="${editingProduct != null and editingProduct.deliveryGroup == g}">FRESH</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="prod-slug">Slug (tự tạo nếu trống)</label>
+        <input id="prod-slug" name="slug" class="input font-mono"
+               th:value="${editingProduct != null ? editingProduct.slug : ''}" />
+      </div>
+      <div class="field">
+        <label for="prod-origin">Xuất xứ</label>
+        <input id="prod-origin" name="origin" class="input"
+               th:value="${editingProduct != null ? editingProduct.origin : ''}" placeholder="Đà Lạt, Lâm Đồng" />
+      </div>
+      <div class="field">
+        <label for="prod-farm">Tên nông trại / HTX</label>
+        <input id="prod-farm" name="farmName" class="input"
+               th:value="${editingProduct != null ? editingProduct.farmName : ''}" />
+      </div>
+      <div class="field">
+        <label for="prod-certs">Chứng nhận hiển thị</label>
+        <input id="prod-certs" name="certifications" class="input"
+               th:value="${editingProduct != null ? editingProduct.certifications : ''}" placeholder="VietGAP, GlobalGAP" />
+      </div>
+      <div class="field">
+        <label for="prod-status">Trạng thái</label>
+        <select id="prod-status" name="status" class="select">
+          <option th:each="st : ${productStatuses}" th:value="${st}" th:text="${st}"
+                  th:selected="${editingProduct != null ? editingProduct.status == st : st.name() == 'ACTIVE'}">ACTIVE</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="prod-images">Tải ảnh sản phẩm</label>
+        <input id="prod-images" type="file" name="images" multiple accept="image/*" class="input" />
+      </div>
+      <div class="field col-span-2">
+        <label for="prod-short">Mô tả ngắn</label>
+        <input id="prod-short" name="shortDescription" class="input"
+               th:value="${editingProduct != null ? editingProduct.shortDescription : ''}" />
+      </div>
+      <div class="field" style="justify-content:flex-end">
+        <label class="checkbox-row">
+          <input type="checkbox" name="featured" value="true"
+                 th:checked="${editingProduct != null and editingProduct.featured}" />
+          Sản phẩm nổi bật trang chủ
+        </label>
+      </div>
+      <div class="field col-span-full">
+        <label for="prod-desc">Mô tả chi tiết</label>
+        <textarea id="prod-desc" name="description" class="textarea"
+                  th:text="${editingProduct != null ? editingProduct.description : ''}"></textarea>
+      </div>
+      <div class="col-span-full">
+        <button type="submit" class="btn btn-primary"
+                th:text="${editingProduct != null ? 'Cập nhật sản phẩm' : 'Tạo sản phẩm'}">Tạo sản phẩm</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Products List & Inline SKU Manager -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Danh sách sản phẩm (<span class="font-mono" th:text="${#lists.size(products)}">0</span>)</h2>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+        <tr>
+          <th>Sản phẩm</th>
+          <th>Danh mục</th>
+          <th>Nhóm giao</th>
+          <th>Trạng thái</th>
+          <th class="num">Số SKU</th>
+          <th class="sticky-action">Thao tác</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${#lists.isEmpty(products)}">
+          <td colspan="6" class="empty-box">Chưa có sản phẩm nào.</td>
+        </tr>
+        <tr th:each="p : ${products}">
+          <td>
+            <div class="row-wrap" style="flex-wrap:nowrap;gap:10px">
+              <img th:if="${p.primaryImageUrl != null}" th:src="${p.primaryImageUrl}" th:alt="${p.name}" class="thumb-sm" />
+              <div>
+                <div class="fw-700" th:text="${p.name}">Sản phẩm</div>
+                <div class="text-xs font-mono text-muted" th:text="${p.slug}">slug</div>
+              </div>
+            </div>
+          </td>
+          <td th:text="${p.category.name}">Danh mục</td>
+          <td>
+            <span class="badge" th:classappend="${p.deliveryGroup.name() == 'FRESH' ? ' badge-warn' : ' badge-info'}"
+                  th:text="${p.deliveryGroup.displayName}">FRESH</span>
+          </td>
+          <td>
+            <span class="badge" th:classappend="${p.status.name() == 'ACTIVE' ? ' badge-safe' : ' badge-neutral'}"
+                  th:text="${p.status}">ACTIVE</span>
+            <span th:if="${p.featured}" class="badge badge-info">Nổi bật</span>
+          </td>
+          <td class="num" th:text="${#lists.size(skusByProduct.get(p.id))}">0</td>
+          <td class="sticky-action">
+            <div class="row-wrap" style="gap:6px">
+              <a th:href="@{/admin/san-pham(editProductId=${p.id})}" class="btn btn-outline btn-xs">Sửa SP</a>
+              <a th:href="@{/admin/san-pham(skuProductId=${p.id})} + '#sku-panel'" class="btn btn-accent-soft btn-xs">Quản lý SKU</a>
+              <a th:href="@{/san-pham/{slug}(slug=${p.slug})}" target="_blank" class="btn btn-outline btn-xs">Xem</a>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- SKU Panel -->
+  <div id="sku-panel" class="split-grid" th:if="${!#lists.isEmpty(products)}">
+    <div class="card card-pad">
+      <h2 class="card-title mb-3" th:text="${editingSku != null ? 'Sửa SKU: ' + editingSku.skuCode : 'Thêm SKU mới'}">Thêm SKU</h2>
+      <form th:action="@{/admin/san-pham/sku}" method="post" class="stack-sm">
+        <input type="hidden" name="id" th:if="${editingSku != null}" th:value="${editingSku.id}" />
+        <div class="field">
+          <label for="sku-prod">Thuộc sản phẩm *</label>
+          <select id="sku-prod" name="productId" class="select" required>
+            <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.name}"
+                    th:selected="${selectedSkuProductId != null and selectedSkuProductId == p.id}">SP</option>
+          </select>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="sku-code">Mã SKU *</label>
+            <input id="sku-code" name="skuCode" class="input font-mono" required
+                   th:value="${editingSku != null ? editingSku.skuCode : ''}" placeholder="AT-STRAW-500" />
+          </div>
+          <div class="field">
+            <label for="sku-unit">Đơn vị *</label>
+            <input id="sku-unit" name="unit" class="input" required
+                   th:value="${editingSku != null ? editingSku.unit : ''}" placeholder="Hộp" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="sku-variant">Tên quy cách *</label>
+          <input id="sku-variant" name="variantName" class="input" required
+                 th:value="${editingSku != null ? editingSku.variantName : ''}" placeholder="Hộp 500g" />
+        </div>
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="sku-price">Giá bán (đ) *</label>
+            <input id="sku-price" type="number" name="priceVnd" min="100" required class="input font-mono"
+                   th:value="${editingSku != null ? editingSku.priceVnd : ''}" />
+          </div>
+          <div class="field">
+            <label for="sku-compare">Giá gốc (đ)</label>
+            <input id="sku-compare" type="number" name="compareAtPriceVnd" min="0" class="input font-mono"
+                   th:value="${editingSku != null ? editingSku.compareAtPriceVnd : ''}" />
+          </div>
+          <div class="field">
+            <label for="sku-weight">Khối lượng (g)</label>
+            <input id="sku-weight" type="number" name="weightGrams" min="1" required class="input font-mono"
+                   th:value="${editingSku != null ? editingSku.weightGrams : 500}" />
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" name="active" value="true"
+                 th:checked="${editingSku == null or editingSku.active}" />
+          Đang kinh doanh
+        </label>
+        <div class="row-wrap mt-2">
+          <button type="submit" class="btn btn-primary" th:text="${editingSku != null ? 'Cập nhật SKU' : 'Thêm SKU'}">Thêm SKU</button>
+          <a th:if="${editingSku != null}" th:href="@{/admin/san-pham(skuProductId=${selectedSkuProductId})}" class="btn btn-outline">Hủy</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Bảng SKU của sản phẩm đang chọn</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Mã SKU</th>
+            <th>Quy cách</th>
+            <th class="num">Giá bán</th>
+            <th class="num">Gram</th>
+            <th>Trạng thái</th>
+            <th class="sticky-action">Thao tác</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:if="${selectedSkuProductId == null or #lists.isEmpty(skusByProduct.get(selectedSkuProductId))}">
+            <td colspan="6" class="empty-box">Sản phẩm này chưa có SKU nào.</td>
+          </tr>
+          <tr th:each="s : ${skusByProduct.get(selectedSkuProductId)}">
+            <td class="font-mono fw-700" th:text="${s.skuCode}">SKU</td>
+            <td>
+              <span th:text="${s.variantName}">Hộp 500g</span>
+              <span class="text-xs text-muted" th:text="'(' + ${s.unit} + ')'"></span>
+            </td>
+            <td class="num" th:text="${#numbers.formatInteger(s.priceVnd, 1, 'POINT')} + ' đ'">0 đ</td>
+            <td class="num" th:text="${s.weightGrams} + 'g'">500g</td>
+            <td>
+              <span class="badge" th:classappend="${s.active ? ' badge-safe' : ' badge-neutral'}"
+                    th:text="${s.active ? 'Bán' : 'Tạm ngưng'}">Bán</span>
+            </td>
+            <td class="sticky-action">
+              <a th:href="@{/admin/san-pham(skuProductId=${selectedSkuProductId},editSkuId=${s.id})} + '#sku-panel'"
+                 class="btn btn-outline btn-xs">Sửa</a>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

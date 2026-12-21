@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Người dùng', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Quản lý người dùng &amp; Phân quyền</h1>
+      <p class="page-subtitle">Tạo tài khoản quản trị, điều chỉnh vai trò RBAC và khóa/mở khóa truy cập (tự vô hiệu session cũ)</p>
+    </div>
+  </div>
+
+  <div class="split-grid">
+    <div class="card card-pad">
+      <h2 class="card-title mb-3">Tạo tài khoản quản trị mới</h2>
+      <form th:action="@{/admin/nguoi-dung/create-admin}" method="post" class="stack-sm">
+        <div class="field">
+          <label for="admin-fullname">Họ tên *</label>
+          <input id="admin-fullname" name="fullName" class="input" required placeholder="Nguyễn Văn A" />
+        </div>
+        <div class="field">
+          <label for="admin-email">Email *</label>
+          <input id="admin-email" type="email" name="email" class="input" required placeholder="ops@agritrace.vn" />
+        </div>
+        <div class="field">
+          <label for="admin-password">Mật khẩu (tối thiểu 6 ký tự) *</label>
+          <input id="admin-password" type="password" name="password" minlength="6" class="input" required />
+        </div>
+        <button type="submit" class="btn btn-primary mt-2">Tạo tài khoản ADMIN</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Danh sách tài khoản (<span class="font-mono" th:text="${#lists.size(users)}">0</span>)</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+          <tr>
+            <th>Người dùng</th>
+            <th>Vai trò</th>
+            <th>Trạng thái</th>
+            <th class="num">Session Ver</th>
+            <th class="sticky-action">Thao tác</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:if="${#lists.isEmpty(users)}">
+            <td colspan="5" class="empty-box">Chưa có người dùng nào.</td>
+          </tr>
+          <tr th:each="u : ${users}">
+            <td>
+              <div class="fw-700" th:text="${u.fullName}">User</div>
+              <div class="text-xs font-mono text-muted" th:text="${u.email}">user@agritrace.vn</div>
+            </td>
+            <td>
+              <span class="badge" th:classappend="${u.role.name() == 'ROLE_ADMIN' ? ' badge-safe' : ' badge-neutral'}"
+                    th:text="${u.role.name()}">ROLE_USER</span>
+            </td>
+            <td>
+              <span class="badge" th:classappend="${u.locked ? ' badge-danger' : ' badge-safe'}"
+                    th:text="${u.locked ? 'Đã khóa' : 'Hoạt động'}">Hoạt động</span>
+            </td>
+            <td class="num" th:text="${u.sessionVersion}">1</td>
+            <td class="sticky-action">
+              <div class="row-wrap" style="gap:6px">
+                <form th:action="@{/admin/nguoi-dung/{id}/role(id=${u.id})}" method="post" class="row-wrap" style="margin:0;gap:4px">
+                  <select name="role" class="select" style="padding:4px 6px;font-size:11px;width:auto">
+                    <option th:each="r : ${roles}" th:value="${r}" th:text="${r}" th:selected="${u.role == r}"></option>
+                  </select>
+                  <button type="submit" class="btn btn-outline btn-xs">Đổi</button>
+                </form>
+                <form th:if="${currentActorId == null or !currentActorId.equals(u.id)}"
+                      th:action="@{/admin/nguoi-dung/{id}/lock(id=${u.id})}" method="post" style="margin:0">
+                  <input type="hidden" name="locked" th:value="${!u.locked}" />
+                  <button type="submit" class="btn btn-xs"
+                          th:classappend="${u.locked ? ' btn-accent-soft' : ' btn-danger-outline'}"
+                          th:text="${u.locked ? 'Mở khóa' : 'Khóa'}">Khóa</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Đối soát VNPay', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Đối soát VNPay &amp; Hoàn tiền mô phỏng</h1>
+      <p class="page-subtitle">Quét QueryDR cho giao dịch treo, thử lại thủ công và ghi nhận hoàn tiền bắt buộc lý do</p>
+    </div>
+    <form th:action="@{/admin/doi-soat/querydr-sweep}" method="post" style="margin:0">
+      <button type="submit" class="btn btn-primary">Chạy quét QueryDR ngay</button>
+    </form>
+  </div>
+
+  <!-- Summary Counters -->
+  <div class="three-col">
+    <div class="card card-pad">
+      <div class="text-xs text-muted fw-600">Cần đối soát (NEEDS_RECONCILIATION)</div>
+      <div class="kpi-value text-danger mt-1" th:text="${needsReconcileCount}">0</div>
+    </div>
+    <div class="card card-pad">
+      <div class="text-xs text-muted fw-600">Chờ hoàn tiền (REFUND_PENDING)</div>
+      <div class="kpi-value text-warn mt-1" th:text="${refundPendingCount}">0</div>
+    </div>
+    <div class="card card-pad">
+      <div class="text-xs text-muted fw-600">Đang chờ QueryDR (INITIATED)</div>
+      <div class="kpi-value mt-1" th:text="${initiatedCount}">0</div>
+    </div>
+  </div>
+
+  <!-- Status Filter -->
+  <div class="tab-strip" style="flex-wrap:wrap">
+    <a th:href="@{/admin/doi-soat}" th:classappend="${selectedStatus == null ? ' active' : ''}" class="tab-link">
+      Tất cả (<span class="font-mono" th:text="${allCount}">0</span>)
+    </a>
+    <a th:each="st : ${statuses}"
+       th:href="@{/admin/doi-soat(status=${st})}"
+       th:classappend="${selectedStatus == st ? ' active' : ''}"
+       class="tab-link" th:text="${st.displayName}">Status</a>
+  </div>
+
+  <!-- Transactions Table -->
+  <div class="card">
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+        <tr>
+          <th>Mã GD (txnRef)</th>
+          <th>Mã đơn</th>
+          <th class="num">Số tiền</th>
+          <th>Trạng thái</th>
+          <th class="num">Lần QueryDR</th>
+          <th>Ghi chú / Hoàn tiền</th>
+          <th class="sticky-action">Thao tác</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:if="${#lists.isEmpty(transactions)}">
+          <td colspan="7" class="empty-box">Chưa có giao dịch VNPay nào khớp bộ lọc.</td>
+        </tr>
+        <tr th:each="t : ${transactions}">
+          <td>
+            <div class="font-mono fw-700" th:text="${t.txnRef}">VNP...</div>
+            <div class="text-xs text-soft font-mono" th:text="${#temporals.format(t.createdAt, 'dd/MM/yyyy HH:mm')}">—</div>
+          </td>
+          <td>
+            <a th:href="@{/admin/don-hang/{id}(id=${t.order.id})}" class="font-mono text-accent fw-700" th:text="${t.order.orderCode}">ORD</a>
+          </td>
+          <td class="num fw-700" th:text="${#numbers.formatInteger(t.amountVnd, 1, 'POINT')} + ' đ'">0 đ</td>
+          <td>
+            <span class="badge"
+                  th:classappend="${t.status.name() == 'PAID' ? ' badge-safe' : (t.status.name() == 'NEEDS_RECONCILIATION' or t.status.name() == 'FAILED' ? ' badge-danger' : (t.status.name() == 'REFUND_PENDING' ? ' badge-warn' : ' badge-info'))}"
+                  th:text="${t.status.displayName}">INITIATED</span>
+          </td>
+          <td class="num" th:text="${t.querydrAttempts}">0</td>
+          <td class="text-xs" style="max-width:280px">
+            <div th:if="${t.reconciliationNote != null}" th:text="${t.reconciliationNote}"></div>
+            <div th:if="${t.refundRef != null}" class="text-accent fw-600">
+              Mã hoàn: <span class="font-mono" th:text="${t.refundRef}"></span>
+            </div>
+            <div th:if="${t.refundReason != null}" class="text-muted" th:text="'Lý do: ' + ${t.refundReason}"></div>
+          </td>
+          <td class="sticky-action">
+            <div class="row-wrap" style="gap:6px">
+              <form th:if="${t.status.name() == 'INITIATED' or t.status.name() == 'NEEDS_RECONCILIATION'}"
+                    th:action="@{/admin/doi-soat/{id}/retry-querydr(id=${t.id})}" method="post" style="margin:0">
+                <button type="submit" class="btn btn-outline btn-xs">Thử lại QueryDR</button>
+              </form>
+              <button th:if="${t.status.name() == 'REFUND_PENDING'}"
+                      type="button" class="btn btn-warn btn-xs"
+                      data-open-modal="refund-modal"
+                      th:attr="data-form-action=@{/admin/doi-soat/{id}/refund(id=${t.id})},data-fill-txn-ref=${t.txnRef},data-fill-amount=${#numbers.formatInteger(t.amountVnd, 1, 'POINT')} + ' đ'">
+                Hoàn tiền mô phỏng
+              </button>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Mandatory-reason Simulated Refund Modal -->
+  <dialog id="refund-modal" class="admin-modal" aria-labelledby="refund-modal-title">
+    <form th:action="@{/admin/doi-soat}" method="post" data-dynamic-action="true">
+      <div class="modal-head">
+        <h3 id="refund-modal-title" class="card-title">Hoàn tiền mô phỏng <span class="font-mono" data-bind="txn-ref"></span></h3>
+        <button type="button" class="btn btn-outline btn-xs" data-close-modal="true">Đóng</button>
+      </div>
+      <div class="modal-body stack-sm">
+        <div class="text-sm">Số tiền hoàn: <strong class="font-mono text-danger" data-bind="amount"></strong></div>
+        <div class="field">
+          <label for="refund-reason-input">Lý do hoàn tiền (bắt buộc) *</label>
+          <textarea id="refund-reason-input" name="reason" class="textarea" required placeholder="Ghi rõ lý do hoàn tiền cho khách hàng..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="true">Hủy</button>
+        <button type="submit" class="btn btn-danger btn-sm">Xác nhận hoàn tiền</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+</body>
+</html>

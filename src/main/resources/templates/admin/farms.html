@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Nông trại & Chứng nhận', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Nông trại &amp; Chứng nhận theo phạm vi</h1>
+      <p class="page-subtitle">Quản lý vùng trồng đối tác, chứng nhận VietGAP/GlobalGAP áp dụng toàn trại, theo danh mục hoặc sản phẩm</p>
+    </div>
+  </div>
+
+  <div class="split-grid">
+    <div class="card card-pad">
+      <div class="row-between mb-3">
+        <h2 class="card-title" th:text="${editingFarm != null ? 'Sửa nông trại' : 'Thêm nông trại mới'}">Thêm nông trại</h2>
+        <a th:if="${editingFarm != null}" th:href="@{/admin/nong-trai}" class="btn btn-outline btn-xs">Hủy</a>
+      </div>
+      <form th:action="@{/admin/nong-trai}" method="post" class="stack-sm">
+        <input type="hidden" name="id" th:if="${editingFarm != null}" th:value="${editingFarm.id}" />
+        <div class="form-grid">
+          <div class="field">
+            <label for="farm-code">Mã vùng trồng *</label>
+            <input id="farm-code" name="code" class="input font-mono" required
+                   th:value="${editingFarm != null ? editingFarm.code : ''}" placeholder="NT-DALAT-01" />
+          </div>
+          <div class="field">
+            <label for="farm-province">Tỉnh / Thành</label>
+            <input id="farm-province" name="province" class="input"
+                   th:value="${editingFarm != null ? editingFarm.province : ''}" placeholder="Lâm Đồng" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="farm-name">Tên nông trại / HTX *</label>
+          <input id="farm-name" name="name" class="input" required
+                 th:value="${editingFarm != null ? editingFarm.name : ''}" />
+        </div>
+        <div class="field">
+          <label for="farm-address">Địa chỉ</label>
+          <input id="farm-address" name="address" class="input"
+                 th:value="${editingFarm != null ? editingFarm.address : ''}" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="farm-area">Vùng / Diện tích canh tác</label>
+            <input id="farm-area" name="farmingArea" class="input"
+                   th:value="${editingFarm != null ? editingFarm.farmingArea : ''}" placeholder="2.5 ha" />
+          </div>
+          <div class="field">
+            <label for="farm-contact">Người liên hệ</label>
+            <input id="farm-contact" name="contactName" class="input"
+                   th:value="${editingFarm != null ? editingFarm.contactName : ''}" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="farm-phone">Số điện thoại</label>
+            <input id="farm-phone" name="contactPhone" class="input"
+                   th:value="${editingFarm != null ? editingFarm.contactPhone : ''}" />
+          </div>
+          <div class="field">
+            <label for="farm-email">Email</label>
+            <input id="farm-email" type="email" name="contactEmail" class="input"
+                   th:value="${editingFarm != null ? editingFarm.contactEmail : ''}" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="farm-desc">Mô tả</label>
+          <textarea id="farm-desc" name="description" class="textarea"
+                    th:text="${editingFarm != null ? editingFarm.description : ''}"></textarea>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" name="active" value="true"
+                 th:checked="${editingFarm == null or editingFarm.active}" />
+          Đang hợp tác
+        </label>
+        <button type="submit" class="btn btn-primary mt-2"
+                th:text="${editingFarm != null ? 'Cập nhật nông trại' : 'Lưu nông trại'}">Lưu nông trại</button>
+      </form>
+    </div>
+
+    <div class="stack-md">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Danh sách nông trại (<span class="font-mono" th:text="${#lists.size(farms)}">0</span>)</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Tên nông trại</th>
+              <th>Tỉnh</th>
+              <th>Trạng thái</th>
+              <th class="sticky-action">Thao tác</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(farms)}">
+              <td colspan="5" class="empty-box">Chưa có nông trại nào.</td>
+            </tr>
+            <tr th:each="f : ${farms}">
+              <td class="font-mono fw-700" th:text="${f.code}">CODE</td>
+              <td>
+                <div class="fw-700" th:text="${f.name}">Farm</div>
+                <div class="text-xs text-muted" th:text="${f.farmingArea}">2 ha</div>
+              </td>
+              <td th:text="${f.province}">Lâm Đồng</td>
+              <td>
+                <span class="badge" th:classappend="${f.active ? ' badge-safe' : ' badge-neutral'}"
+                      th:text="${f.active ? 'Hoạt động' : 'Tạm ngưng'}">Hoạt động</span>
+              </td>
+              <td class="sticky-action">
+                <div class="row-wrap" style="gap:6px">
+                  <a th:href="@{/admin/nong-trai(farmId=${f.id})}" class="btn btn-accent-soft btn-xs">Chứng nhận</a>
+                  <a th:href="@{/admin/nong-trai(farmId=${f.id},editFarmId=${f.id})}" class="btn btn-outline btn-xs">Sửa</a>
+                </div>
+              </td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Certifications panel for selected farm -->
+      <div class="card" th:if="${selectedFarm != null}">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Chứng nhận của <span th:text="${selectedFarm.name}">Farm</span></h2>
+            <p class="card-desc">Phạm vi ALL_FARM, CATEGORY hoặc PRODUCT</p>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+            <tr>
+              <th>Loại / Số hiệu</th>
+              <th>Hiệu lực</th>
+              <th>Phạm vi</th>
+              <th>Trạng thái</th>
+              <th class="sticky-action">Thao tác</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(certifications)}">
+              <td colspan="5" class="empty-box">Chưa có chứng nhận nào cho nông trại này.</td>
+            </tr>
+            <tr th:each="c : ${certifications}">
+              <td>
+                <div class="fw-700" th:text="${c.type.displayName}">VietGAP</div>
+                <div class="text-xs font-mono text-muted" th:text="${c.certificateNumber}">VG-001</div>
+                <div class="text-xs text-muted" th:if="${c.revokedReason != null}" th:text="'Lý do thu hồi: ' + ${c.revokedReason}"></div>
+              </td>
+              <td class="font-mono text-xs">
+                <span th:text="${c.issueDate}">2026-01-01</span> → <span th:text="${c.expiryDate}">2027-01-01</span>
+              </td>
+              <td>
+                <span class="badge badge-info" th:text="${c.scopeType.displayName}">ALL_FARM</span>
+                <div class="text-xs text-muted mt-1" th:if="${c.scopeType.name() == 'CATEGORY'}">
+                  <span th:each="cat,iter : ${c.scopedCategories}" th:text="${cat.name} + (${iter.last} ? '' : ', ')"></span>
+                </div>
+                <div class="text-xs text-muted mt-1" th:if="${c.scopeType.name() == 'PRODUCT'}">
+                  <span th:each="prod,iter : ${c.scopedProducts}" th:text="${prod.name} + (${iter.last} ? '' : ', ')"></span>
+                </div>
+              </td>
+              <td>
+                <span class="badge" th:classappend="${c.status.name() == 'ACTIVE' ? ' badge-safe' : ' badge-danger'}"
+                      th:text="${c.status}">ACTIVE</span>
+              </td>
+              <td class="sticky-action">
+                <button th:if="${c.status.name() == 'ACTIVE'}" type="button"
+                        class="btn btn-danger-outline btn-xs"
+                        data-open-modal="revoke-cert-modal"
+                        th:attr="data-form-action=@{/admin/nong-trai/chung-nhan/{id}/revoke(id=${c.id})},data-fill-cert-number=${c.certificateNumber}">
+                  Thu hồi
+                </button>
+              </td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card-pad" style="border-top:1px solid var(--color-border-hairline);background:var(--color-surface-soft)">
+          <h3 class="card-title mb-3">Thêm chứng nhận mới</h3>
+          <form th:action="@{/admin/nong-trai/chung-nhan}" method="post" enctype="multipart/form-data" class="form-grid-3">
+            <input type="hidden" name="farmId" th:value="${selectedFarm.id}" />
+            <div class="field">
+              <label for="cert-type">Loại chứng nhận *</label>
+              <select id="cert-type" name="type" class="select" required>
+                <option th:each="t : ${certTypes}" th:value="${t}" th:text="${t.displayName}">VietGAP</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cert-num">Số chứng nhận *</label>
+              <input id="cert-num" name="certificateNumber" class="input font-mono" required />
+            </div>
+            <div class="field">
+              <label for="cert-issuer">Đơn vị cấp</label>
+              <input id="cert-issuer" name="issuer" class="input" />
+            </div>
+            <div class="field">
+              <label for="cert-issue">Ngày cấp *</label>
+              <input id="cert-issue" type="date" name="issueDate" class="input" required />
+            </div>
+            <div class="field">
+              <label for="cert-expiry">Ngày hết hạn *</label>
+              <input id="cert-expiry" type="date" name="expiryDate" class="input" required />
+            </div>
+            <div class="field">
+              <label for="cert-scope-type">Phạm vi áp dụng *</label>
+              <select id="cert-scope-type" name="scopeType" class="select" required>
+                <option th:each="st : ${scopeTypes}" th:value="${st}" th:text="${st.displayName}">ALL_FARM</option>
+              </select>
+            </div>
+            <div class="field col-span-full" id="cert-scope-categories" hidden>
+              <label>Chọn danh mục áp dụng</label>
+              <div class="row-wrap">
+                <label class="checkbox-row" th:each="cat : ${categories}">
+                  <input type="checkbox" name="categoryIds" th:value="${cat.id}" />
+                  <span th:text="${cat.name}">Cat</span>
+                </label>
+              </div>
+            </div>
+            <div class="field col-span-full" id="cert-scope-products" hidden>
+              <label>Chọn sản phẩm áp dụng</label>
+              <div class="row-wrap">
+                <label class="checkbox-row" th:each="prod : ${products}">
+                  <input type="checkbox" name="productIds" th:value="${prod.id}" />
+                  <span th:text="${prod.name}">Prod</span>
+                </label>
+              </div>
+            </div>
+            <div class="field col-span-2">
+              <label for="cert-note">Ghi chú</label>
+              <input id="cert-note" name="note" class="input" />
+            </div>
+            <div class="field">
+              <label for="cert-doc">Tệp minh chứng (PDF/Ảnh)</label>
+              <input id="cert-doc" type="file" name="document" accept="image/*,.pdf" class="input" />
+            </div>
+            <div class="col-span-full">
+              <button type="submit" class="btn btn-primary btn-sm">Lưu chứng nhận</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revoke Certification Modal -->
+  <dialog id="revoke-cert-modal" class="admin-modal" aria-labelledby="revoke-cert-title">
+    <form th:action="@{/admin/nong-trai}" method="post" data-dynamic-action="true">
+      <input type="hidden" name="farmId" th:if="${selectedFarm != null}" th:value="${selectedFarm.id}" />
+      <div class="modal-head">
+        <h3 id="revoke-cert-title" class="card-title">Thu hồi chứng nhận <span class="font-mono" data-bind="cert-number"></span></h3>
+        <button type="button" class="btn btn-outline btn-xs" data-close-modal="true">Đóng</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="revoke-cert-reason">Lý do thu hồi (bắt buộc) *</label>
+          <textarea id="revoke-cert-reason" name="reason" class="textarea" required placeholder="Nhập lý do thu hồi chứng nhận..."></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="true">Hủy</button>
+        <button type="submit" class="btn btn-danger btn-sm">Xác nhận thu hồi</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+</body>
+</html>
