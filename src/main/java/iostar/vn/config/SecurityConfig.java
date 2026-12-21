@@ -66,6 +66,10 @@ public class SecurityConfig {
 					auth
 							.requestMatchers("/admin/**", "/api/admin/**").hasRole("ADMIN")
 							.requestMatchers(
+									"/thanh-toan/vnpay-return",
+									"/thanh-toan/vnpay-sim"
+							).permitAll()
+							.requestMatchers(
 									"/tai-khoan/**",
 									"/thanh-toan",
 									"/thanh-toan/**",
@@ -100,8 +104,6 @@ public class SecurityConfig {
 									"/dat-lai-mat-khau",
 									"/payment/vnpay/**",
 									"/sandbox/vnpay/**",
-									"/thanh-toan/vnpay-return",
-									"/thanh-toan/vnpay-sim",
 									"/api/csrf",
 									"/api/catalog/**",
 									"/api/products/**",

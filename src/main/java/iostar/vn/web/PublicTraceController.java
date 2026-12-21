@@ -15,7 +15,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.util.UriUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
 @Controller
@@ -28,7 +30,7 @@ public class PublicTraceController {
 	@GetMapping("/truy-xuat")
 	public String traceSearch(@RequestParam(required = false) String code, Model model) {
 		if (code != null && !code.isBlank()) {
-			return "redirect:/truy-xuat/" + code.trim();
+			return "redirect:/truy-xuat/" + UriUtils.encodePathSegment(code.trim(), StandardCharsets.UTF_8);
 		}
 		model.addAttribute("notFoundCode", null);
 		return "storefront/trace-search";

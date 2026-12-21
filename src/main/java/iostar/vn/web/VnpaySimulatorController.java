@@ -24,7 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Controller
-@ConditionalOnProperty(prefix = "agritrace.vnpay", name = "mode", havingValue = "simulator", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "agritrace.vnpay", name = "mode", havingValue = "simulator", matchIfMissing = false)
 @RequiredArgsConstructor
 public class VnpaySimulatorController {
 

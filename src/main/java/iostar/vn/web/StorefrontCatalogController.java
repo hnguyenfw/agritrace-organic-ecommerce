@@ -6,6 +6,7 @@ import iostar.vn.catalog.Category;
 import iostar.vn.catalog.DeliveryGroup;
 import iostar.vn.catalog.Product;
 import iostar.vn.catalog.ProductImage;
+import iostar.vn.catalog.ProductRepository;
 import iostar.vn.catalog.ProductSku;
 import iostar.vn.catalog.ProductSkuRepository;
 import iostar.vn.catalog.ProductStatus;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -38,10 +40,12 @@ import java.util.Map;
 public class StorefrontCatalogController {
 
 	private final CatalogService catalogService;
+	private final ProductRepository productRepository;
 	private final ProductSkuRepository productSkuRepository;
 	private final InventoryService inventoryService;
 	private final FlashSaleService flashSaleService;
 	private final FefoOrderService fefoOrderService;
+	private final Clock clock;
 
 	@GetMapping("/")
 	public String home(Model model) {
@@ -137,6 +141,12 @@ public class StorefrontCatalogController {
 			@PathVariable Long id,
 			@AuthenticationPrincipal CustomUserDetails principal
 	) {
+		Product product = productRepository.findByIdWithCategory(id).orElse(null);
+		if (product == null || product.getStatus() != ProductStatus.ACTIVE || !product.getCategory().isActive()) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body(ApiResponse.error("PRODUCT_NOT_FOUND", "Sản phẩm không còn được kinh doanh"));
+		}
+
 		List<ProductSku> skus = catalogService.listProductSkus(id, true);
 		List<Long> skuIds = skus.stream().map(ProductSku::getId).toList();
 		Map<Long, Integer> regularMap = inventoryService.getRegularAvailableMapForSkus(skuIds);
@@ -183,7 +193,7 @@ public class StorefrontCatalogController {
 
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("productId", id);
-		payload.put("asOf", LocalDate.now().toString());
+		payload.put("asOf", LocalDate.now(clock).toString());
 		payload.put("skus", skuViews);
 		return ResponseEntity.ok(ApiResponse.ok(payload));
 	}

@@ -361,4 +361,26 @@ class StorefrontWebMvcTests {
 				.contains("4. Bỏ dở không thanh toán")
 				.contains("5. Giả lập lỗi mạng / lệch số tiền QueryDR");
 	}
+
+	@Test
+	void reviewFixesAliasesEncodingAndAvailabilityGuard() throws Exception {
+		// Alias /thanh-toan/vnpay-return is permitAll (not shadowed by /thanh-toan/** authenticated)
+		mockMvc.perform(get("/thanh-toan/vnpay-return"))
+				.andExpect(status().isOk());
+
+		// /truy-xuat?code=... URL-encodes the path segment
+		MvcResult redir = mockMvc.perform(get("/truy-xuat").param("code", "AT TEST/01"))
+				.andExpect(status().is3xxRedirection())
+				.andReturn();
+		assertThat(redir.getResponse().getRedirectedUrl()).isEqualTo("/truy-xuat/AT%20TEST%2F01");
+
+		// /api/products/{id}/availability returns 200 for ACTIVE and 404 JSON for INACTIVE
+		mockMvc.perform(get("/api/products/" + activeProduct.getId() + "/availability"))
+				.andExpect(status().isOk())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+
+		mockMvc.perform(get("/api/products/" + inactiveProduct.getId() + "/availability"))
+				.andExpect(status().isNotFound())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+	}
 }
