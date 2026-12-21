@@ -3,6 +3,7 @@ package iostar.vn.order;
 public enum OrderStatus {
 	PENDING("Chờ xử lý"),
 	CONFIRMED("Đã xác nhận"),
+	PACKING("Đang đóng gói"),
 	PACKED("Đã đóng gói"),
 	SHIPPING("Đang giao hàng"),
 	COMPLETED("Hoàn thành"),

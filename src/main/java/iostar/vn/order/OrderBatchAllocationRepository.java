@@ -20,4 +20,34 @@ public interface OrderBatchAllocationRepository extends JpaRepository<OrderBatch
 	List<OrderBatchAllocation> findByOrderIdWithDetails(@Param("orderId") Long orderId);
 
 	List<OrderBatchAllocation> findByBatchIdAndStatus(Long batchId, AllocationStatus status);
+
+	@Query("""
+			SELECT DISTINCT a.batch.id
+			FROM OrderBatchAllocation a
+			WHERE a.orderItem.order.id = :orderId
+			ORDER BY a.batch.id ASC
+			""")
+	List<Long> findDistinctBatchIdsByOrderId(@Param("orderId") Long orderId);
+
+	@Query("""
+			SELECT DISTINCT oi.flashSaleCampaign.id
+			FROM OrderItem oi
+			WHERE oi.order.id = :orderId
+			  AND oi.flashSaleCampaign IS NOT NULL
+			ORDER BY oi.flashSaleCampaign.id ASC
+			""")
+	List<Long> findDistinctFlashSaleCampaignIdsByOrderId(@Param("orderId") Long orderId);
+
+	record AllocationRef(Long allocationId, Long orderId, Long skuId, Long batchId) {
+	}
+
+	@Query("""
+			SELECT new iostar.vn.order.OrderBatchAllocationRepository$AllocationRef(
+				a.id, oi.order.id, oi.sku.id, a.batch.id
+			)
+			FROM OrderBatchAllocation a
+			JOIN a.orderItem oi
+			WHERE a.id = :allocationId
+			""")
+	java.util.Optional<AllocationRef> findRefById(@Param("allocationId") Long allocationId);
 }

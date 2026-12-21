@@ -149,11 +149,17 @@ public class Order {
 	@Column(name = "confirmed_at")
 	private LocalDateTime confirmedAt;
 
+	@Column(name = "packing_started_at")
+	private LocalDateTime packingStartedAt;
+
 	@Column(name = "packed_at")
 	private LocalDateTime packedAt;
 
 	@Column(name = "shipped_at")
 	private LocalDateTime shippedAt;
+
+	@Column(name = "delivered_at")
+	private LocalDateTime deliveredAt;
 
 	@Column(name = "completed_at")
 	private LocalDateTime completedAt;
@@ -163,6 +169,14 @@ public class Order {
 
 	@Column(name = "failed_at")
 	private LocalDateTime failedAt;
+
+	@Column(name = "stock_deducted", nullable = false)
+	@Builder.Default
+	private boolean stockDeducted = false;
+
+	@Column(name = "stock_released", nullable = false)
+	@Builder.Default
+	private boolean stockReleased = false;
 
 	@Column(name = "cancel_reason", length = 500)
 	private String cancelReason;
