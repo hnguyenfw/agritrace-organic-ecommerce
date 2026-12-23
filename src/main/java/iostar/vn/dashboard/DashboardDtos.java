@@ -74,4 +74,170 @@ public final class DashboardDtos {
 			LocalDateTime updatedAt
 	) {
 	}
+
+	// --- BI-01 Extended DTOs (Filters, Lifecycle, Geography, Funnel, Blog, Monitoring) ---
+
+	public record FilterOptionsDto(
+			List<CategoryFilterOption> categories,
+			List<FarmFilterOption> farms,
+			List<String> provinces,
+			List<String> deliveryGroups,
+			List<String> paymentMethods,
+			List<String> deliveryModes,
+			List<String> orderStatuses,
+			List<String> batchStatuses,
+			List<String> auditModules,
+			List<String> auditSeverities
+	) {
+	}
+
+	public record CategoryFilterOption(
+			Long id,
+			String name
+	) {
+	}
+
+	public record FarmFilterOption(
+			Long id,
+			String code,
+			String name,
+			String province
+	) {
+	}
+
+	public record LifecycleDto(
+			List<OrderStatusLifecycleItem> orderLifecycle,
+			List<DimensionBreakdownItem> paymentMethodBreakdown,
+			List<DimensionBreakdownItem> deliveryModeBreakdown,
+			Double averageFulfillmentHours,
+			List<BatchLifecycleItem> batchLifecycle,
+			Map<String, Long> expiryAgingBuckets
+	) {
+	}
+
+	public record OrderStatusLifecycleItem(
+			String status,
+			long orderCount,
+			long netRevenueVnd
+	) {
+	}
+
+	public record DimensionBreakdownItem(
+			String key,
+			long totalOrders,
+			long completedOrders,
+			double completionRatePercent,
+			long netRevenueVnd
+	) {
+	}
+
+	public record BatchLifecycleItem(
+			String status,
+			long batchCount,
+			long onHandQty,
+			long freeQty
+	) {
+	}
+
+	public record GeographyDto(
+			List<ProvinceDemandItem> demandByProvince,
+			List<ProvinceSupplyItem> supplyByFarmProvince
+	) {
+	}
+
+	public record ProvinceDemandItem(
+			String provinceName,
+			long totalOrders,
+			long completedOrders,
+			long cancelledOrders,
+			long netRevenueVnd,
+			double revenueSharePercent
+	) {
+	}
+
+	public record ProvinceSupplyItem(
+			String province,
+			long farmCount,
+			long activeBatchCount,
+			long onHandQty,
+			long freeQty,
+			long nearExpiryBatches,
+			long expiredUndisposedBatches
+	) {
+	}
+
+	public record FunnelDto(
+			boolean behavioralDataAvailable,
+			String dataSource,
+			List<FunnelStageItem> stages,
+			List<DimensionBreakdownItem> paymentMethodConversion,
+			List<SaleTypeBreakdownItem> saleTypeBreakdown
+	) {
+	}
+
+	public record FunnelStageItem(
+			String stage,
+			String label,
+			long count,
+			double conversionFromPreviousPercent,
+			double conversionFromTopPercent
+	) {
+	}
+
+	public record SaleTypeBreakdownItem(
+			String saleType,
+			long soldQty,
+			long netRevenueVnd,
+			double revenueSharePercent
+	) {
+	}
+
+	public record BlogAnalyticsDto(
+			boolean moduleAvailable,
+			String note,
+			long totalPosts,
+			long publishedPosts,
+			long totalViews,
+			long attributedOrders,
+			long attributedRevenueVnd,
+			List<BlogTopPostItem> topPosts
+	) {
+	}
+
+	public record BlogTopPostItem(
+			Long postId,
+			String title,
+			String slug,
+			long views,
+			long attributedOrders,
+			long attributedRevenueVnd
+	) {
+	}
+
+	public record MonitoringDto(
+			boolean extendedSecurityAuditReady,
+			long totalAuditEvents,
+			long criticalCount,
+			long warnCount,
+			long infoCount,
+			Map<String, Long> eventsByModule,
+			Map<String, Long> eventsBySeverity,
+			long reconciliationQueueCount,
+			long refundPendingCount,
+			long recalledBatchCount,
+			List<AuditLogItem> recentLogs
+	) {
+	}
+
+	public record AuditLogItem(
+			Long id,
+			String module,
+			String action,
+			String severity,
+			String actorEmail,
+			String targetRef,
+			String details,
+			LocalDateTime createdAt
+	) {
+	}
 }
