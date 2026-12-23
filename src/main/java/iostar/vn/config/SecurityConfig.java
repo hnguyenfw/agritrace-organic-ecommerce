@@ -1,7 +1,10 @@
 package iostar.vn.config;
 
+import iostar.vn.auth.CustomUserDetails;
 import iostar.vn.auth.Role;
 import iostar.vn.auth.SessionVersionFilter;
+import iostar.vn.common.AuditService;
+import iostar.vn.common.AuditSeverity;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,7 +16,9 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -38,6 +43,7 @@ public class SecurityConfig {
 	public SecurityFilterChain securityFilterChain(
 			HttpSecurity http,
 			SessionVersionFilter sessionVersionFilter,
+			AuditService auditService,
 			Environment environment
 	) throws Exception {
 		boolean allowH2Console = environment.acceptsProfiles(Profiles.of("test", "h2"));
@@ -120,7 +126,7 @@ public class SecurityConfig {
 						.usernameParameter("email")
 						.passwordParameter("password")
 						.successHandler(roleBasedSuccessHandler())
-						.failureHandler(loginFailureHandler())
+						.failureHandler(loginFailureHandler(auditService))
 						.permitAll()
 				)
 				.logout(logout -> logout
@@ -141,6 +147,7 @@ public class SecurityConfig {
 							}
 						})
 						.accessDeniedHandler((request, response, accessDeniedException) -> {
+							recordAccessDenied(auditService, request.getMethod(), request.getRequestURI());
 							String contextPath = request.getContextPath();
 							if (request.getRequestURI().startsWith(contextPath + "/api/")) {
 								writeJsonError(response, HttpServletResponse.SC_FORBIDDEN,
@@ -164,11 +171,44 @@ public class SecurityConfig {
 		};
 	}
 
-	private static AuthenticationFailureHandler loginFailureHandler() {
+	private static AuthenticationFailureHandler loginFailureHandler(AuditService auditService) {
 		return (request, response, exception) -> {
-			String query = isLockedFailure(exception) ? "?locked" : "?error";
+			boolean locked = isLockedFailure(exception);
+			String email = request.getParameter("email");
+			String safeEmail = (email != null && !email.isBlank()) ? email.trim() : "UNKNOWN";
+			auditService.record(
+					null,
+					safeEmail,
+					"AUTH",
+					"LOGIN_FAIL",
+					safeEmail,
+					AuditSeverity.WARNING,
+					locked ? "Đăng nhập thất bại: tài khoản đang bị khóa" : "Đăng nhập thất bại: sai thông tin xác thực"
+			);
+			String query = locked ? "?locked" : "?error";
 			response.sendRedirect(request.getContextPath() + "/dang-nhap" + query);
 		};
+	}
+
+	private static void recordAccessDenied(AuditService auditService, String method, String uri) {
+		Long actorId = null;
+		String actorEmail = "ANONYMOUS";
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+		if (auth != null && auth.getPrincipal() instanceof CustomUserDetails details) {
+			actorId = details.getId();
+			actorEmail = details.getEmail();
+		} else if (auth != null && auth.getName() != null) {
+			actorEmail = auth.getName();
+		}
+		auditService.record(
+				actorId,
+				actorEmail,
+				"AUTH",
+				"ACCESS_DENIED",
+				uri,
+				AuditSeverity.WARNING,
+				"Truy cập bị từ chối (403) cho " + method + " " + uri
+		);
 	}
 
 	private static boolean isLockedFailure(AuthenticationException exception) {
