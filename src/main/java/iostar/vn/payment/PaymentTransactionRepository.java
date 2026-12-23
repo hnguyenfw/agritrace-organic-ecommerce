@@ -79,4 +79,6 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
 			@Param("status") PaymentTransactionStatus status,
 			Pageable pageable
 	);
+
+	long countByStatus(PaymentTransactionStatus status);
 }

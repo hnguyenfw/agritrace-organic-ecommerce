@@ -1,8 +1,13 @@
 package iostar.vn.dashboard;
 
 import iostar.vn.cart.SaleType;
+import iostar.vn.catalog.CategoryRepository;
 import iostar.vn.catalog.DeliveryGroup;
+import iostar.vn.common.AuditLog;
+import iostar.vn.common.AuditLogRepository;
+import iostar.vn.common.AuditSeverity;
 import iostar.vn.common.BusinessException;
+import iostar.vn.farm.FarmRepository;
 import iostar.vn.flashsale.FlashSaleCampaignRepository;
 import iostar.vn.inventory.AdjustmentReason;
 import iostar.vn.inventory.BatchStatus;
@@ -10,10 +15,12 @@ import iostar.vn.inventory.InventoryAdjustmentRepository;
 import iostar.vn.inventory.ProductBatchRepository;
 import iostar.vn.order.OrderRepository;
 import iostar.vn.order.OrderStatus;
+import iostar.vn.order.PaymentMethod;
 import iostar.vn.order.ShipmentStatus;
 import iostar.vn.payment.PaymentTransactionRepository;
 import iostar.vn.payment.PaymentTransactionStatus;
 import iostar.vn.settings.SystemSettingsService;
+import iostar.vn.shipping.DeliveryMode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -24,11 +31,14 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -42,11 +52,24 @@ import java.util.Set;
 public class AdminDashboardService {
 
 	private static final int ALERT_LIMIT_PER_GROUP = 10;
+	private static final int DEFAULT_MONITORING_LIMIT = 20;
+	private static final int MAX_MONITORING_LIMIT = 100;
 	private static final int DEFAULT_RANGE_DAYS = 30;
 	private static final Set<AdjustmentReason> LOSS_REASONS = EnumSet.of(
 			AdjustmentReason.DAMAGED,
 			AdjustmentReason.LOST,
 			AdjustmentReason.EXPIRED_DISPOSED
+	);
+	private static final Set<OrderStatus> CONFIRMED_OR_BEYOND = EnumSet.of(
+			OrderStatus.CONFIRMED,
+			OrderStatus.PACKING,
+			OrderStatus.PACKED,
+			OrderStatus.SHIPPING,
+			OrderStatus.COMPLETED
+	);
+	private static final Set<OrderStatus> SHIPPED_OR_BEYOND = EnumSet.of(
+			OrderStatus.SHIPPING,
+			OrderStatus.COMPLETED
 	);
 	private static final Locale VI_LOCALE = Locale.forLanguageTag("vi-VN");
 
@@ -55,36 +78,63 @@ public class AdminDashboardService {
 	private final InventoryAdjustmentRepository inventoryAdjustmentRepository;
 	private final FlashSaleCampaignRepository flashSaleCampaignRepository;
 	private final PaymentTransactionRepository paymentTransactionRepository;
+	private final AuditLogRepository auditLogRepository;
+	private final CategoryRepository categoryRepository;
+	private final FarmRepository farmRepository;
 	private final SystemSettingsService systemSettingsService;
 	private final Clock clock;
 
 	@Transactional(readOnly = true)
 	public DashboardDtos.SummaryDto getSummary(LocalDate from, LocalDate to, Long categoryId) {
+		return getSummary(from, to, categoryId, null, null, null);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardDtos.SummaryDto getSummary(
+			LocalDate from,
+			LocalDate to,
+			Long categoryId,
+			PaymentMethod paymentMethod,
+			DeliveryMode deliveryMode,
+			String provinceName
+	) {
 		DateRange range = resolveDateRange(from, to);
 		LocalDate today = LocalDate.now(clock);
-		LocalDate freshCutoff = today.plusDays(systemSettingsService.getInt("D2_FRESH_NEAR_EXPIRY_DAYS"));
-		LocalDate standardCutoff = today.plusDays(systemSettingsService.getInt("D2_STANDARD_NEAR_EXPIRY_DAYS"));
+		ExpiryCutoffs cutoffs = resolveExpiryCutoffs(today);
+		String normalizedProvince = normalizeBlank(provinceName);
 
 		// KPI-001: Net Revenue (VND, excludes shippingFeeVnd)
-		long netRevenueVnd = categoryId == null
-				? orderRepository.sumCompletedNetRevenue(OrderStatus.COMPLETED, range.start(), range.endExclusive())
-				: orderRepository.sumCompletedNetRevenueByCategory(
-						OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId);
+		long netRevenueVnd;
+		List<Object[]> orderCountRows;
+		long completedOrders;
+
+		if (categoryId == null) {
+			netRevenueVnd = orderRepository.sumCompletedNetRevenueFiltered(
+					OrderStatus.COMPLETED, range.start(), range.endExclusive(),
+					paymentMethod, deliveryMode, normalizedProvince);
+			orderCountRows = orderRepository.countOrdersAndCancelledFiltered(
+					OrderStatus.CANCELLED, range.start(), range.endExclusive(),
+					paymentMethod, deliveryMode, normalizedProvince);
+			completedOrders = orderRepository.countOrdersCompletedFiltered(
+					OrderStatus.COMPLETED, range.start(), range.endExclusive(),
+					paymentMethod, deliveryMode, normalizedProvince);
+		} else {
+			netRevenueVnd = orderRepository.sumCompletedNetRevenueByCategoryFiltered(
+					OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId,
+					paymentMethod, deliveryMode, normalizedProvince);
+			orderCountRows = orderRepository.countOrdersAndCancelledByCategoryFiltered(
+					OrderStatus.CANCELLED, range.start(), range.endExclusive(), categoryId,
+					paymentMethod, deliveryMode, normalizedProvince);
+			completedOrders = orderRepository.countOrdersCompletedByCategoryFiltered(
+					OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId,
+					paymentMethod, deliveryMode, normalizedProvince);
+		}
 
 		// KPI-002: Orders & Cancel Rate
-		long totalOrders = categoryId == null
-				? orderRepository.countOrdersCreatedBetween(range.start(), range.endExclusive())
-				: orderRepository.countOrdersCreatedBetweenByCategory(range.start(), range.endExclusive(), categoryId);
-		long completedOrders = categoryId == null
-				? orderRepository.countOrdersCompletedBetween(OrderStatus.COMPLETED, range.start(), range.endExclusive())
-				: orderRepository.countOrdersCompletedBetweenByCategory(
-						OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId);
-		long cancelledOrders = categoryId == null
-				? orderRepository.countOrdersByStatusCreatedBetween(
-						OrderStatus.CANCELLED, range.start(), range.endExclusive())
-				: orderRepository.countOrdersByStatusCreatedBetweenByCategory(
-						OrderStatus.CANCELLED, range.start(), range.endExclusive(), categoryId);
-		double cancelRatePercent = totalOrders == 0 ? 0.0 : round2((cancelledOrders * 100.0) / totalOrders);
+		Object[] countsRow = firstRow(orderCountRows, 2);
+		long totalOrders = toLong(countsRow[0]);
+		long cancelledOrders = toLong(countsRow[1]);
+		double cancelRatePercent = percent(cancelledOrders, totalOrders);
 
 		// KPI-003: AOV (VND/order)
 		Long aovVnd = null;
@@ -102,8 +152,8 @@ public class AdminDashboardService {
 				BatchStatus.RECALLED,
 				DeliveryGroup.FRESH,
 				today,
-				freshCutoff,
-				standardCutoff,
+				cutoffs.freshCutoff(),
+				cutoffs.standardCutoff(),
 				categoryId
 		), 4);
 		long freeQty = toLong(invRow[0]);
@@ -123,7 +173,7 @@ public class AdminDashboardService {
 		long fsSoldGrams = toLong(fsRow[1]);
 		long fsQuotaQty = flashSaleCampaignRepository.sumQuotaOverlappingWindow(
 				range.start(), range.endExclusive(), categoryId);
-		double fsSellThroughPercent = fsQuotaQty == 0 ? 0.0 : round2((fsSoldQty * 100.0) / fsQuotaQty);
+		double fsSellThroughPercent = percent(fsSoldQty, fsQuotaQty);
 		double fsSoldKg = round3(fsSoldGrams / 1000.0);
 
 		// KPI-006: Loss & Shrinkage Rate (DAMAGED/LOST/EXPIRED_DISPOSED + SHIPPING -> FAILED with stockDeducted=true)
@@ -141,7 +191,7 @@ public class AdminDashboardService {
 		long receivedQty = productBatchRepository.sumReceivedQtyBetween(
 				range.start(), range.endExclusive(), categoryId);
 		double lossKg = round3(lossGrams / 1000.0);
-		double lossRatePercent = receivedQty == 0 ? 0.0 : round2((lossQty * 100.0) / receivedQty);
+		double lossRatePercent = percent(lossQty, receivedQty);
 
 		return new DashboardDtos.SummaryDto(
 				netRevenueVnd,
@@ -220,16 +270,15 @@ public class AdminDashboardService {
 		}
 
 		LocalDate today = LocalDate.now(clock);
-		LocalDate freshCutoff = today.plusDays(systemSettingsService.getInt("D2_FRESH_NEAR_EXPIRY_DAYS"));
-		LocalDate standardCutoff = today.plusDays(systemSettingsService.getInt("D2_STANDARD_NEAR_EXPIRY_DAYS"));
+		ExpiryCutoffs cutoffs = resolveExpiryCutoffs(today);
 
 		Object[] statusRow = firstRow(productBatchRepository.aggregateBatchStatusCounts(
 				BatchStatus.DISPOSED,
 				BatchStatus.RECALLED,
 				DeliveryGroup.FRESH,
 				today,
-				freshCutoff,
-				standardCutoff,
+				cutoffs.freshCutoff(),
+				cutoffs.standardCutoff(),
 				categoryId
 		), 4);
 		Map<String, Long> batchStatusCounts = new LinkedHashMap<>();
@@ -245,8 +294,7 @@ public class AdminDashboardService {
 	public DashboardDtos.AlertsDto getAlerts() {
 		LocalDateTime now = LocalDateTime.now(clock);
 		LocalDate today = now.toLocalDate();
-		LocalDate freshCutoff = today.plusDays(systemSettingsService.getInt("D2_FRESH_NEAR_EXPIRY_DAYS"));
-		LocalDate standardCutoff = today.plusDays(systemSettingsService.getInt("D2_STANDARD_NEAR_EXPIRY_DAYS"));
+		ExpiryCutoffs cutoffs = resolveExpiryCutoffs(today);
 		PageRequest top10 = PageRequest.of(0, ALERT_LIMIT_PER_GROUP);
 
 		List<DashboardDtos.BatchAlertItem> nearExpiryWithoutFs = productBatchRepository
@@ -255,8 +303,8 @@ public class AdminDashboardService {
 						BatchStatus.RECALLED,
 						DeliveryGroup.FRESH,
 						today,
-						freshCutoff,
-						standardCutoff,
+						cutoffs.freshCutoff(),
+						cutoffs.standardCutoff(),
 						now,
 						top10
 				)
@@ -292,6 +340,284 @@ public class AdminDashboardService {
 				expiredUndisposed,
 				needsReconciliation,
 				refundPending
+		);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardDtos.FilterOptionsDto getFilterOptions() {
+		List<DashboardDtos.CategoryFilterOption> categories = categoryRepository.findAll().stream()
+				.map(c -> new DashboardDtos.CategoryFilterOption(c.getId(), c.getName()))
+				.toList();
+		List<DashboardDtos.FarmFilterOption> farms = farmRepository.findAll().stream()
+				.map(f -> new DashboardDtos.FarmFilterOption(f.getId(), f.getCode(), f.getName(), f.getProvince()))
+				.toList();
+		List<String> provinces = orderRepository.findDistinctProvinceNames();
+		List<String> auditModules = auditLogRepository.findDistinctModules();
+
+		return new DashboardDtos.FilterOptionsDto(
+				categories,
+				farms,
+				provinces,
+				enumNames(DeliveryGroup.values()),
+				enumNames(PaymentMethod.values()),
+				enumNames(DeliveryMode.values()),
+				enumNames(OrderStatus.values()),
+				enumNames(BatchStatus.values()),
+				auditModules,
+				enumNames(AuditSeverity.values())
+		);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardDtos.LifecycleDto getLifecycle(
+			LocalDate from,
+			LocalDate to,
+			Long categoryId,
+			DeliveryGroup deliveryGroup
+	) {
+		DateRange range = resolveDateRange(from, to);
+		LocalDate today = LocalDate.now(clock);
+
+		Map<OrderStatus, DashboardDtos.OrderStatusLifecycleItem> statusMap = new EnumMap<>(OrderStatus.class);
+		for (OrderStatus status : OrderStatus.values()) {
+			statusMap.put(status, new DashboardDtos.OrderStatusLifecycleItem(status.name(), 0L, 0L));
+		}
+		for (Object[] row : orderRepository.aggregateOrderLifecycleByStatus(
+				OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId)) {
+			OrderStatus status = (OrderStatus) row[0];
+			statusMap.put(status, new DashboardDtos.OrderStatusLifecycleItem(
+					status.name(), toLong(row[1]), toLong(row[2])));
+		}
+
+		List<DashboardDtos.DimensionBreakdownItem> paymentBreakdown = toDimensionBreakdown(
+				orderRepository.aggregateOrderBreakdownByPaymentMethod(
+						OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId));
+		List<DashboardDtos.DimensionBreakdownItem> deliveryBreakdown = toDimensionBreakdown(
+				orderRepository.aggregateOrderBreakdownByDeliveryMode(
+						OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId));
+
+		List<Object[]> completedTimestamps = orderRepository.findCompletedOrderTimestamps(
+				OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId);
+		Double avgFulfillmentHours = calculateAverageFulfillmentHours(completedTimestamps);
+
+		// Batch lifecycle & expiry aging: CURRENT SNAPSHOT (ignores from/to, consistent with KPI-004)
+		Map<BatchStatus, DashboardDtos.BatchLifecycleItem> batchMap = new EnumMap<>(BatchStatus.class);
+		for (BatchStatus status : BatchStatus.values()) {
+			batchMap.put(status, new DashboardDtos.BatchLifecycleItem(status.name(), 0L, 0L, 0L));
+		}
+		for (Object[] row : productBatchRepository.aggregateLifecycleByBatchStatus(categoryId, deliveryGroup)) {
+			BatchStatus status = (BatchStatus) row[0];
+			batchMap.put(status, new DashboardDtos.BatchLifecycleItem(
+					status.name(), toLong(row[1]), toLong(row[2]), toLong(row[3])));
+		}
+
+		Object[] agingRow = firstRow(productBatchRepository.aggregateExpiryAgingBuckets(
+				BatchStatus.DISPOSED,
+				BatchStatus.RECALLED,
+				today,
+				today.plusDays(2),
+				today.plusDays(7),
+				today.plusDays(30),
+				categoryId,
+				deliveryGroup
+		), 5);
+		Map<String, Long> expiryAging = new LinkedHashMap<>();
+		expiryAging.put("EXPIRED", toLong(agingRow[0]));
+		expiryAging.put("0_2_DAYS", toLong(agingRow[1]));
+		expiryAging.put("3_7_DAYS", toLong(agingRow[2]));
+		expiryAging.put("8_30_DAYS", toLong(agingRow[3]));
+		expiryAging.put("OVER_30_DAYS", toLong(agingRow[4]));
+
+		return new DashboardDtos.LifecycleDto(
+				new ArrayList<>(statusMap.values()),
+				paymentBreakdown,
+				deliveryBreakdown,
+				avgFulfillmentHours,
+				new ArrayList<>(batchMap.values()),
+				expiryAging
+		);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardDtos.GeographyDto getGeography(LocalDate from, LocalDate to, Long categoryId) {
+		DateRange range = resolveDateRange(from, to);
+		LocalDate today = LocalDate.now(clock);
+		ExpiryCutoffs cutoffs = resolveExpiryCutoffs(today);
+
+		List<Object[]> demandRows = orderRepository.aggregateDemandByProvince(
+				OrderStatus.COMPLETED, OrderStatus.CANCELLED, range.start(), range.endExclusive(), categoryId);
+		long totalDemandRevenue = 0L;
+		for (Object[] row : demandRows) {
+			totalDemandRevenue += toLong(row[4]);
+		}
+		List<DashboardDtos.ProvinceDemandItem> demandByProvince = new ArrayList<>(demandRows.size());
+		for (Object[] row : demandRows) {
+			long netRev = toLong(row[4]);
+			demandByProvince.add(new DashboardDtos.ProvinceDemandItem(
+					String.valueOf(row[0]),
+					toLong(row[1]),
+					toLong(row[2]),
+					toLong(row[3]),
+					netRev,
+					percent(netRev, totalDemandRevenue)
+			));
+		}
+
+		List<Object[]> supplyRows = productBatchRepository.aggregateSupplyByFarmProvince(
+				BatchStatus.DISPOSED,
+				BatchStatus.RECALLED,
+				DeliveryGroup.FRESH,
+				today,
+				cutoffs.freshCutoff(),
+				cutoffs.standardCutoff(),
+				categoryId
+		);
+		List<DashboardDtos.ProvinceSupplyItem> supplyByProvince = new ArrayList<>(supplyRows.size());
+		for (Object[] row : supplyRows) {
+			supplyByProvince.add(new DashboardDtos.ProvinceSupplyItem(
+					String.valueOf(row[0]),
+					toLong(row[1]),
+					toLong(row[2]),
+					toLong(row[3]),
+					toLong(row[4]),
+					toLong(row[5]),
+					toLong(row[6])
+			));
+		}
+
+		return new DashboardDtos.GeographyDto(demandByProvince, supplyByProvince);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardDtos.FunnelDto getFunnel(LocalDate from, LocalDate to, Long categoryId) {
+		DateRange range = resolveDateRange(from, to);
+
+		Object[] funnelRow = firstRow(orderRepository.aggregateOrderFunnelStages(
+				CONFIRMED_OR_BEYOND,
+				SHIPPED_OR_BEYOND,
+				OrderStatus.COMPLETED,
+				range.start(),
+				range.endExclusive(),
+				categoryId
+		), 4);
+		long created = toLong(funnelRow[0]);
+		long confirmed = toLong(funnelRow[1]);
+		long shipped = toLong(funnelRow[2]);
+		long completed = toLong(funnelRow[3]);
+
+		List<DashboardDtos.FunnelStageItem> stages = List.of(
+				toFunnelStage("ORDERS_CREATED", "Đơn hàng đã tạo", created, created, created),
+				toFunnelStage("ORDERS_CONFIRMED", "Đơn đã xác nhận", confirmed, created, created),
+				toFunnelStage("ORDERS_SHIPPED", "Đơn đã xuất giao", shipped, confirmed, created),
+				toFunnelStage("ORDERS_COMPLETED", "Đơn hoàn tất (DELIVERED & PAID)", completed, shipped, created)
+		);
+
+		List<DashboardDtos.DimensionBreakdownItem> paymentConversion = toDimensionBreakdown(
+				orderRepository.aggregateOrderBreakdownByPaymentMethod(
+						OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId));
+
+		List<Object[]> saleTypeRows = orderRepository.aggregateCompletedSaleTypeBreakdown(
+				OrderStatus.COMPLETED, range.start(), range.endExclusive(), categoryId);
+		long totalSaleRevenue = 0L;
+		for (Object[] row : saleTypeRows) {
+			totalSaleRevenue += toLong(row[2]);
+		}
+		List<DashboardDtos.SaleTypeBreakdownItem> saleTypes = new ArrayList<>(saleTypeRows.size());
+		for (Object[] row : saleTypeRows) {
+			long rev = toLong(row[2]);
+			saleTypes.add(new DashboardDtos.SaleTypeBreakdownItem(
+					String.valueOf(row[0]),
+					toLong(row[1]),
+					rev,
+					percent(rev, totalSaleRevenue)
+			));
+		}
+
+		return new DashboardDtos.FunnelDto(
+				false,
+				"TRANSACTIONAL_ORDER_PIPELINE",
+				stages,
+				paymentConversion,
+				saleTypes
+		);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardDtos.BlogAnalyticsDto getBlogAnalytics(LocalDate from, LocalDate to) {
+		resolveDateRange(from, to);
+		return new DashboardDtos.BlogAnalyticsDto(
+				false,
+				"Module Blog (BE-03 #14) chưa được tích hợp; API sẵn sàng schema cho dashboard.",
+				0L,
+				0L,
+				0L,
+				0L,
+				0L,
+				List.of()
+		);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardDtos.MonitoringDto getMonitoring(
+			LocalDate from,
+			LocalDate to,
+			String module,
+			AuditSeverity severity,
+			Integer limit
+	) {
+		DateRange range = resolveDateRange(from, to);
+		String normalizedModule = normalizeBlank(module);
+		int effectiveLimit = (limit == null || limit <= 0)
+				? DEFAULT_MONITORING_LIMIT
+				: Math.min(limit, MAX_MONITORING_LIMIT);
+
+		Map<String, Long> eventsByModule = new LinkedHashMap<>();
+		for (Object[] row : auditLogRepository.countByModuleBetween(range.start(), range.endExclusive())) {
+			eventsByModule.put(String.valueOf(row[0]), toLong(row[1]));
+		}
+
+		Map<String, Long> eventsBySeverity = new LinkedHashMap<>();
+		for (AuditSeverity sev : AuditSeverity.values()) {
+			eventsBySeverity.put(sev.name(), 0L);
+		}
+		for (Object[] row : auditLogRepository.countBySeverityBetween(range.start(), range.endExclusive())) {
+			AuditSeverity sev = (AuditSeverity) row[0];
+			eventsBySeverity.put(sev.name(), toLong(row[1]));
+		}
+
+		long criticalCount = eventsBySeverity.getOrDefault(AuditSeverity.CRITICAL.name(), 0L);
+		long warnCount = eventsBySeverity.getOrDefault(AuditSeverity.WARNING.name(), 0L);
+		long infoCount = eventsBySeverity.getOrDefault(AuditSeverity.INFO.name(), 0L);
+		long totalAuditEvents = criticalCount + warnCount + infoCount;
+
+		List<DashboardDtos.AuditLogItem> recentLogs = auditLogRepository
+				.findRecentFiltered(
+						range.start(),
+						range.endExclusive(),
+						normalizedModule,
+						severity,
+						PageRequest.of(0, effectiveLimit)
+				)
+				.stream()
+				.map(AdminDashboardService::toAuditLogItem)
+				.toList();
+
+		long reconQueueCount = paymentTransactionRepository.countByStatus(PaymentTransactionStatus.NEEDS_RECONCILIATION);
+		long refundPendingCount = paymentTransactionRepository.countByStatus(PaymentTransactionStatus.REFUND_PENDING);
+		long recalledBatchCount = productBatchRepository.countByStatus(BatchStatus.RECALLED);
+
+		return new DashboardDtos.MonitoringDto(
+				false,
+				totalAuditEvents,
+				criticalCount,
+				warnCount,
+				infoCount,
+				eventsByModule,
+				eventsBySeverity,
+				reconQueueCount,
+				refundPendingCount,
+				recalledBatchCount,
+				recentLogs
 		);
 	}
 
@@ -368,6 +694,92 @@ public class AdminDashboardService {
 				row.note(),
 				row.updatedAt()
 		);
+	}
+
+	private static DashboardDtos.AuditLogItem toAuditLogItem(AuditLog log) {
+		return new DashboardDtos.AuditLogItem(
+				log.getId(),
+				log.getModule(),
+				log.getAction(),
+				log.getSeverity().name(),
+				log.getActorEmail(),
+				log.getTargetRef(),
+				log.getDetails(),
+				log.getCreatedAt()
+		);
+	}
+
+	private static List<DashboardDtos.DimensionBreakdownItem> toDimensionBreakdown(List<Object[]> rows) {
+		List<DashboardDtos.DimensionBreakdownItem> items = new ArrayList<>(rows.size());
+		for (Object[] row : rows) {
+			long total = toLong(row[1]);
+			long completed = toLong(row[2]);
+			items.add(new DashboardDtos.DimensionBreakdownItem(
+					String.valueOf(row[0]),
+					total,
+					completed,
+					percent(completed, total),
+					toLong(row[3])
+			));
+		}
+		return items;
+	}
+
+	private static DashboardDtos.FunnelStageItem toFunnelStage(
+			String stage,
+			String label,
+			long count,
+			long previousCount,
+			long topCount
+	) {
+		return new DashboardDtos.FunnelStageItem(
+				stage,
+				label,
+				count,
+				percent(count, previousCount),
+				percent(count, topCount)
+		);
+	}
+
+	private ExpiryCutoffs resolveExpiryCutoffs(LocalDate today) {
+		LocalDate freshCutoff = today.plusDays(systemSettingsService.getInt("D2_FRESH_NEAR_EXPIRY_DAYS"));
+		LocalDate standardCutoff = today.plusDays(systemSettingsService.getInt("D2_STANDARD_NEAR_EXPIRY_DAYS"));
+		return new ExpiryCutoffs(freshCutoff, standardCutoff);
+	}
+
+	private static Double calculateAverageFulfillmentHours(List<Object[]> timestamps) {
+		long totalMinutes = 0L;
+		int validCount = 0;
+		for (Object[] row : timestamps) {
+			LocalDateTime createdAt = (LocalDateTime) row[0];
+			LocalDateTime completedAt = (LocalDateTime) row[1];
+			if (createdAt != null && completedAt != null && !completedAt.isBefore(createdAt)) {
+				totalMinutes += Duration.between(createdAt, completedAt).toMinutes();
+				validCount++;
+			}
+		}
+		if (validCount == 0) {
+			return null;
+		}
+		return round2((totalMinutes / 60.0) / validCount);
+	}
+
+	private static List<String> enumNames(Enum<?>[] values) {
+		return Arrays.stream(values).map(Enum::name).toList();
+	}
+
+	private static double percent(long part, long total) {
+		if (total <= 0) {
+			return 0.0;
+		}
+		return round2((part * 100.0) / total);
+	}
+
+	private static String normalizeBlank(String value) {
+		return (value == null || value.isBlank()) ? null : value.trim();
+	}
+
+	private record ExpiryCutoffs(LocalDate freshCutoff, LocalDate standardCutoff) {
 	}
 
 	private static Object[] firstRow(List<Object[]> rows, int size) {
