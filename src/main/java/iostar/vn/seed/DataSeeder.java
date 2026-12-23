@@ -142,8 +142,11 @@ public class DataSeeder {
 	@Transactional
 	public void seedIfEmpty() {
 		systemSettingsService.ensureDefaults();
-		if (userRepository.count() > 0) {
-			log.debug("DataSeeder: users table not empty, skipping default curated seed.");
+		if (userRepository.count() > 0
+				|| categoryRepository.count() > 0
+				|| productRepository.count() > 0
+				|| orderRepository.count() > 0) {
+			log.debug("DataSeeder: existing data detected, skipping default curated seed to protect real data.");
 			return;
 		}
 
@@ -548,6 +551,30 @@ public class DataSeeder {
 		saveLog(b.get("recalled-cc"), "LOG-CC-REC-01", 1, CultivationStage.STORAGE, today.minusDays(2),
 				"Phát hiện độ ẩm kho mát lệch ngưỡng trong ca đêm — kích hoạt thu hồi lô.", null, null, null, admin, now.minusDays(2));
 
+		// Ensure every remaining curated batch also has a baseline harvesting cultivation log
+		Set<String> batchesWithCustomLogs = Set.of(
+				"hero-dt", "safe-st25-2", "safe-xo1", "safe-tol", "safe-td150", "inactive-cp", "recalled-cc"
+		);
+		List<CultivationLog> defaultBatchLogs = new ArrayList<>();
+		for (Map.Entry<String, ProductBatch> entry : b.entrySet()) {
+			if (batchesWithCustomLogs.contains(entry.getKey())) {
+				continue;
+			}
+			ProductBatch batch = entry.getValue();
+			defaultBatchLogs.add(CultivationLog.builder()
+					.batch(batch)
+					.logGroupId("LOG-" + batch.getBatchCode() + "-HARV")
+					.version(1)
+					.stage(CultivationStage.HARVESTING)
+					.activityDate(batch.getHarvestDate())
+					.description("Thu hoạch và nhập kho lô " + batch.getBatchCode() + " theo quy trình AgriTrace.")
+					.recordedById(admin.getId())
+					.recordedByEmail(admin.getEmail())
+					.createdAt(batch.getCreatedAt())
+					.build());
+		}
+		cultivationLogRepository.saveAll(defaultBatchLogs);
+
 		// 9. Four active Flash Sale campaigns on NEAR_EXPIRY batches
 		FlashSaleCampaign fs1 = saveFlashSale(b.get("fs-xl"), "Giải cứu xà lách thủy canh tươi sáng",
 				30, 20000, 20, 2, 6, 3, now.minusHours(2), now.plusHours(22), now);
@@ -610,7 +637,7 @@ public class DataSeeder {
 
 		// PACKED
 		Order ordPacked = createOrder(customer, "ORD-DEMO-006", OrderStatus.PACKED, PaymentMethod.COD, PaymentStatus.UNPAID,
-				DeliveryMode.STANDARD_GHN, ShipmentStatus.READY_TO_PICK, 25000, now.minusDays(1), null,
+				DeliveryMode.FRESH_SAME_DAY, ShipmentStatus.READY_TO_PICK, 25000, now.minusDays(1), null,
 				false, false, null, "Đã đóng gói chờ lấy hàng");
 		addOrderLine(ordPacked, s.get("xl-250"), b.get("safe-xl250"), SaleType.REGULAR, null, 1, 29000, AllocationStatus.RESERVED, now.minusDays(1));
 		ordPacked.setPackedAt(now.minusHours(4));
@@ -718,6 +745,8 @@ public class DataSeeder {
 
 		List<Category> categories = categoryRepository.findAll();
 		List<Farm> farms = farmRepository.findAll();
+		User admin = userRepository.findByEmailIgnoreCase(ADMIN_EMAIL)
+				.orElseGet(() -> userRepository.findAll().get(0));
 		User customer = userRepository.findByEmailIgnoreCase(USER_EMAIL)
 				.orElseGet(() -> userRepository.findAll().get(0));
 		String[] images = { IMG_STRAWBERRY, IMG_DRAGONFRUIT, IMG_MANGO, IMG_RICE, IMG_TEA };
@@ -803,33 +832,39 @@ public class DataSeeder {
 				}
 				ProductSku sku = allSkus.get(i % allSkus.size());
 				Farm farm = farms.get(i % farms.size());
-				int daysAgo = 1 + rng.nextInt(150);
-				LocalDate harvest = today.minusDays(daysAgo);
 				boolean isFresh = sku.getProduct().getDeliveryGroup() == DeliveryGroup.FRESH;
 
 				BatchStatus status;
+				LocalDate harvest;
 				LocalDate expiry;
-				int received = 40 + rng.nextInt(60);
+				LocalDateTime disposedAt = null;
+				int received = 60 + rng.nextInt(60);
 				int onHand;
 				int issued;
 				if (i % 15 == 0) {
 					status = BatchStatus.EXPIRED;
 					expiry = today.minusDays(2 + rng.nextInt(10));
+					harvest = expiry.minusDays(isFresh ? (5 + rng.nextInt(4)) : (30 + rng.nextInt(60)));
 					onHand = 3 + rng.nextInt(8);
 					issued = received - onHand;
 				} else if (i % 12 == 0) {
 					status = BatchStatus.DISPOSED;
 					expiry = today.minusDays(10 + rng.nextInt(20));
+					harvest = expiry.minusDays(isFresh ? (5 + rng.nextInt(4)) : (30 + rng.nextInt(60)));
 					onHand = 0;
 					issued = received - 5;
+					LocalDateTime candidateDisposed = expiry.plusDays(1).atStartOfDay().plusHours(10);
+					disposedAt = candidateDisposed.isAfter(now) ? now : candidateDisposed;
 				} else if (i % 8 == 0) {
 					status = BatchStatus.NEAR_EXPIRY;
 					expiry = today.plusDays(isFresh ? 1 : 4);
+					harvest = today.minusDays(isFresh ? (3 + rng.nextInt(3)) : (20 + rng.nextInt(60)));
 					onHand = 15 + rng.nextInt(20);
 					issued = received - onHand;
 				} else {
 					status = BatchStatus.SAFE;
 					expiry = today.plusDays(isFresh ? (5 + rng.nextInt(7)) : (45 + rng.nextInt(200)));
+					harvest = today.minusDays(1 + rng.nextInt(isFresh ? 3 : 30));
 					onHand = 20 + rng.nextInt(35);
 					issued = received - onHand;
 				}
@@ -848,22 +883,69 @@ public class DataSeeder {
 						.status(status)
 						.dataSourceLabel(ProductBatch.DEFAULT_DATA_SOURCE_LABEL)
 						.note("Lô dữ liệu kiểm thử tải NFR")
-						.disposedAt(status == BatchStatus.DISPOSED ? now.minusDays(5) : null)
+						.disposedAt(disposedAt)
 						.createdAt(harvest.atStartOfDay().plusHours(8))
 						.updatedAt(now)
 						.build());
 			}
-			productBatchRepository.saveAll(newBatches);
-			log.info("DataSeeder: added {} load-test batches.", newBatches.size());
+			List<ProductBatch> savedBatches = productBatchRepository.saveAll(newBatches);
+			List<CultivationLog> newLogs = new ArrayList<>(savedBatches.size());
+			List<InventoryAdjustment> newAdjustments = new ArrayList<>();
+			for (ProductBatch batch : savedBatches) {
+				newLogs.add(CultivationLog.builder()
+						.batch(batch)
+						.logGroupId("LOG-" + batch.getBatchCode() + "-HARV")
+						.version(1)
+						.stage(CultivationStage.HARVESTING)
+						.activityDate(batch.getHarvestDate())
+						.description("Thu hoạch và nhập kho lô " + batch.getBatchCode() + " đạt chuẩn truy xuất.")
+						.recordedById(admin.getId())
+						.recordedByEmail(admin.getEmail())
+						.createdAt(batch.getCreatedAt())
+						.build());
+				if (batch.getStatus() == BatchStatus.DISPOSED) {
+					int disposedQty = batch.getReceivedQty() - batch.getOnHandQty() - batch.getIssuedQty();
+					if (disposedQty > 0) {
+						newAdjustments.add(InventoryAdjustment.builder()
+								.voucherCode("ADJ-" + batch.getBatchCode())
+								.batch(batch)
+								.reason(AdjustmentReason.EXPIRED_DISPOSED)
+								.deltaQty(-disposedQty)
+								.beforeOnHandQty(disposedQty)
+								.afterOnHandQty(0)
+								.note("Tiêu hủy phần tồn quá hạn của lô " + batch.getBatchCode())
+								.actorId(admin.getId())
+								.actorEmail(admin.getEmail())
+								.createdAt(batch.getDisposedAt() != null ? batch.getDisposedAt() : now.minusDays(5))
+								.build());
+					}
+				}
+			}
+			cultivationLogRepository.saveAll(newLogs);
+			if (!newAdjustments.isEmpty()) {
+				inventoryAdjustmentRepository.saveAll(newAdjustments);
+			}
+			log.info("DataSeeder: added {} load-test batches, {} logs, {} disposal adjustments.",
+					savedBatches.size(), newLogs.size(), newAdjustments.size());
 		}
 
 		List<ProductBatch> allBatches = productBatchRepository.findAll();
+		List<ProductBatch> historicalBatches = allBatches.stream()
+				.filter(batch -> batch.getStatus() != BatchStatus.RECALLED)
+				.toList();
+		List<ProductBatch> sellableLoadBatches = new ArrayList<>(allBatches.stream()
+				.filter(batch -> batch.getBatchCode().startsWith("LOAD-LOT-")
+						&& (batch.getStatus() == BatchStatus.SAFE || batch.getStatus() == BatchStatus.NEAR_EXPIRY)
+						&& batch.getFreeQty() > 0)
+				.toList());
+		Set<ProductBatch> modifiedBatches = new LinkedHashSet<>();
 
 		// Top up orders to 400 spread across the last 6 months (180 days)
 		existingOrders = orderRepository.count();
 		if (existingOrders < LOAD_TARGET_ORDERS) {
 			int toAdd = (int) (LOAD_TARGET_ORDERS - existingOrders);
 			List<Order> newOrders = new ArrayList<>(toAdd);
+			int sellableCursor = 0;
 			for (int i = 0; i < toAdd; i++) {
 				int idx = (int) existingOrders + i + 1;
 				String code = String.format("LOAD-ORD-%04d", idx);
@@ -878,7 +960,10 @@ public class DataSeeder {
 				ShipmentStatus shipStatus;
 				PaymentMethod method = (i % 3 == 0) ? PaymentMethod.VNPAY : PaymentMethod.COD;
 				PaymentStatus payStatus;
+				LocalDateTime shippedAt = null;
+				LocalDateTime deliveredAt = null;
 				LocalDateTime completedAt = null;
+				LocalDateTime packingStartedAt = null;
 				boolean stockDeducted = false;
 				boolean stockReleased = false;
 				DeliveryFailReason failReason = null;
@@ -887,8 +972,11 @@ public class DataSeeder {
 					status = OrderStatus.COMPLETED;
 					shipStatus = ShipmentStatus.DELIVERED;
 					payStatus = PaymentStatus.PAID;
+					LocalDateTime candidateShippedAt = createdAt.plusHours(6);
+					shippedAt = candidateShippedAt.isAfter(now) ? now : candidateShippedAt;
 					LocalDateTime candidateCompletedAt = createdAt.plusDays(1);
 					completedAt = candidateCompletedAt.isAfter(now) ? now : candidateCompletedAt;
+					deliveredAt = completedAt;
 					stockDeducted = true;
 				} else if (bucket < 16) {
 					status = OrderStatus.CANCELLED;
@@ -899,12 +987,16 @@ public class DataSeeder {
 					status = OrderStatus.FAILED;
 					shipStatus = ShipmentStatus.DELIVERY_FAILED;
 					payStatus = PaymentStatus.UNPAID;
+					LocalDateTime candidateShippedAt = createdAt.plusHours(6);
+					shippedAt = candidateShippedAt.isAfter(now) ? now : candidateShippedAt;
 					stockDeducted = true;
 					failReason = DeliveryFailReason.BUYER_NO_ANSWER;
 				} else if (bucket == 17) {
 					status = OrderStatus.SHIPPING;
 					shipStatus = ShipmentStatus.DELIVERING;
 					payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
+					LocalDateTime candidateShippedAt = createdAt.plusHours(6);
+					shippedAt = candidateShippedAt.isAfter(now) ? now : candidateShippedAt;
 					stockDeducted = true;
 				} else if (bucket == 18) {
 					status = OrderStatus.CONFIRMED;
@@ -914,6 +1006,8 @@ public class DataSeeder {
 					status = OrderStatus.PACKING;
 					shipStatus = ShipmentStatus.NOT_CREATED;
 					payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
+					LocalDateTime candidatePacking = createdAt.plusHours(1);
+					packingStartedAt = candidatePacking.isAfter(now) ? now : candidatePacking;
 				}
 
 				Order order = Order.builder()
@@ -944,6 +1038,9 @@ public class DataSeeder {
 						.carrierLabel(i % 2 == 0 ? "GHN Simulator" : "AgriTrace Express")
 						.paidAt(payStatus == PaymentStatus.PAID ? createdAt.plusMinutes(5) : null)
 						.confirmedAt(status != OrderStatus.CANCELLED ? createdAt.plusMinutes(10) : null)
+						.packingStartedAt(packingStartedAt)
+						.shippedAt(shippedAt)
+						.deliveredAt(deliveredAt)
 						.completedAt(completedAt)
 						.cancelledAt(status == OrderStatus.CANCELLED ? createdAt.plusHours(2) : null)
 						.failedAt(status == OrderStatus.FAILED ? createdAt.plusDays(1) : null)
@@ -956,19 +1053,82 @@ public class DataSeeder {
 
 				int lineCount = 1 + (i % 2);
 				for (int l = 0; l < lineCount; l++) {
-					ProductBatch batch = allBatches.get((i + l * 7) % allBatches.size());
-					ProductSku sku = batch.getSku();
 					int qty = 1 + rng.nextInt(3);
-					AllocationStatus allocStatus = stockDeducted ? AllocationStatus.ISSUED
-							: (stockReleased ? AllocationStatus.RELEASED : AllocationStatus.RESERVED);
+					AllocationStatus allocStatus;
+					ProductBatch batch;
+					if (status == OrderStatus.FAILED && shipStatus == ShipmentStatus.DELIVERY_FAILED) {
+						allocStatus = AllocationStatus.DAMAGED_WRITTEN_OFF;
+						batch = historicalBatches.get((i + l * 7) % historicalBatches.size());
+					} else if (stockDeducted) {
+						allocStatus = AllocationStatus.ISSUED;
+						batch = historicalBatches.get((i + l * 7) % historicalBatches.size());
+					} else if (stockReleased) {
+						allocStatus = AllocationStatus.RELEASED;
+						batch = historicalBatches.get((i + l * 7) % historicalBatches.size());
+					} else {
+						allocStatus = AllocationStatus.RESERVED;
+						batch = pickSellableBatchForReservation(sellableLoadBatches, sellableCursor, qty);
+						sellableCursor++;
+						batch.setReservedQty(batch.getReservedQty() + qty);
+						modifiedBatches.add(batch);
+					}
+					ProductSku sku = batch.getSku();
 					addOrderLine(order, sku, batch, SaleType.REGULAR, null, qty, sku.getPriceVnd(), allocStatus, createdAt);
+				}
+				if (order.isContainsFresh() && order.getDeliveryMode() == DeliveryMode.STANDARD_GHN) {
+					order.setDeliveryMode(DeliveryMode.FRESH_SAME_DAY);
+					order.setShippingFeeVnd(20000L);
+					order.setCarrierLabel("AgriTrace Express");
 				}
 				recalculateOrderTotals(order);
 				newOrders.add(order);
 			}
-			orderRepository.saveAll(newOrders);
-			log.info("DataSeeder: added {} load-test orders across last 6 months.", newOrders.size());
+			if (!modifiedBatches.isEmpty()) {
+				productBatchRepository.saveAll(modifiedBatches);
+			}
+			List<Order> savedOrders = orderRepository.saveAll(newOrders);
+			List<PaymentTransaction> newPaymentTxns = new ArrayList<>();
+			for (Order savedOrder : savedOrders) {
+				if (savedOrder.getPaymentMethod() == PaymentMethod.VNPAY) {
+					boolean isPaid = savedOrder.getPaymentStatus() == PaymentStatus.PAID;
+					newPaymentTxns.add(PaymentTransaction.builder()
+							.order(savedOrder)
+							.provider("VNPAY")
+							.txnRef("VNP-" + savedOrder.getOrderCode())
+							.amountVnd(savedOrder.getTotalAmountVnd())
+							.status(isPaid ? PaymentTransactionStatus.PAID : PaymentTransactionStatus.FAILED)
+							.vnpTransactionNo(isPaid ? "LOAD" + savedOrder.getId() : null)
+							.vnpBankCode(isPaid ? "NCB" : null)
+							.vnpResponseCode(isPaid ? "00" : "24")
+							.vnpTransactionStatus(isPaid ? "00" : "02")
+							.clientIp("127.0.0.1")
+							.expireAt(savedOrder.getCreatedAt().plusMinutes(15))
+							.querydrAttempts(0)
+							.createdAt(savedOrder.getCreatedAt())
+							.updatedAt(savedOrder.getUpdatedAt())
+							.build());
+				}
+			}
+			if (!newPaymentTxns.isEmpty()) {
+				paymentTransactionRepository.saveAll(newPaymentTxns);
+			}
+			log.info("DataSeeder: added {} load-test orders across last 6 months ({} VNPay txns, {} batches reserved).",
+					savedOrders.size(), newPaymentTxns.size(), modifiedBatches.size());
 		}
+	}
+
+	private ProductBatch pickSellableBatchForReservation(List<ProductBatch> candidates, int startCursor, int qty) {
+		if (candidates.isEmpty()) {
+			throw new IllegalStateException("No sellable load-test batches available for reservation");
+		}
+		int size = candidates.size();
+		for (int offset = 0; offset < size; offset++) {
+			ProductBatch candidate = candidates.get((startCursor + offset) % size);
+			if (candidate.getFreeQty() >= qty) {
+				return candidate;
+			}
+		}
+		throw new IllegalStateException("Insufficient free stock across sellable load-test batches for qty=" + qty);
 	}
 
 	private Category saveCategory(String name, String slug, String desc, String img, int sortOrder, LocalDateTime now) {

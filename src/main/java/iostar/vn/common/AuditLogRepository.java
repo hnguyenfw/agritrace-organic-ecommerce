@@ -84,6 +84,23 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 			@Param("endExclusive") LocalDateTime endExclusive
 	);
 
+	@Query("""
+			SELECT a
+			FROM AuditLog a
+			WHERE a.createdAt >= :start
+			  AND a.createdAt < :endExclusive
+			  AND (:module IS NULL OR LOWER(a.module) = LOWER(:module))
+			  AND (:severity IS NULL OR a.severity = :severity)
+			ORDER BY a.createdAt DESC, a.id DESC
+			""")
+	List<AuditLog> findRecentFiltered(
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("module") String module,
+			@Param("severity") AuditSeverity severity,
+			Pageable pageable
+	);
+
 	@Query("SELECT DISTINCT a.module FROM AuditLog a ORDER BY a.module ASC")
 	List<String> findDistinctModules();
 

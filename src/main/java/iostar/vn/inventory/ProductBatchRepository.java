@@ -270,4 +270,80 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
 			@Param("today") LocalDate today,
 			Pageable pageable
 	);
+
+	long countByStatus(BatchStatus status);
+
+	@Query("""
+			SELECT b.status, COUNT(b.id), COALESCE(SUM(b.onHandQty), 0), COALESCE(SUM(b.onHandQty - b.reservedQty), 0)
+			FROM ProductBatch b
+			JOIN b.sku s
+			JOIN s.product p
+			WHERE (:categoryId IS NULL OR p.category.id = :categoryId)
+			  AND (:deliveryGroup IS NULL OR p.deliveryGroup = :deliveryGroup)
+			GROUP BY b.status
+			""")
+	List<Object[]> aggregateLifecycleByBatchStatus(
+			@Param("categoryId") Long categoryId,
+			@Param("deliveryGroup") DeliveryGroup deliveryGroup
+	);
+
+	@Query("""
+			SELECT
+				COALESCE(SUM(CASE WHEN b.expiryDate < :today THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN b.expiryDate >= :today AND b.expiryDate <= :day2 THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN b.expiryDate > :day2 AND b.expiryDate <= :day7 THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN b.expiryDate > :day7 AND b.expiryDate <= :day30 THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN b.expiryDate > :day30 THEN 1 ELSE 0 END), 0)
+			FROM ProductBatch b
+			JOIN b.sku s
+			JOIN s.product p
+			WHERE b.status NOT IN (:disposed, :recalled)
+			  AND b.onHandQty > 0
+			  AND (:categoryId IS NULL OR p.category.id = :categoryId)
+			  AND (:deliveryGroup IS NULL OR p.deliveryGroup = :deliveryGroup)
+			""")
+	List<Object[]> aggregateExpiryAgingBuckets(
+			@Param("disposed") BatchStatus disposed,
+			@Param("recalled") BatchStatus recalled,
+			@Param("today") LocalDate today,
+			@Param("day2") LocalDate day2,
+			@Param("day7") LocalDate day7,
+			@Param("day30") LocalDate day30,
+			@Param("categoryId") Long categoryId,
+			@Param("deliveryGroup") DeliveryGroup deliveryGroup
+	);
+
+	@Query("""
+			SELECT f.province,
+			       COUNT(DISTINCT f.id),
+			       SUM(CASE WHEN b.status NOT IN (:disposed, :recalled) AND b.onHandQty > 0 THEN 1 ELSE 0 END),
+			       COALESCE(SUM(CASE WHEN b.status <> :disposed THEN b.onHandQty ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN b.status <> :disposed THEN (b.onHandQty - b.reservedQty) ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled)
+			                          AND b.onHandQty > 0
+			                          AND b.expiryDate >= :today
+			                          AND ((p.deliveryGroup = :fresh AND b.expiryDate <= :freshCutoff)
+			                            OR (p.deliveryGroup <> :fresh AND b.expiryDate <= :standardCutoff))
+			                         THEN 1 ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled)
+			                          AND b.onHandQty > 0
+			                          AND b.expiryDate < :today
+			                         THEN 1 ELSE 0 END), 0)
+			FROM ProductBatch b
+			JOIN b.farm f
+			JOIN b.sku s
+			JOIN s.product p
+			WHERE (:categoryId IS NULL OR p.category.id = :categoryId)
+			GROUP BY f.province
+			ORDER BY COALESCE(SUM(CASE WHEN b.status <> :disposed THEN b.onHandQty ELSE 0 END), 0) DESC
+			""")
+	List<Object[]> aggregateSupplyByFarmProvince(
+			@Param("disposed") BatchStatus disposed,
+			@Param("recalled") BatchStatus recalled,
+			@Param("fresh") DeliveryGroup fresh,
+			@Param("today") LocalDate today,
+			@Param("freshCutoff") LocalDate freshCutoff,
+			@Param("standardCutoff") LocalDate standardCutoff,
+			@Param("categoryId") Long categoryId
+	);
 }
