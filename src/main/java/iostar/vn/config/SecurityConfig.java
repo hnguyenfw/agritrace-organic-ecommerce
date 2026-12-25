@@ -103,6 +103,10 @@ public class SecurityConfig {
 									"/nong-trai/**",
 									"/flash-sale",
 									"/flash-sale/**",
+									"/blog",
+									"/blog/**",
+									"/sitemap.xml",
+									"/robots.txt",
 									"/gio-hang",
 									"/dang-nhap",
 									"/dang-ky",
@@ -116,6 +120,7 @@ public class SecurityConfig {
 									"/api/trace/**",
 									"/api/shipping/**",
 									"/api/cart/**",
+									"/api/blog/**",
 									"/error"
 							).permitAll()
 							.anyRequest().authenticated();
