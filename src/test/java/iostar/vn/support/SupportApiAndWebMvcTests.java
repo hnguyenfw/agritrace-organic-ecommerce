@@ -607,6 +607,154 @@ class SupportApiAndWebMvcTests {
 		assertThat(adminSupport.getModelAndView().getModel()).containsEntry("adminSupportUnreadCount", 3L);
 	}
 
+	@Test
+	void vendoredStompAndSupportScriptsServedNonEmpty() throws Exception {
+		MvcResult stompRes = mockMvc.perform(get("/js/vendor/stomp.umd.min.js"))
+				.andExpect(status().isOk())
+				.andReturn();
+		String stompJs = stompRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(stompJs).isNotBlank().contains("StompJs");
+
+		MvcResult widgetRes = mockMvc.perform(get("/js/support-widget.js"))
+				.andExpect(status().isOk())
+				.andReturn();
+		assertThat(widgetRes.getResponse().getContentAsString(StandardCharsets.UTF_8)).isNotBlank();
+
+		MvcResult adminRes = mockMvc.perform(get("/js/admin-support.js"))
+				.andExpect(status().isOk())
+				.andReturn();
+		assertThat(adminRes.getResponse().getContentAsString(StandardCharsets.UTF_8)).isNotBlank();
+	}
+
+	@Test
+	void guestStorefrontPagesHaveNoSessionNoStompScriptAndRenderLoginPrompt() throws Exception {
+		MvcResult homeRes = mockMvc.perform(get("/"))
+				.andExpect(status().isOk())
+				.andReturn();
+		assertThat(homeRes.getRequest().getSession(false)).isNull();
+		String homeHtml = homeRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(homeHtml)
+				.contains("id=\"support-chat-fab\"")
+				.contains("id=\"support-chat-panel\"")
+				.contains("07:00–21:00")
+				.contains("data-is-admin=\"false\"")
+				.doesNotContain("/js/vendor/stomp.umd.min.js");
+
+		MvcResult pdpRes = mockMvc.perform(get("/san-pham/" + product.getSlug()))
+				.andExpect(status().isOk())
+				.andReturn();
+		assertThat(pdpRes.getRequest().getSession(false)).isNull();
+		String pdpHtml = pdpRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(pdpHtml)
+				.contains("id=\"support-chat-fab\"")
+				.contains("07:00–21:00")
+				.contains("data-support-context=\"PRODUCT\"")
+				.contains("data-product-id=\"" + product.getId() + "\"")
+				.doesNotContain("/js/vendor/stomp.umd.min.js");
+
+		MvcResult traceRes = mockMvc.perform(get("/truy-xuat/" + batch.getQrToken()))
+				.andExpect(status().isOk())
+				.andReturn();
+		assertThat(traceRes.getRequest().getSession(false)).isNull();
+		String traceHtml = traceRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(traceHtml)
+				.contains("id=\"support-chat-fab\"")
+				.contains("07:00–21:00")
+				.contains("data-support-context=\"BATCH\"")
+				.contains("data-batch-id=\"" + batch.getId() + "\"")
+				.contains("data-qr-token=\"" + batch.getQrToken() + "\"")
+				.doesNotContain("/js/vendor/stomp.umd.min.js");
+	}
+
+	@Test
+	void authenticatedCustomerOrderDetailRendersOrderContextTriggerAndStompScript() throws Exception {
+		MvcResult res = mockMvc.perform(get("/tai-khoan/don-hang/" + order.getOrderCode())
+						.with(user(customer1Principal)))
+				.andExpect(status().isOk())
+				.andReturn();
+		String html = res.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(html)
+				.contains("data-support-context=\"ORDER\"")
+				.contains("data-order-code=\"" + order.getOrderCode() + "\"")
+				.contains("data-order-id=\"" + order.getId() + "\"")
+				.contains("/js/vendor/stomp.umd.min.js")
+				.contains("/js/support-widget.js");
+
+		// Admin browsing storefront gets redirect link to /admin/ho-tro and NO customer STOMP bundle
+		MvcResult adminHomeRes = mockMvc.perform(get("/").with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andReturn();
+		String adminHomeHtml = adminHomeRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(adminHomeHtml)
+				.contains("data-is-admin=\"true\"")
+				.contains("href=\"/admin/ho-tro\"")
+				.doesNotContain("/js/vendor/stomp.umd.min.js");
+	}
+
+	@Test
+	void adminSupportPageAndSidebarRenderWithoutForbiddenDeadLinks() throws Exception {
+		MvcResult res = mockMvc.perform(get("/admin/ho-tro").with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andReturn();
+		String html = res.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(html)
+				.contains("id=\"admin-support-app\"")
+				.contains("/js/vendor/stomp.umd.min.js")
+				.contains("/js/admin-support.js")
+				.contains("href=\"/admin/ho-tro\"")
+				.contains("id=\"admin-sidebar-support-badge\"")
+				.doesNotContain("/admin/khieu-nai");
+
+		// Other admin pages link /admin/ho-tro in sidebar but MUST NOT load STOMP/support WS scripts
+		MvcResult dashRes = mockMvc.perform(get("/admin/dashboard").with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andReturn();
+		String dashHtml = dashRes.getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(dashHtml)
+				.contains("href=\"/admin/ho-tro\"")
+				.contains("id=\"admin-sidebar-support-badge\"")
+				.doesNotContain("/js/vendor/stomp.umd.min.js")
+				.doesNotContain("/js/admin-support.js")
+				.doesNotContain("/admin/khieu-nai");
+	}
+
+	@Test
+	void adminCanUploadValidAttachmentAndRejectsFakePngAndRoleUser() throws Exception {
+		SupportDtos.OpenConversationResult opened = supportChatService.openOrReuseConversation(
+				customer1.getId(),
+				new SupportDtos.OpenConversationRequest(SupportContextType.ORDER, order.getId(), null, null, null, null, null));
+		long convId = opened.conversation().id();
+
+		MockMultipartFile validPng = new MockMultipartFile("file", "admin-reply.png", "image/png", VALID_PNG_BYTES);
+		mockMvc.perform(multipart("/api/admin/support/conversations/{id}/attachments", convId)
+						.file(validPng)
+						.with(user(customer1Principal))
+						.with(csrf()))
+				.andExpect(status().isForbidden());
+
+		MvcResult uploadRes = mockMvc.perform(multipart("/api/admin/support/conversations/{id}/attachments", convId)
+						.file(validPng)
+						.with(user(adminPrincipal))
+						.with(csrf()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.success").value(true))
+				.andExpect(jsonPath("$.data.attachmentUrl").value(org.hamcrest.Matchers.startsWith("/uploads/support/")))
+				.andReturn();
+		String uploadedUrl = JSON.readTree(uploadRes.getResponse().getContentAsString(StandardCharsets.UTF_8))
+				.path("data").path("attachmentUrl").asString();
+		uploadedUrls.add(uploadedUrl);
+
+		MockMultipartFile fakePng = new MockMultipartFile(
+				"file", "fake.png", "image/png", "not a real png image".getBytes(StandardCharsets.UTF_8));
+		mockMvc.perform(multipart("/api/admin/support/conversations/{id}/attachments", convId)
+						.file(fakePng)
+						.with(user(adminPrincipal))
+						.with(csrf()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.code").value("INVALID_FILE_CONTENT"));
+	}
+
 	private void cleanSupportTables() {
 		supportAttachmentRepository.deleteAll();
 		supportMessageRepository.deleteAll();

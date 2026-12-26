@@ -125,6 +125,19 @@
               <span class="nav-item-label">Đối soát VNPay</span>
             </span>
           </a>
+          <a th:href="@{/admin/ho-tro}"
+             th:classappend="${activePath != null and #strings.startsWith(activePath, '/admin/ho-tro') ? ' active' : ''}"
+             th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/admin/ho-tro') ? 'page' : null}"
+             class="nav-item">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"></path></svg>
+              <span class="nav-item-label">Hỗ trợ khách hàng</span>
+            </span>
+            <span id="admin-sidebar-support-badge"
+                  class="nav-unread-badge"
+                  th:hidden="${adminSupportUnreadCount == null or adminSupportUnreadCount <= 0}"
+                  th:text="${adminSupportUnreadCount != null and adminSupportUnreadCount > 99 ? '99+' : (adminSupportUnreadCount ?: 0)}">0</span>
+          </a>
         </div>
       </div>
 

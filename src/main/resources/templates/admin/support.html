@@ -2,16 +2,134 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout/admin :: layout('Hỗ trợ khách hàng', ~{::section})}">
 <body>
-<section id="admin-support-app" class="stack-lg">
-  <div class="page-header">
+<section id="admin-support-app" class="admin-support-page">
+  <div class="page-header admin-support-header">
     <div>
       <h1 class="page-title">Hỗ trợ khách hàng</h1>
-      <p class="page-subtitle">Hộp thư hỗ trợ trực tuyến theo ngữ cảnh đơn hàng, sản phẩm và lô hàng QR</p>
+      <p class="page-subtitle">Hộp thư trực tuyến theo ngữ cảnh đơn hàng (3 trục + FEFO), sản phẩm và hộ chiếu QR</p>
+    </div>
+    <div class="row-wrap admin-support-header-actions">
+      <span id="admin-support-conn-state" class="support-conn-pill" role="status">Đang kết nối…</span>
+      <span class="support-total-unread-pill">Chưa đọc: <strong id="admin-support-total-unread" class="font-mono" th:text="${adminSupportUnreadCount ?: 0}">0</strong></span>
+      <button type="button" id="admin-support-refresh-btn" class="btn btn-outline btn-sm">Làm mới</button>
     </div>
   </div>
-  <div class="card">
-    <p class="text-muted">Giao diện hộp thư hỗ trợ 3 cột sẽ được hoàn thiện ở bước tiếp theo.</p>
+
+  <div class="support-inbox-grid">
+    <!-- Column 1: Inbox filters + search + conversation list -->
+    <aside class="support-col support-col-list" aria-label="Danh sách hội thoại hỗ trợ">
+      <div class="support-col-head">
+        <div class="support-status-tabs" role="tablist" aria-label="Lọc theo trạng thái">
+          <button type="button" class="support-tab active" data-status-filter="">Tất cả</button>
+          <button type="button" class="support-tab" data-status-filter="OPEN">Đang mở</button>
+          <button type="button" class="support-tab" data-status-filter="WAITING_CUSTOMER">Chờ khách</button>
+          <button type="button" class="support-tab" data-status-filter="RESOLVED">Đã xong</button>
+        </div>
+        <select id="admin-support-category-filter" class="form-control support-filter-select" aria-label="Lọc theo nhóm vấn đề">
+          <option value="">Tất cả nhóm vấn đề</option>
+          <option value="GENERAL">Tư vấn chung</option>
+          <option value="ORDER_PAYMENT">Đơn hàng &amp; Thanh toán VNPay</option>
+          <option value="DELIVERY_FRESH">Giao hàng &amp; Vùng FRESH</option>
+          <option value="QUALITY_DAMAGE">Chất lượng / Hàng dập hỏng</option>
+          <option value="TRACE_QR">Truy xuất QR &amp; Hạn sử dụng</option>
+        </select>
+        <input type="search"
+               id="admin-support-search"
+               class="form-control support-search-input"
+               placeholder="Tìm mã đơn, tên/email khách, mã lô QR…"
+               aria-label="Tìm kiếm hội thoại hỗ trợ" />
+      </div>
+      <div id="admin-support-list" class="support-inbox-list">
+        <div class="empty-box">Đang tải danh sách hội thoại…</div>
+      </div>
+      <div class="support-col-foot" id="admin-support-list-foot" hidden>
+        <button type="button" id="admin-support-load-more" class="btn btn-outline btn-xs btn-block">Tải thêm hội thoại</button>
+      </div>
+    </aside>
+
+    <!-- Column 2: Live conversation + selectors + canned replies + image upload + composer -->
+    <div class="support-col support-col-chat">
+      <div id="admin-support-thread-empty" class="support-thread-empty">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"></path>
+        </svg>
+        <strong>Chọn một hội thoại để bắt đầu hỗ trợ</strong>
+        <span class="text-muted">Thông tin đơn hàng, lô FEFO, chứng nhận và mẫu trả lời nhanh sẽ hiển thị ở đây.</span>
+      </div>
+
+      <div id="admin-support-thread-panel" class="support-thread-panel" hidden>
+        <div class="support-thread-head">
+          <div class="min-w-0">
+            <div class="support-thread-title-row">
+              <strong id="admin-support-thread-customer" class="support-thread-customer">—</strong>
+              <span id="admin-support-thread-code" class="badge badge-neutral font-mono">—</span>
+            </div>
+            <div id="admin-support-thread-meta" class="support-thread-meta">—</div>
+          </div>
+          <div class="support-thread-controls">
+            <select id="admin-support-status-select" class="form-control support-control-select" aria-label="Trạng thái hội thoại">
+              <option value="OPEN">Đang mở</option>
+              <option value="WAITING_CUSTOMER">Chờ khách phản hồi</option>
+              <option value="RESOLVED">Đã giải quyết</option>
+            </select>
+            <select id="admin-support-category-select" class="form-control support-control-select" aria-label="Nhóm vấn đề">
+              <option value="GENERAL">Tư vấn chung</option>
+              <option value="ORDER_PAYMENT">Đơn hàng &amp; Thanh toán VNPay</option>
+              <option value="DELIVERY_FRESH">Giao hàng &amp; Vùng FRESH</option>
+              <option value="QUALITY_DAMAGE">Chất lượng / Hàng dập hỏng</option>
+              <option value="TRACE_QR">Truy xuất QR &amp; Hạn sử dụng</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="admin-support-banner" class="support-admin-banner" role="status" hidden></div>
+
+        <div id="admin-support-messages" class="support-admin-messages" role="log" aria-live="polite" aria-relevant="additions">
+          <div class="support-older-wrap">
+            <button type="button" id="admin-support-load-older" class="btn btn-outline btn-xs" hidden>Tải thêm tin nhắn cũ hơn</button>
+          </div>
+          <div id="admin-support-messages-list" class="support-admin-messages-list"></div>
+        </div>
+
+        <div id="admin-support-canned-bar" class="support-canned-bar" aria-label="Mẫu trả lời nhanh"></div>
+
+        <div id="admin-support-attach-preview" class="support-admin-attach-preview" hidden>
+          <img id="admin-support-attach-thumb" alt="Ảnh đính kèm xem trước" />
+          <div class="support-admin-attach-meta min-w-0">
+            <span id="admin-support-attach-name" class="support-admin-attach-name"></span>
+            <span id="admin-support-attach-status" class="support-admin-attach-status">Sẵn sàng gửi</span>
+          </div>
+          <button type="button" id="admin-support-attach-clear" class="btn btn-outline btn-xs">Gỡ ảnh</button>
+        </div>
+
+        <form id="admin-support-composer-form" class="support-admin-composer" novalidate>
+          <input type="file" id="admin-support-attach-input" accept="image/jpeg,image/png,image/webp" hidden />
+          <button type="button" id="admin-support-attach-btn" class="btn btn-outline btn-sm" aria-label="Đính kèm hình ảnh (JPG, PNG, WebP)">Ảnh</button>
+          <textarea id="admin-support-input"
+                    class="form-control support-admin-textarea"
+                    rows="2"
+                    maxlength="2000"
+                    placeholder="Nhập phản hồi cho khách hàng… (Enter để gửi, Shift+Enter xuống dòng)"
+                    aria-label="Nội dung phản hồi khách hàng"></textarea>
+          <button type="submit" id="admin-support-send-btn" class="btn btn-primary btn-sm">Gửi</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Column 3: Contextual Order 3-axis + FEFO / Batch / Product panel -->
+    <aside class="support-col support-col-context" aria-label="Ngữ cảnh đơn hàng, lô hàng và sản phẩm">
+      <div class="support-col-head support-context-head">
+        <strong class="support-context-heading">Ngữ cảnh liên quan</strong>
+      </div>
+      <div id="admin-support-context-panel" class="support-context-body">
+        <div class="empty-box">Chọn hội thoại để xem thông tin khách hàng, đơn hàng 3 trục, lô FEFO hoặc sản phẩm.</div>
+      </div>
+    </aside>
   </div>
+
+  <!-- Scoped strictly to /admin/ho-tro (NOT loaded globally in layout/admin.html) -->
+  <script th:src="@{/js/vendor/stomp.umd.min.js}" defer></script>
+  <script th:src="@{/js/admin-support.js}" defer></script>
 </section>
 </body>
 </html>

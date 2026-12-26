@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" th:href="@{/favicon.png}" />
   <link rel="stylesheet" th:href="@{/css/storefront.css}" />
 </head>
-<body th:attr="data-authenticated=${isAuthenticated},data-user-id=${currentUser != null ? currentUser.id : ''}">
+<body th:attr="data-authenticated=${isAuthenticated},data-is-admin=${isAdmin},data-user-id=${currentUser != null ? currentUser.id : ''}">
 
 <div class="topbar">
   Miễn phí giao nhanh nội thành TP.HCM cho đơn từ 399.000đ · Minh bạch từng lô hàng bằng mã QR
@@ -153,6 +153,157 @@
 
 <div class="toast" id="app-toast" role="status" aria-live="polite" hidden></div>
 
+<!-- Contextual Support Chat Widget -->
+<div class="support-widget-root">
+  <button type="button"
+          id="support-chat-fab"
+          class="support-fab"
+          aria-controls="support-chat-panel"
+          aria-expanded="false"
+          aria-label="Hỗ trợ trực tuyến AgriTrace">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"></path>
+    </svg>
+    <span class="support-badge" id="support-chat-badge" hidden>0</span>
+  </button>
+
+  <aside id="support-chat-panel"
+         class="support-panel"
+         role="dialog"
+         aria-modal="false"
+         aria-labelledby="support-panel-title"
+         hidden>
+    <header class="support-panel-head">
+      <div class="support-head-left">
+        <button type="button"
+                id="support-back-btn"
+                class="support-head-icon-btn"
+                aria-label="Quay lại danh sách hội thoại"
+                hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"></path>
+          </svg>
+        </button>
+        <div class="min-w-0">
+          <h2 id="support-panel-title" class="support-panel-title">Hỗ trợ AgriTrace</h2>
+          <p class="support-panel-sub">
+            <span th:if="${isAuthenticated and !isAdmin}" class="support-presence">
+              <span id="support-presence-dot" class="support-presence-dot" aria-hidden="true"></span>
+              <span id="support-presence-text">Đang kiểm tra…</span>
+              <span aria-hidden="true">·</span>
+            </span>
+            <span id="support-hours-text">07:00–21:00</span>
+          </p>
+        </div>
+      </div>
+      <button type="button"
+              id="support-close-btn"
+              class="support-head-icon-btn"
+              aria-label="Đóng khung hỗ trợ">
+        <svg th:replace="~{fragments/icons :: x(18)}"></svg>
+      </button>
+    </header>
+
+    <!-- Guest State: zero API/WS calls -->
+    <div th:if="${!isAuthenticated}" class="support-panel-body support-state-pane" id="support-guest-view">
+      <div class="support-state-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z"></path>
+        </svg>
+      </div>
+      <h3 class="support-state-title">Chào bạn đến với CSKH AgriTrace</h3>
+      <p class="support-state-desc">
+        Đăng nhập để trao đổi trực tuyến về đơn hàng, sản phẩm tươi sống và mã lô truy xuất QR.
+        Khung giờ hỗ trợ trực tuyến: <strong>07:00–21:00</strong> mỗi ngày.
+      </p>
+      <a id="support-guest-login-link"
+         th:href="@{/dang-nhap(next='/?openSupport=1')}"
+         class="btn btn-primary btn-block">
+        Đăng nhập để bắt đầu trò chuyện
+      </a>
+      <a th:href="@{/dang-ky}" class="btn btn-outline btn-block btn-sm">Tạo tài khoản mới</a>
+    </div>
+
+    <!-- Admin State on Storefront: link directly to /admin/ho-tro -->
+    <div th:if="${isAuthenticated and isAdmin}" class="support-panel-body support-state-pane" id="support-admin-view">
+      <div class="support-state-icon" aria-hidden="true">
+        <svg th:replace="~{fragments/icons :: shield(28)}"></svg>
+      </div>
+      <h3 class="support-state-title">Chế độ Quản trị viên</h3>
+      <p class="support-state-desc">
+        Bạn đang đăng nhập bằng tài khoản quản trị. Hãy mở hộp thư hỗ trợ để tiếp nhận và phản hồi tin nhắn của khách hàng.
+      </p>
+      <a th:href="@{/admin/ho-tro}" class="btn btn-primary btn-block">Mở hộp thư hỗ trợ</a>
+    </div>
+
+    <!-- Authenticated Customer State -->
+    <div th:if="${isAuthenticated and !isAdmin}" class="support-customer-shell" id="support-customer-view">
+      <div id="support-conn-banner" class="support-conn-banner" role="status" hidden></div>
+
+      <!-- Conversation List Pane -->
+      <div id="support-view-list" class="support-pane">
+        <div class="support-list-toolbar">
+          <button type="button" id="support-new-general-btn" class="btn btn-primary btn-sm btn-block">
+            + Bắt đầu cuộc trò chuyện mới
+          </button>
+        </div>
+        <div id="support-conv-list" class="support-conv-list" aria-label="Danh sách hội thoại hỗ trợ">
+          <p class="support-empty-text">Đang tải danh sách hội thoại…</p>
+        </div>
+      </div>
+
+      <!-- Active Chat Pane -->
+      <div id="support-view-chat" class="support-pane" hidden>
+        <div id="support-chat-context-bar" class="support-context-bar"></div>
+        <div id="support-resolved-banner" class="support-resolved-banner" hidden>
+          <span>Hội thoại này đã được giải quyết.</span>
+          <button type="button" id="support-reopen-new-btn" class="btn btn-outline btn-sm">Tạo yêu cầu mới</button>
+        </div>
+        <div id="support-messages" class="support-messages" role="log" aria-live="polite" aria-relevant="additions">
+          <div class="support-older-wrap">
+            <button type="button" id="support-load-older-btn" class="support-load-older-btn" hidden>Tải thêm tin nhắn cũ hơn</button>
+          </div>
+          <div id="support-messages-list" class="support-messages-list"></div>
+        </div>
+        <div id="support-attach-preview" class="support-attach-preview" hidden>
+          <img id="support-attach-thumb" alt="Ảnh đính kèm xem trước" />
+          <div class="support-attach-meta min-w-0">
+            <span id="support-attach-name" class="support-attach-name"></span>
+            <span id="support-attach-status" class="support-attach-status">Sẵn sàng gửi</span>
+          </div>
+          <button type="button" id="support-attach-clear-btn" class="support-head-icon-btn support-attach-clear" aria-label="Gỡ ảnh đính kèm">
+            <svg th:replace="~{fragments/icons :: x(16)}"></svg>
+          </button>
+        </div>
+        <form id="support-composer-form" class="support-composer" novalidate>
+          <input type="file" id="support-attach-input" accept="image/jpeg,image/png,image/webp" hidden />
+          <button type="button" id="support-attach-btn" class="support-composer-icon" aria-label="Đính kèm hình ảnh (JPG, PNG, WebP)" title="Đính kèm ảnh">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <path d="m21 15-5-5L5 21"></path>
+            </svg>
+          </button>
+          <textarea id="support-message-input"
+                    class="support-input"
+                    rows="1"
+                    maxlength="2000"
+                    placeholder="Nhập tin nhắn cần hỗ trợ…"
+                    aria-label="Nội dung tin nhắn hỗ trợ"></textarea>
+          <button type="submit" id="support-send-btn" class="support-send-btn" aria-label="Gửi tin nhắn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m22 2-7 20-4-9-9-4Z"></path>
+              <path d="M22 2 11 13"></path>
+            </svg>
+          </button>
+        </form>
+      </div>
+    </div>
+  </aside>
+</div>
+
 <script th:src="@{/js/storefront.js}" defer></script>
+<script th:if="${isAuthenticated and !isAdmin}" th:src="@{/js/vendor/stomp.umd.min.js}" defer></script>
+<script th:src="@{/js/support-widget.js}" defer></script>
 </body>
 </html>

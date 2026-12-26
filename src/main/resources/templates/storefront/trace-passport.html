@@ -110,6 +110,13 @@
           <svg th:replace="~{fragments/icons :: qr(17)}"></svg>
           Tải ảnh QR
         </a>
+        <button type="button"
+                class="btn btn-outline"
+                data-support-trigger="true"
+                data-support-context="BATCH"
+                th:attr="data-batch-id=${passport.batchId},data-batch-code=${passport.batchCode},data-qr-token=${passport.qrToken}">
+          Hỏi về lô hàng này
+        </button>
       </div>
     </section>
 

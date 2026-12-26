@@ -29,10 +29,19 @@
               · Hình thức: <strong th:text="${order.deliveryMode.displayName}"></strong>
             </p>
           </div>
-          <form th:if="${canSelfCancel}" th:action="@{'/tai-khoan/don-hang/' + ${order.orderCode} + '/cancel'}" method="post">
-            <input type="hidden" name="reason" value="Khách hàng tự hủy đơn COD chưa thanh toán" />
-            <button type="submit" class="btn btn-danger-outline btn-sm">Hủy đơn hàng COD</button>
-          </form>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button"
+                    class="btn btn-outline btn-sm"
+                    data-support-trigger="true"
+                    data-support-context="ORDER"
+                    th:attr="data-order-id=${order.id},data-order-code=${order.orderCode}">
+              Hỗ trợ đơn hàng này
+            </button>
+            <form th:if="${canSelfCancel}" th:action="@{'/tai-khoan/don-hang/' + ${order.orderCode} + '/cancel'}" method="post">
+              <input type="hidden" name="reason" value="Khách hàng tự hủy đơn COD chưa thanh toán" />
+              <button type="submit" class="btn btn-danger-outline btn-sm">Hủy đơn hàng COD</button>
+            </form>
+          </div>
         </div>
 
         <!-- 3 Independent Status Badges -->

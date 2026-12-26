@@ -78,6 +78,16 @@
             </div>
           </div>
 
+          <div class="mt-4">
+            <button type="button"
+                    class="btn btn-outline btn-sm"
+                    data-support-trigger="true"
+                    data-support-context="PRODUCT"
+                    th:attr="data-product-id=${product.id},data-product-slug=${product.slug},data-product-name=${product.name}">
+              Tư vấn sản phẩm này
+            </button>
+          </div>
+
           <div class="card mt-6" th:if="${product.description != null}">
             <h2 style="margin:0 0 10px;font-size:17px;font-weight:800">Mô tả chi tiết</h2>
             <p class="text-sm text-muted" style="margin:0;white-space:pre-line;line-height:1.7" th:text="${product.description}"></p>
