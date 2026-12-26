@@ -19,7 +19,10 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecoratorFactory;
 
 import java.io.IOException;
 import java.security.Principal;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Component
 @Slf4j
@@ -29,8 +32,9 @@ public class SupportWebSocketSessionRegistry implements WebSocketHandlerDecorato
 
 	private final SupportPresenceService presenceService;
 	private final ObjectProvider<SimpMessagingTemplate> messagingTemplateProvider;
-	private final ConcurrentHashMap<Long, ConcurrentHashMap<String, WebSocketSession>> sessionsByUserId = new ConcurrentHashMap<>();
-	private final ConcurrentHashMap<String, Long> sessionToUserId = new ConcurrentHashMap<>();
+	private final Object registryLock = new Object();
+	private final Map<Long, Map<String, WebSocketSession>> sessionsByUserId = new HashMap<>();
+	private final Map<String, Long> sessionToUserId = new HashMap<>();
 
 	public SupportWebSocketSessionRegistry(
 			SupportPresenceService presenceService,
@@ -79,18 +83,28 @@ public class SupportWebSocketSessionRegistry implements WebSocketHandlerDecorato
 			return;
 		}
 		String sessionId = session.getId();
-		sessionsByUserId.compute(userId, (key, existing) -> {
-			ConcurrentHashMap<String, WebSocketSession> map = existing != null ? existing : new ConcurrentHashMap<>();
-			map.put(sessionId, session);
-			return map;
-		});
-		sessionToUserId.put(sessionId, userId);
-
-		CustomUserDetails principal = extractPrincipal(session.getPrincipal());
-		if (principal != null && principal.getRole() == Role.ROLE_ADMIN) {
-			if (presenceService.registerAdminSession(sessionId)) {
-				broadcastPresence();
+		boolean becameOnline = false;
+		synchronized (registryLock) {
+			if (!session.isOpen()) {
+				return;
 			}
+			sessionsByUserId.computeIfAbsent(userId, ignored -> new HashMap<>())
+					.put(sessionId, session);
+			sessionToUserId.put(sessionId, userId);
+
+			CustomUserDetails principal = extractPrincipal(session.getPrincipal());
+			if (principal != null && principal.getRole() == Role.ROLE_ADMIN) {
+				becameOnline = presenceService.registerAdminSession(sessionId);
+			}
+			if (!session.isOpen()) {
+				removeSessionLocked(sessionId);
+				if (presenceService.unregisterSession(sessionId)) {
+					becameOnline = false;
+				}
+			}
+		}
+		if (becameOnline) {
+			broadcastPresence();
 		}
 	}
 
@@ -99,14 +113,12 @@ public class SupportWebSocketSessionRegistry implements WebSocketHandlerDecorato
 			return;
 		}
 		String sessionId = session.getId();
-		Long userId = sessionToUserId.remove(sessionId);
-		if (userId != null) {
-			sessionsByUserId.computeIfPresent(userId, (key, map) -> {
-				map.remove(sessionId);
-				return map.isEmpty() ? null : map;
-			});
+		boolean becameOffline;
+		synchronized (registryLock) {
+			removeSessionLocked(sessionId);
+			becameOffline = presenceService.unregisterSession(sessionId);
 		}
-		if (presenceService.unregisterSession(sessionId)) {
+		if (becameOffline) {
 			broadcastPresence();
 		}
 	}
@@ -115,32 +127,51 @@ public class SupportWebSocketSessionRegistry implements WebSocketHandlerDecorato
 		if (userId == null) {
 			return;
 		}
-		ConcurrentHashMap<String, WebSocketSession> removed = sessionsByUserId.remove(userId);
-		if (removed == null || removed.isEmpty()) {
-			return;
+		List<WebSocketSession> toClose;
+		boolean becameOffline = false;
+		synchronized (registryLock) {
+			Map<String, WebSocketSession> removed = sessionsByUserId.remove(userId);
+			if (removed == null || removed.isEmpty()) {
+				return;
+			}
+			toClose = new ArrayList<>(removed.values());
+			for (WebSocketSession session : toClose) {
+				String sessionId = session.getId();
+				if (sessionId != null) {
+					sessionToUserId.remove(sessionId);
+					if (presenceService.unregisterSession(sessionId)) {
+						becameOffline = true;
+					}
+				}
+			}
 		}
 
 		CloseStatus effectiveStatus = status != null ? status : CloseStatus.POLICY_VIOLATION;
-		boolean presenceChanged = false;
-		for (WebSocketSession session : removed.values()) {
-			String sessionId = session.getId();
-			if (sessionId != null) {
-				sessionToUserId.remove(sessionId);
-				if (presenceService.unregisterSession(sessionId)) {
-					presenceChanged = true;
-				}
-			}
+		for (WebSocketSession session : toClose) {
 			try {
 				if (session.isOpen()) {
 					session.close(effectiveStatus);
 				}
 			} catch (IOException ex) {
-				log.debug("Failed to close WebSocket session {} for user {}: {}", sessionId, userId, ex.getMessage());
+				log.debug("Failed to close WebSocket session {} for user {}: {}", session.getId(), userId, ex.getMessage());
 			}
 		}
 
-		if (presenceChanged) {
+		if (becameOffline) {
 			broadcastPresence();
+		}
+	}
+
+	private void removeSessionLocked(String sessionId) {
+		Long userId = sessionToUserId.remove(sessionId);
+		if (userId != null) {
+			Map<String, WebSocketSession> userSessions = sessionsByUserId.get(userId);
+			if (userSessions != null) {
+				userSessions.remove(sessionId);
+				if (userSessions.isEmpty()) {
+					sessionsByUserId.remove(userId);
+				}
+			}
 		}
 	}
 

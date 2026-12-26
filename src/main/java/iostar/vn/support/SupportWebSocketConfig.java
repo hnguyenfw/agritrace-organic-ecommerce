@@ -71,7 +71,7 @@ public class SupportWebSocketConfig implements WebSocketMessageBrokerConfigurer 
 	@Override
 	public boolean configureMessageConverters(List<MessageConverter> messageConverters) {
 		messageConverters.add(new JacksonJsonMessageConverter(jsonMapper));
-		return false;
+		return true;
 	}
 
 	private String[] allowedOriginPatterns() {

@@ -39,6 +39,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -357,6 +358,72 @@ class SupportStompSecurityTests {
 				.isEqualTo(new SupportDtos.PresencePayload(false, "07:00–21:00"));
 	}
 
+	@Test
+	void stompCommandEnforcesCsrfAndRevocationChecksIdenticallyToConnect() {
+		String rawToken = "raw-stomp-" + suffix;
+		CsrfToken expectedToken = new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", rawToken);
+
+		Message<byte[]> missingHeader = buildConnectLikeMessage(StompCommand.STOMP, CustomUserDetails.from(customerA), expectedToken, null);
+		assertThatThrownBy(() -> channelInterceptor.preSend(missingHeader, dummyChannel))
+				.isInstanceOf(AccessDeniedException.class);
+
+		Message<byte[]> wrongHeader = buildConnectLikeMessage(StompCommand.STOMP, CustomUserDetails.from(customerA), expectedToken, "bad-token");
+		assertThatThrownBy(() -> channelInterceptor.preSend(wrongHeader, dummyChannel))
+				.isInstanceOf(AccessDeniedException.class);
+
+		assertThat(auditLogRepository.findByModuleOrderByCreatedAtDesc("SUPPORT_WS"))
+				.filteredOn(log -> "STOMP_CSRF_DENIED".equals(log.getAction())
+						&& "stomp:STOMP".equals(log.getTargetRef())
+						&& log.getSeverity() == AuditSeverity.WARNING
+						&& customerA.getId().equals(log.getActorUserId()))
+				.hasSize(2);
+
+		XorCsrfTokenRequestAttributeHandler handler = new XorCsrfTokenRequestAttributeHandler();
+		MockHttpServletRequest maskReq = new MockHttpServletRequest();
+		handler.handle(maskReq, new MockHttpServletResponse(), () -> expectedToken);
+		CsrfToken maskedToken = (CsrfToken) maskReq.getAttribute(CsrfToken.class.getName());
+		assertThat(maskedToken).isNotNull();
+
+		CustomUserDetails staleCustomerA = CustomUserDetails.from(customerA);
+		Message<byte[]> validStomp = buildConnectLikeMessage(StompCommand.STOMP, staleCustomerA, expectedToken, maskedToken.getToken());
+		assertThat(channelInterceptor.preSend(validStomp, dummyChannel)).isSameAs(validStomp);
+
+		authService.setUserLocked(customerA.getId(), true, admin.getId(), admin.getEmail());
+		Message<byte[]> revokedStomp = buildConnectLikeMessage(StompCommand.STOMP, staleCustomerA, expectedToken, maskedToken.getToken());
+		assertThatThrownBy(() -> channelInterceptor.preSend(revokedStomp, dummyChannel))
+				.isInstanceOf(AccessDeniedException.class);
+
+		assertThat(auditLogRepository.findByModuleOrderByCreatedAtDesc("SUPPORT_WS"))
+				.filteredOn(log -> "STOMP_SESSION_REVOKED".equals(log.getAction())
+						&& log.getSeverity() == AuditSeverity.WARNING
+						&& customerA.getId().equals(log.getActorUserId()))
+				.isNotEmpty();
+	}
+
+	@Test
+	void closedAdminSessionNeverRegistersAndClosingDuringRegistrationRollsBackPresence() {
+		CustomUserDetails adminDetails = CustomUserDetails.from(admin);
+		WebSocketSession alreadyClosed = mock(WebSocketSession.class);
+		when(alreadyClosed.getId()).thenReturn("ws-admin-closed-" + suffix);
+		when(alreadyClosed.isOpen()).thenReturn(false);
+		when(alreadyClosed.getPrincipal()).thenReturn(
+				new UsernamePasswordAuthenticationToken(adminDetails, null, adminDetails.getAuthorities()));
+
+		sessionRegistry.registerSession(admin.getId(), alreadyClosed);
+		assertThat(supportPresenceService.isAdminOnline()).isFalse();
+
+		// Flip open -> closed right after the initial open check inside registerSession
+		AtomicBoolean openState = new AtomicBoolean(true);
+		WebSocketSession closingMidRegister = mock(WebSocketSession.class);
+		when(closingMidRegister.getId()).thenReturn("ws-admin-closing-" + suffix);
+		when(closingMidRegister.isOpen()).thenAnswer(inv -> openState.getAndSet(false));
+		when(closingMidRegister.getPrincipal()).thenReturn(
+				new UsernamePasswordAuthenticationToken(adminDetails, null, adminDetails.getAuthorities()));
+
+		sessionRegistry.registerSession(admin.getId(), closingMidRegister);
+		assertThat(supportPresenceService.isAdminOnline()).isFalse();
+	}
+
 	private User saveUser(String fullName, String email, Role role, LocalDateTime now) {
 		return userRepository.saveAndFlush(User.builder()
 				.fullName(fullName)
@@ -371,8 +438,16 @@ class SupportStompSecurityTests {
 	}
 
 	private Message<byte[]> buildConnectMessage(User user, CsrfToken sessionToken, String headerToken) {
-		CustomUserDetails details = CustomUserDetails.from(user);
-		StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+		return buildConnectLikeMessage(StompCommand.CONNECT, CustomUserDetails.from(user), sessionToken, headerToken);
+	}
+
+	private Message<byte[]> buildConnectLikeMessage(
+			StompCommand command,
+			CustomUserDetails details,
+			CsrfToken sessionToken,
+			String headerToken
+	) {
+		StompHeaderAccessor accessor = StompHeaderAccessor.create(command);
 		accessor.setUser(new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities()));
 		Map<String, Object> attrs = new HashMap<>();
 		if (sessionToken != null) {

@@ -65,6 +65,7 @@ public class SupportStompChannelInterceptor implements ChannelInterceptor {
 
 		StompCommand command = accessor.getCommand();
 		if (command != StompCommand.CONNECT
+				&& command != StompCommand.STOMP
 				&& command != StompCommand.SUBSCRIBE
 				&& command != StompCommand.SEND) {
 			return message;
@@ -100,7 +101,7 @@ public class SupportStompChannelInterceptor implements ChannelInterceptor {
 		}
 
 		switch (command) {
-			case CONNECT -> validateCsrf(accessor, principal);
+			case CONNECT, STOMP -> validateCsrf(accessor, principal);
 			case SUBSCRIBE -> validateSubscribe(accessor, principal, user.getRole());
 			case SEND -> validateSend(accessor, message, principal, user.getRole());
 			default -> {
@@ -128,7 +129,7 @@ public class SupportStompChannelInterceptor implements ChannelInterceptor {
 					principal.getEmail(),
 					AUDIT_MODULE,
 					"STOMP_CSRF_DENIED",
-					"stomp:CONNECT",
+					"stomp:" + accessor.getCommand(),
 					AuditSeverity.WARNING,
 					"Thiếu hoặc sai CSRF token khi kết nối STOMP"
 			);
