@@ -59,7 +59,7 @@
         <article class="product-card" th:each="p : ${products}" th:classappend="${p.outOfStock} ? ' out-of-stock' : ''">
           <a th:href="@{'/san-pham/' + ${p.slug}}" class="product-media">
             <img th:if="${p.primaryImageUrl != null}" th:src="${p.primaryImageUrl}" th:alt="${p.name}" loading="lazy" />
-            <svg th:if="${p.primaryImageUrl == null}" th:replace="~{fragments/icons :: leaf(36)}"></svg>
+            <th:block th:if="${p.primaryImageUrl == null}"><svg th:replace="~{fragments/icons :: leaf(36)}"></svg></th:block>
             <span class="product-tag" th:classappend="${p.outOfStock} ? ' soldout' : (${p.deliveryGroup.name() == 'FRESH'} ? ' fresh' : '')"
                   th:text="${p.outOfStock} ? 'Tạm hết hàng' : ${p.deliveryGroup.displayName}">Còn hàng</span>
           </a>

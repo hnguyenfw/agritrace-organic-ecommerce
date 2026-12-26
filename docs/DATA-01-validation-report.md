@@ -4,7 +4,7 @@
 - **Issue:** `#1` — `[DATA-01] Transactional Dataset Validation`
 - **Seeder:** `src/main/java/iostar/vn/seed/DataSeeder.java`
 - **Bộ kiểm thử tự động:** `src/test/java/iostar/vn/seed/DataSeederValidationTests.java` và `src/test/java/iostar/vn/EndToEndMvpAcceptanceTests.java`
-- **Mục tiêu:** Đảm bảo tập dữ liệu giao dịch 6 tháng đạt quy mô **70 sản phẩm, 180 lô, 400 đơn**, nhất quán SKU / chứng nhận / nhật ký canh tác / hạn dùng / `H/R/F/A` / trạng thái đơn–thanh toán–vận chuyển (`COMPLETED` phải `DELIVERED` và `PAID`), không quan hệ mồ côi, không ghi đè dữ liệu thực và đối soát được 6 KPI.
+- **Mục tiêu:** Đảm bảo tập dữ liệu giao dịch 6 tháng đạt quy mô **30 người dùng (phân quyền), 88 sản phẩm (172 SKU), 220 lô, 480 đơn trên 10 tỉnh/thành**, nhất quán SKU / chứng nhận / nhật ký canh tác / hạn dùng / `H/R/F/A` / trạng thái đơn–thanh toán–vận chuyển (`COMPLETED` phải `DELIVERED` và `PAID`), không quan hệ mồ côi, không ghi đè dữ liệu thực, có xu hướng tăng trưởng 6 tháng rõ rệt và đối soát được 6 KPI.
 
 ---
 
@@ -13,42 +13,43 @@
 ### 2.1 Quy mô các bảng cốt lõi
 | Thực thể | Số lượng | Mục tiêu DATA-01 | Kết quả |
 |---|---:|---:|---|
-| Users | 2 | >= 2 (Admin + Customer) | Đạt |
+| Users | **30** (3 `ROLE_ADMIN`, 27 `ROLE_USER` gồm 2 khóa) | >= 2 (đa người dùng, phân quyền) | Đạt |
 | Categories | 5 | >= 5 | Đạt |
 | Farms | 6 | >= 6 | Đạt |
 | Farm Certifications | 9 (6 ACTIVE hợp lệ + 3 trạng thái kiểm thử T21) | Mỗi farm có >= 1 chứng nhận hợp lệ | Đạt |
-| Products | **70** | 70 | Đạt |
-| Product SKUs | **86** | >= 1 SKU / sản phẩm | Đạt |
-| Product Batches | **180** | 180 | Đạt |
-| Cultivation Logs | **186** | >= 1 nhật ký / lô | Đạt |
-| Flash Sale Campaigns | 4 | Có dữ liệu cho KPI-005 | Đạt |
-| Orders (6 tháng) | **400** | 400 | Đạt |
-| Payment Transactions (VNPay) | **136** | Khớp 100% đơn `VNPAY` | Đạt |
-| Inventory Adjustments | **11** | Khớp tiêu hủy / hao hụt kho | Đạt |
+| Products | **88** (20 mẫu + 68 nông sản Việt thực tế) | 50–100 | Đạt |
+| Product SKUs | **172** | >= 1 SKU / sản phẩm | Đạt |
+| Product Batches | **220** | 220 | Đạt |
+| Cultivation Logs | **226** | >= 1 nhật ký / lô | Đạt |
+| Flash Sale Campaigns | **12** (4 mặc định + 8 chiến dịch 6 tháng) | Có dữ liệu cho KPI-005 | Đạt |
+| Orders (6 tháng) | **480** (phủ 10 tỉnh/thành, xu hướng tăng rõ) | 200–500 | Đạt |
+| Payment Transactions (VNPay) | **218** (đa ngân hàng, gồm `REFUND_PENDING`/`REFUNDED`) | Khớp 100% đơn `VNPAY` | Đạt |
+| Inventory Adjustments | **33** (`DAMAGED`, `LOST`, `EXPIRED_DISPOSED`, `STOCKTAKE_ADJUST`) | Khớp tiêu hủy / hao hụt kho | Đạt |
+| Audit Logs | **10** (khi bảng trống) | Giám sát bảo mật & vận hành | Đạt |
 
 ### 2.2 Phân bổ trạng thái lô (`ProductBatch`)
 | Trạng thái | Số lô | Ghi chú |
 |---|---:|---|
-| `SAFE` | 138 | Hạn dùng vượt ngưỡng cận hạn (`D2_FRESH` / `D2_STANDARD`) |
-| `NEAR_EXPIRY` | 17 | Hạn dùng nằm trong `[today, cutoff]` |
-| `EXPIRED` | 11 | `expiryDate < today`, `reservedQty = 0` |
-| `DISPOSED` | 11 | `onHandQty = 0`, `reservedQty = 0`, có `disposedAt` & phiếu `EXPIRED_DISPOSED` |
+| `SAFE` | 173 | Hạn dùng vượt ngưỡng cận hạn (`D2_FRESH` / `D2_STANDARD`) |
+| `NEAR_EXPIRY` | 16 | Hạn dùng nằm trong `[today, cutoff]` |
+| `EXPIRED` | 13 | `expiryDate < today`, `reservedQty = 0` |
+| `DISPOSED` | 15 | `onHandQty = 0`, `reservedQty = 0`, có `disposedAt` & phiếu `EXPIRED_DISPOSED` |
 | `SOLD_OUT` | 2 | `onHandQty = 0`, `reservedQty = 0` |
 | `RECALLED` | 1 | `reservedQty = 0`, giữ phục vụ demo cảnh báo thu hồi |
-| **Tổng** | **180** | **100% lô có `harvestDate < expiryDate` và >= 1 `CultivationLog`** |
+| **Tổng** | **220** | **100% lô có `harvestDate < expiryDate` và >= 1 `CultivationLog`** |
 
 ### 2.3 Phân bổ trạng thái đơn (`Order`) & phân bố 6 tháng
 | Trạng thái đơn | Số đơn | Trạng thái vận chuyển | Trạng thái thanh toán |
 |---|---:|---|---|
-| `COMPLETED` | 276 | 100% `DELIVERED` | 100% `PAID` |
-| `CANCELLED` | 39 | 100% `CANCELLED` | `UNPAID` (COD) / `FAILED` (VNPay) |
-| `FAILED` | 21 | `DELIVERY_FAILED` (20) / `CANCELLED` (1) | `UNPAID` / `FAILED` |
-| `SHIPPING` | 20 | 100% `DELIVERING` | `PAID` (VNPay) / `UNPAID` (COD) |
-| `CONFIRMED` | 21 | `NOT_CREATED` | `PAID` (VNPay) / `UNPAID` (COD) |
-| `PACKING` | 20 | `NOT_CREATED` | `PAID` (VNPay) / `UNPAID` (COD) |
+| `COMPLETED` | 345 | 100% `DELIVERED` | 100% `PAID` |
+| `CANCELLED` | 70 | 100% `CANCELLED` | `UNPAID` (COD) / `FAILED`, `REFUNDED`, `REFUND_PENDING` (VNPay) |
+| `FAILED` | 41 | `DELIVERY_FAILED` / `CANCELLED` | `UNPAID` / `FAILED` |
+| `SHIPPING` | 9 | 100% `DELIVERING` | `PAID` (VNPay) / `UNPAID` (COD) |
+| `CONFIRMED` | 8 | `NOT_CREATED` | `PAID` (VNPay) / `UNPAID` (COD) |
+| `PACKING` | 4 | `NOT_CREATED` | `PAID` (VNPay) / `UNPAID` (COD) |
 | `PACKED` | 1 | `READY_TO_PICK` | `UNPAID` (COD) |
 | `PENDING` | 2 | `NOT_CREATED` | `UNPAID` (COD) / `PENDING` (VNPay QueryDR demo) |
-| **Tổng** | **400** | **Trải đều 6 tháng gần nhất** (`2026-06` -> `2026-12`: 10, 71, 61, 62, 66, 61, 69) | **100% nhất quán** |
+| **Tổng** | **480** | **Xu hướng tăng rõ 6 tháng** (`2026-06` -> `2026-12`: 2, 37, 54, 68, 89, 108, 122) | **100% nhất quán** |
 
 ---
 
@@ -72,12 +73,12 @@ Mọi KPI trả về từ `AdminDashboardService.getSummary(today - 179, today, 
 
 | KPI | Giá trị đối soát (6 tháng) | Ghi chú kiểm chứng |
 |---|---:|---|
-| `KPI-001` Doanh thu thuần (`COMPLETED`, không phí ship) | **79,648,000 VND** | Khớp `SUM(subtotal_vnd)` của 276 đơn `COMPLETED` |
-| `KPI-002` Tổng đơn / Hoàn tất / Tỷ lệ hủy | **400** / **276** / **9.75%** | 39 đơn `CANCELLED` / 400 tổng đơn |
-| `KPI-003` AOV | **288,580 VND** | `ROUND(79,648,000 / 276)` |
-| `KPI-004` Tồn `H` / `F` / Cận hạn / Hết hạn chưa hủy | **6,179** / **6,041** / **17** / **11** | Không đổi khi đổi bộ lọc `from`/`to` |
-| `KPI-005` Flash Sale sell-through / sản lượng | **2.53%** (**0.500 kg**) | Khớp đơn `COMPLETED` có item `FLASH_SALE` |
-| `KPI-006` Hao hụt kho (SL / kg / tỷ lệ) | **93** (**58.200 kg**, **0.63%**) | Tổng `InventoryAdjustment` hao hụt + đơn `DELIVERY_FAILED` đã trừ kho |
+| `KPI-001` Doanh thu thuần (`COMPLETED`, không phí ship) | **143,303,000 VND** | Khớp `SUM(subtotal_vnd)` của 345 đơn `COMPLETED` |
+| `KPI-002` Tổng đơn / Hoàn tất / Tỷ lệ hủy | **480** / **345** / **14.58%** | 70 đơn `CANCELLED` / 480 tổng đơn |
+| `KPI-003` AOV | **415,371 VND** | `ROUND(143,303,000 / 345)` |
+| `KPI-004` Tồn `H` / `F` / Cận hạn / Hết hạn chưa hủy | **8,169** / **8,118** / **16** / **13** | Không đổi khi đổi bộ lọc `from`/`to` |
+| `KPI-005` Flash Sale sell-through / sản lượng | **26.65%** (**165.400 kg**) | Khớp đơn `COMPLETED` có item `FLASH_SALE` |
+| `KPI-006` Hao hụt kho (SL / kg / tỷ lệ) | **284** (**265.150 kg**, **1.31%**) | Tổng `InventoryAdjustment` hao hụt + đơn `DELIVERY_FAILED` đã trừ kho |
 
 ---
 
@@ -93,7 +94,7 @@ Tự động chạy khi khởi động ứng dụng (`agritrace.seed.enabled=tru
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
 ```
 
-### 5.2 Khởi tạo tập dữ liệu chuẩn 6 tháng (70 SP / 180 lô / 400 đơn)
+### 5.2 Khởi tạo tập dữ liệu chuẩn 6 tháng (30 users / 88 SP / 220 lô / 480 đơn)
 Kích hoạt profile `load-seed` (idempotent — chạy lại nhiều lần không tạo trùng, không ghi đè dữ liệu thực):
 ```powershell
 # Trên MySQL

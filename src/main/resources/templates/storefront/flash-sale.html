@@ -33,7 +33,7 @@
                  th:with="avail=${flashSaleService.getSaleAvailable(fs, fs.batch)}, sku=${fs.batch.sku}, prod=${fs.batch.sku.product}">
           <a th:href="@{'/san-pham/' + ${prod.slug}}" class="product-media">
             <img th:if="${prod.primaryImageUrl != null}" th:src="${prod.primaryImageUrl}" th:alt="${prod.name}" loading="lazy" />
-            <svg th:if="${prod.primaryImageUrl == null}" th:replace="~{fragments/icons :: leaf(36)}"></svg>
+            <th:block th:if="${prod.primaryImageUrl == null}"><svg th:replace="~{fragments/icons :: leaf(36)}"></svg></th:block>
             <span class="product-tag flash" th:text="'−' + ${fs.discountPercent} + '%'">−30%</span>
           </a>
           <div class="product-body">

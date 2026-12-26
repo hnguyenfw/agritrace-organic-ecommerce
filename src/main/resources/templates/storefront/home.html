@@ -74,7 +74,7 @@
       <a th:each="cat : ${categories}" th:href="@{'/danh-muc/' + ${cat.slug}}" class="cat-card">
         <div class="cat-media">
           <img th:if="${cat.imageUrl != null and !cat.imageUrl.isBlank()}" th:src="${cat.imageUrl}" th:alt="${cat.name}" loading="lazy" />
-          <svg th:if="${cat.imageUrl == null or cat.imageUrl.isBlank()}" th:replace="~{fragments/icons :: leaf(34)}"></svg>
+          <th:block th:if="${cat.imageUrl == null or cat.imageUrl.isBlank()}"><svg th:replace="~{fragments/icons :: leaf(34)}"></svg></th:block>
         </div>
         <h3 class="cat-name" th:text="${cat.name}">Danh mục</h3>
         <p class="cat-desc" th:text="${cat.description ?: 'Nông sản chọn lọc'}">Mô tả</p>
@@ -99,7 +99,7 @@
         <article class="product-card" th:each="fs : ${flashSales}">
           <a th:href="@{'/san-pham/' + ${fs.batch.sku.product.slug}}" class="product-media">
             <img th:if="${fs.batch.sku.product.primaryImageUrl != null}" th:src="${fs.batch.sku.product.primaryImageUrl}" th:alt="${fs.batch.sku.product.name}" loading="lazy" />
-            <svg th:if="${fs.batch.sku.product.primaryImageUrl == null}" th:replace="~{fragments/icons :: leaf(36)}"></svg>
+            <th:block th:if="${fs.batch.sku.product.primaryImageUrl == null}"><svg th:replace="~{fragments/icons :: leaf(36)}"></svg></th:block>
             <span class="product-tag flash" th:text="'−' + ${fs.discountPercent} + '%'">−30%</span>
           </a>
           <div class="product-body">
@@ -148,7 +148,7 @@
         <article class="product-card" th:each="p : ${featuredProducts}" th:classappend="${p.outOfStock} ? ' out-of-stock' : ''">
           <a th:href="@{'/san-pham/' + ${p.slug}}" class="product-media">
             <img th:if="${p.primaryImageUrl != null}" th:src="${p.primaryImageUrl}" th:alt="${p.name}" loading="lazy" />
-            <svg th:if="${p.primaryImageUrl == null}" th:replace="~{fragments/icons :: leaf(36)}"></svg>
+            <th:block th:if="${p.primaryImageUrl == null}"><svg th:replace="~{fragments/icons :: leaf(36)}"></svg></th:block>
             <span class="product-tag" th:classappend="${p.outOfStock} ? ' soldout' : (${p.deliveryGroup.name() == 'FRESH'} ? ' fresh' : '')"
                   th:text="${p.outOfStock} ? 'Tạm hết hàng' : ${p.deliveryGroup.displayName}">Còn hàng</span>
           </a>

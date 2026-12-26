@@ -15,6 +15,9 @@ import iostar.vn.catalog.ProductRepository;
 import iostar.vn.catalog.ProductSku;
 import iostar.vn.catalog.ProductSkuRepository;
 import iostar.vn.catalog.ProductStatus;
+import iostar.vn.common.AuditLog;
+import iostar.vn.common.AuditLogRepository;
+import iostar.vn.common.AuditSeverity;
 import iostar.vn.farm.CertificationScopeType;
 import iostar.vn.farm.CertificationStatus;
 import iostar.vn.farm.CertificationType;
@@ -94,10 +97,39 @@ public class DataSeeder {
 	public static final String IMG_MANGO = "/images/products/agri_mango_caolanh_1797776544924.jpg";
 	public static final String IMG_RICE = "/images/products/agri_rice_st25_1797776546878.jpg";
 	public static final String IMG_TEA = "/images/products/agri_tea_thainguyen_1797776548214.jpg";
+	public static final String IMG_PEPPER_BLACK = "/images/products/pepper_black_phuquoc.jpg";
+	public static final String IMG_TOMATO_CHOCO = "/images/products/tomato_chocolate_dalat.jpg";
+	public static final String IMG_LETTUCE = "/images/products/lettuce_hydroponic_dalat.jpg";
+	public static final String IMG_CHILI_FRESH = "/images/products/chili_red_fresh.jpg";
+	public static final String IMG_BANANA_GREEN = "/images/products/banana_green_mientay.jpg";
+	public static final String IMG_APPLE_RED = "/images/products/apple_red_fuji.png";
+	public static final String IMG_MANDARIN = "/images/products/mandarin_orange_fresh.jpg";
+	public static final String IMG_LYCHEE = "/images/products/lychee_red_fresh.jpg";
+	public static final String IMG_RED_BEANS = "/images/products/red_beans_organic_500g.jpg";
+	public static final String IMG_HONEY_BOTTLE = "/images/products/honey_coffee_blossom.png";
+	public static final String IMG_CASHEW_JAR = "/images/products/cashew_roasted_skin.jpg";
+	public static final String IMG_SQUASH = "/images/products/squash_butternut_caudat.jpg";
+	public static final String IMG_AVOCADO = "/images/products/avocado_daklak.jpg";
+	public static final String IMG_CABBAGE_PURPLE = "/images/products/cabbage_purple_dalat.jpg";
+	public static final String IMG_SPINACH = "/images/products/spinach_caudat.jpg";
+	public static final String IMG_RADISH_WHITE = "/images/products/radish_white_dalat.png";
+	public static final String IMG_SOYBEAN = "/images/products/soybean_nongmo.jpg";
+	public static final String IMG_PEPPER_WHITE = "/images/products/pepper_white_phuquoc.png";
+	public static final String IMG_PEAR = "/images/products/pear_green_fresh.png";
+	public static final String IMG_KOHLRABI = "/images/products/kohlrabi_caudat.jpg";
+	public static final String IMG_OOLONG_BOX = "/images/products/tea_oolong_caudat.png";
+	public static final String IMG_GINGER_FRESH = "/images/products/ginger_fresh_caudat.jpg";
+	public static final String IMG_LOOFAH = "/images/products/loofah_dongthap.jpg";
+	public static final String IMG_WATERMELON = "/images/products/watermelon_longan.jpg";
+	public static final String IMG_BANANA_LABA = "/images/products/banana_laba_dalat.jpg";
+	public static final String IMG_DURIAN = "/images/products/durian_ri6_tiengiang.jpg";
+	public static final String IMG_JACKFRUIT = "/images/products/jackfruit_tiengiang.jpg";
 
-	public static final int LOAD_TARGET_PRODUCTS = 70;
-	public static final int LOAD_TARGET_BATCHES = 180;
-	public static final int LOAD_TARGET_ORDERS = 400;
+	public static final int LOAD_TARGET_USERS = 30;
+	public static final int LOAD_TARGET_PRODUCTS = 88;
+	public static final int LOAD_TARGET_BATCHES = 220;
+	public static final int LOAD_TARGET_ORDERS = 480;
+	public static final String LOAD_CUSTOMER_PASSWORD = "User@123456";
 
 	private final SystemSettingsService systemSettingsService;
 	private final UserRepository userRepository;
@@ -113,6 +145,7 @@ public class DataSeeder {
 	private final FlashSaleCampaignRepository flashSaleCampaignRepository;
 	private final OrderRepository orderRepository;
 	private final PaymentTransactionRepository paymentTransactionRepository;
+	private final AuditLogRepository auditLogRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
 
@@ -186,7 +219,7 @@ public class DataSeeder {
 		Category catGrain = saveCategory("Gạo & ngũ cốc", "gao-ngu-coc",
 				"Gạo đặc sản và ngũ cốc nguyên cám canh tác bền vững", IMG_RICE, 3, now);
 		Category catSpice = saveCategory("Gia vị Việt", "gia-vi-viet",
-				"Hồ tiêu, gừng, nghệ đặc trưng vùng miền Việt Nam", IMG_TEA, 4, now);
+				"Hồ tiêu, gừng, nghệ đặc trưng vùng miền Việt Nam", IMG_PEPPER_BLACK, 4, now);
 		Category catSpecialty = saveCategory("Đặc sản vùng", "dac-san-vung",
 				"Trà, mật ong và đặc sản thủ công chọn lọc từ hợp tác xã", IMG_TEA, 5, now);
 
@@ -222,19 +255,19 @@ public class DataSeeder {
 		p.put("xa-lach", saveProduct(catVeg, "Xà lách thủy canh Đà Lạt", "rau-xa-lach-thuy-canh-da-lat",
 				"Lá giòn ngọt, trồng thủy canh khép kín không thuốc bảo vệ thực vật.",
 				"Xà lách lô lô xanh thủy canh Đà Lạt thu hoạch lúc 5h sáng, làm mát nhanh ở 4°C giữ nguyên độ giòn.",
-				"Đà Lạt, Lâm Đồng", farmDalat.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, true, IMG_STRAWBERRY, now));
+				"Đà Lạt, Lâm Đồng", farmDalat.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, true, IMG_LETTUCE, now));
 		p.put("ca-chua", saveProduct(catVeg, "Cà chua bi hữu cơ Đà Lạt", "ca-chua-bi-huu-co-da-lat",
 				"Vị chua ngọt cân bằng, giàu lycopene, chín mọng tự nhiên.",
-				"Cà chua bi đỏ giống Hà Lan trồng trong nhà màng cách ly côn trùng tại Đà Lạt.",
-				"Đà Lạt, Lâm Đồng", farmDalat.getName(), "VietGAP, Organic", DeliveryGroup.FRESH, ProductStatus.ACTIVE, true, IMG_DRAGONFRUIT, now));
+				"Cà chua bi socola giống Hà Lan trồng trong nhà màng cách ly côn trùng tại Đà Lạt.",
+				"Đà Lạt, Lâm Đồng", farmDalat.getName(), "VietGAP, Organic", DeliveryGroup.FRESH, ProductStatus.ACTIVE, true, IMG_TOMATO_CHOCO, now));
 		p.put("cai-bo-xoi", saveProduct(catVeg, "Cải bó xôi Cầu Đất", "cai-bo-xoi-cau-dat",
 				"Rau chân vịt lá dày, giàu sắt và vitamin tự nhiên vùng cao.",
 				"Thu hoạch từ đồi Cầu Đất khí hậu mát quanh năm, rửa sơ bằng nước ozon thực phẩm.",
-				"Cầu Đất, Lâm Đồng", farmCaudat.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, false, IMG_TEA, now));
+				"Cầu Đất, Lâm Đồng", farmCaudat.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, false, IMG_SPINACH, now));
 		p.put("bap-cai", saveProduct(catVeg, "Bắp cải tím Đà Lạt", ZERO_STOCK_PRODUCT_SLUG,
 				"Bắp cải tím chắc búp, giàu chất chống oxy hóa anthocyanin.",
 				"Sản phẩm tạm hết hàng cho đến đợt thu hoạch cuối tuần này.",
-				"Đà Lạt, Lâm Đồng", farmDalat.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, false, IMG_DRAGONFRUIT, now));
+				"Đà Lạt, Lâm Đồng", farmDalat.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, false, IMG_CABBAGE_PURPLE, now));
 
 		// Trái cây (4, FRESH)
 		p.put("dau-tay", saveProduct(catFruit, "Dâu tây Đà Lạt giống Nhật", "dau-tay-da-lat-giong-nhat",
@@ -252,7 +285,7 @@ public class DataSeeder {
 		p.put("bo-sap", saveProduct(catFruit, "Bơ sáp Đắk Lắk", "bo-sap-dak-lak",
 				"Cơm vàng dẻo béo, hạt nhỏ, tỷ lệ thịt cao từ đất đỏ bazan.",
 				"Bơ sáp tuyển chọn từng trái chín tự nhiên, không nhúng thuốc bảo quản.",
-				"Buôn Ma Thuột, Đắk Lắk", farmDaklak.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, false, IMG_MANGO, now));
+				"Buôn Ma Thuột, Đắk Lắk", farmDaklak.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, false, IMG_AVOCADO, now));
 
 		// Gạo & ngũ cốc (4, STANDARD)
 		p.put("gao-st25", saveProduct(catGrain, "Gạo ST25 Sóc Trăng chính gốc", "gao-st25-soc-trang",
@@ -262,39 +295,39 @@ public class DataSeeder {
 		p.put("gao-lut", saveProduct(catGrain, "Gạo lứt huyết rồng Sóc Trăng", "gao-lut-huyet-rong-soc-trang",
 				"Giữ nguyên lớp cám dinh dưỡng, phù hợp thực đơn ăn sạch.",
 				"Gạo lứt đỏ giàu chất xơ, không tẩy trắng, sấy nhiệt thấp giữ trọn hương thơm.",
-				"Trần Đề, Sóc Trăng", farmSoctrang.getName(), "VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_RICE, now));
+				"Trần Đề, Sóc Trăng", farmSoctrang.getName(), "VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, pexels(5114289), now));
 		p.put("dau-nanh", saveProduct(catGrain, "Đậu nành không biến đổi gen", "dau-nanh-khong-bien-doi-gen",
 				"Hạt đều, vị béo bùi tự nhiên, thích hợp nấu sữa hạt tại nhà.",
 				"Canh tác luân canh vùng cao nguyên Đắk Lắk, phơi nắng tự nhiên và sàng lọc cơ học.",
-				"Buôn Ma Thuột, Đắk Lắk", farmDaklak.getName(), "Organic", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_RICE, now));
+				"Buôn Ma Thuột, Đắk Lắk", farmDaklak.getName(), "Organic", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_SOYBEAN, now));
 		p.put("hat-dieu", saveProduct(catGrain, "Hạt điều rang củi vỏ lụa Đắk Lắk", "hat-dieu-vo-lua-dak-lak",
 				"Hạt điều cỡ lớn W240 rang củi giữ vị giòn béo truyền thống.",
 				"Không chất bảo quản, không chiên dầu, đóng hộp thiếc kín khí giữ độ giòn.",
-				"Đắk Lắk", farmDaklak.getName(), "HACCP, OCOP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_MANGO, now));
+				"Đắk Lắk", farmDaklak.getName(), "HACCP, OCOP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_CASHEW_JAR, now));
 
 		// Gia vị Việt (4, STANDARD)
 		p.put("tieu-den", saveProduct(catSpice, "Tiêu đen Phú Quốc nguyên hạt", "tieu-den-phu-quoc",
 				"Hạt tiêu mẩy, cay nồng thơm đặc trưng từ đảo ngọc Phú Quốc.",
 				"Thu hoạch thủ công lúc quả vừa chín tới, phơi nắng tự nhiên trên phên tre.",
-				"Phú Quốc, Kiên Giang", farmPhuquoc.getName(), "OCOP, VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, true, IMG_TEA, now));
+				"Phú Quốc, Kiên Giang", farmPhuquoc.getName(), "OCOP, VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, true, IMG_PEPPER_BLACK, now));
 		p.put("tieu-so", saveProduct(catSpice, "Tiêu sọ Phú Quốc thượng hạng", "tieu-so-phu-quoc",
 				"Hạt tiêu sọ trắng ngà, vị cay ấm thanh, thơm sâu cho món nước.",
 				"Ngâm nước sạch truyền thống tách vỏ, phơi đủ nắng đảo ngọc.",
-				"Phú Quốc, Kiên Giang", farmPhuquoc.getName(), "OCOP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_RICE, now));
+				"Phú Quốc, Kiên Giang", farmPhuquoc.getName(), "OCOP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_PEPPER_WHITE, now));
 		p.put("gung-say", saveProduct(catSpice, "Gừng ta Cầu Đất sấy lạnh", "gung-ta-cau-dat-say-lanh",
 				"Thái lát sấy lạnh giữ trọn tinh dầu cay ấm tự nhiên.",
 				"Gừng ta củ nhỏ nhiều tinh dầu trồng trên đất đồi Cầu Đất.",
-				"Cầu Đất, Lâm Đồng", farmCaudat.getName(), "VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_MANGO, now));
+				"Cầu Đất, Lâm Đồng", farmCaudat.getName(), "VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_GINGER_FRESH, now));
 		p.put("nghe-vang", saveProduct(catSpice, "Tinh bột nghệ vàng Đắk Lắk", "nghe-vang-dak-lak",
 				"Hàm lượng curcumin cao, đã lọc sạch tinh dầu nóng và tạp chất.",
 				"Nghệ đỏ nếp trồng trên đất bazan Đắk Lắk, nghiền và tách tinh bột khép kín.",
-				"Buôn Ma Thuột, Đắk Lắk", farmDaklak.getName(), "ISO 22000", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_MANGO, now));
+				"Buôn Ma Thuột, Đắk Lắk", farmDaklak.getName(), "ISO 22000", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, pexels(4199060), now));
 
 		// Đặc sản vùng (4, STANDARD)
 		p.put("tra-oolong", saveProduct(catSpecialty, "Trà Ô Long Cầu Đất tuyển chọn", "tra-oolong-cau-dat",
 				"Búp trà 1 tôm 2 lá cuộn tròn, nước xanh vàng hậu ngọt sâu.",
 				"Chế biến theo quy trình lên men bán phần truyền thống ngay tại đồi chè Cầu Đất.",
-				"Cầu Đất, Lâm Đồng", farmCaudat.getName(), "VietGAP, OCOP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, true, IMG_TEA, now));
+				"Cầu Đất, Lâm Đồng", farmCaudat.getName(), "VietGAP, OCOP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, true, IMG_OOLONG_BOX, now));
 		p.put("tra-xanh", saveProduct(catSpecialty, "Trà xanh thượng hạng ướp hương", "tra-xanh-tan-cuong-dac-biet",
 				"Hương cốm non thanh tao, vị chát dịu dễ uống mỗi sáng.",
 				"Sao sấy bằng chảo gang kiểm soát nhiệt độ chuẩn giữ màu nước xanh trong.",
@@ -302,11 +335,11 @@ public class DataSeeder {
 		p.put("mat-ong", saveProduct(catSpecialty, "Mật ong hoa cà phê Đắk Lắk", "mat-ong-hoa-ca-phe-dak-lak",
 				"Mật ong nguyên chất thu hoạch mùa hoa cà phê tháng 3.",
 				"Không pha đường, không xử lý nhiệt cao, màu vàng hổ phách sánh mịn.",
-				"Đắk Lắk", farmDaklak.getName(), "OCOP, VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_MANGO, now));
+				"Đắk Lắk", farmDaklak.getName(), "OCOP, VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false, IMG_HONEY_BOTTLE, now));
 		p.put("ca-phe-inactive", saveProduct(catSpecialty, "Cà phê Robusta rang mộc mùa cũ", INACTIVE_PRODUCT_SLUG,
 				"Phiên bản mùa vụ cũ đã ngừng kinh doanh (minh họa QR truy xuất).",
 				"Lô cà phê mùa cũ đã ngừng bán trên gian hàng nhưng vẫn giữ trang truy xuất QR công khai cho khách hàng cũ.",
-				"Đắk Lắk", farmDaklak.getName(), "VietGAP", DeliveryGroup.STANDARD, ProductStatus.INACTIVE, false, IMG_TEA, now));
+				"Đắk Lắk", farmDaklak.getName(), "VietGAP", DeliveryGroup.STANDARD, ProductStatus.INACTIVE, false, pexels(35906874), now));
 
 		// 5. Farm certifications covering ALL 4 T21 states on FRM-DALAT (+ valid certs on other 5 farms)
 		// (a) Valid ACTIVE certification covering hero strawberry harvestDate & PRODUCT scope
@@ -719,23 +752,27 @@ public class DataSeeder {
 	}
 
 	/**
-	 * Deterministic load-test dataset generator topping up to 70 products, 180 batches,
-	 * and 400 orders spread across the last 6 months. Fully idempotent.
+	 * Deterministic load-test dataset generator topping up to 30 users (with RBAC roles & locked demo accounts),
+	 * 90 realistic Vietnamese organic products (~160 SKUs), 220 batches, historical Flash Sale campaigns,
+	 * inventory adjustments, audit logs, and 480 orders across 10 provinces with a clear 6-month upward trend.
+	 * Fully idempotent.
 	 */
 	@Transactional
 	public void seedLoadDatasetIfNeeded() {
 		systemSettingsService.ensureDefaults();
 		seedIfEmpty();
 
+		long existingUsers = userRepository.count();
 		long existingProducts = productRepository.count();
 		long existingBatches = productBatchRepository.count();
 		long existingOrders = orderRepository.count();
 
-		if (existingProducts >= LOAD_TARGET_PRODUCTS
+		if (existingUsers >= LOAD_TARGET_USERS
+				&& existingProducts >= LOAD_TARGET_PRODUCTS
 				&& existingBatches >= LOAD_TARGET_BATCHES
 				&& existingOrders >= LOAD_TARGET_ORDERS) {
-			log.debug("DataSeeder: load dataset already present ({}/{}/{}).",
-					existingProducts, existingBatches, existingOrders);
+			log.debug("DataSeeder: load dataset already present ({}/{}/{}/{}).",
+					existingUsers, existingProducts, existingBatches, existingOrders);
 			return;
 		}
 
@@ -743,83 +780,135 @@ public class DataSeeder {
 		LocalDate today = now.toLocalDate();
 		Random rng = new Random(20260420L);
 
-		List<Category> categories = categoryRepository.findAll();
+		List<Category> categories = categoryRepository.findAllByOrderBySortOrderAscNameAsc();
+		Map<String, Category> categoryBySlug = new LinkedHashMap<>();
+		for (Category category : categories) {
+			categoryBySlug.put(category.getSlug(), category);
+		}
 		List<Farm> farms = farmRepository.findAll();
+		Map<String, Farm> farmByCode = new LinkedHashMap<>();
+		for (Farm farm : farms) {
+			farmByCode.put(farm.getCode(), farm);
+		}
 		User admin = userRepository.findByEmailIgnoreCase(ADMIN_EMAIL)
 				.orElseGet(() -> userRepository.findAll().get(0));
-		User customer = userRepository.findByEmailIgnoreCase(USER_EMAIL)
+		User defaultCustomer = userRepository.findByEmailIgnoreCase(USER_EMAIL)
 				.orElseGet(() -> userRepository.findAll().get(0));
-		String[] images = { IMG_STRAWBERRY, IMG_DRAGONFRUIT, IMG_MANGO, IMG_RICE, IMG_TEA };
-		String[] regions = { "Đà Lạt", "Cầu Đất", "Đắk Lắk", "Sóc Trăng", "Đồng Tháp", "Phú Quốc" };
 
-		// Top up products to 70 (1 SKU per added product)
+		// 1. Top up users to 30 (additional ROLE_ADMIN operators + realistic ROLE_USER customers, including locked accounts)
+		if (existingUsers < LOAD_TARGET_USERS) {
+			seedLoadUsers(now, rng);
+		}
+
+		List<User> customerPool = new ArrayList<>(userRepository.findAll().stream()
+				.filter(u -> u.getRole() == Role.ROLE_USER && !u.isLocked())
+				.toList());
+		if (customerPool.isEmpty()) {
+			customerPool.add(defaultCustomer);
+		}
+
+		// 2. Top up products to 90 (70 realistic Vietnamese organic products, 14 per category, 2 SKUs each)
 		if (existingProducts < LOAD_TARGET_PRODUCTS) {
+			List<LoadProductSpec> specs = buildLoadProductSpecs();
 			int toAdd = (int) (LOAD_TARGET_PRODUCTS - existingProducts);
 			List<Product> newProducts = new ArrayList<>(toAdd);
-			List<ProductSku> newSkus = new ArrayList<>(toAdd);
+			List<ProductSku> newSkus = new ArrayList<>(toAdd * 2);
 			List<ProductImage> newImages = new ArrayList<>(toAdd);
 
 			for (int i = 0; i < toAdd; i++) {
 				int idx = (int) existingProducts + i + 1;
-				Category cat = categories.get(i % categories.size());
-				Farm farm = farms.get(i % farms.size());
-				DeliveryGroup group = (i % 2 == 0) ? DeliveryGroup.FRESH : DeliveryGroup.STANDARD;
-				String img = images[i % images.length];
-				String slug = String.format("load-nong-san-%03d", idx);
-				if (productRepository.existsBySlug(slug)) {
+				LoadProductSpec spec = (i < specs.size())
+						? specs.get(i)
+						: new LoadProductSpec(
+								categories.get(i % categories.size()).getSlug(),
+								farms.get(i % farms.size()).getCode(),
+								"Nông sản sạch tuyển chọn #" + idx,
+								String.format("load-nong-san-%03d", idx),
+								"Việt Nam",
+								"VietGAP",
+								i % 2 == 0 ? DeliveryGroup.FRESH : DeliveryGroup.STANDARD,
+								i % 2 == 0 ? IMG_STRAWBERRY : IMG_RICE,
+								45000L + (rng.nextInt(15) * 10000L),
+								500, 1000, "Gói"
+						);
+				if (productRepository.existsBySlug(spec.slug())) {
 					continue;
 				}
+				Category cat = categoryBySlug.getOrDefault(spec.categorySlug(), categories.get(i % categories.size()));
+				Farm farm = farmByCode.getOrDefault(spec.farmCode(), farms.get(i % farms.size()));
+				LocalDateTime prodCreatedAt = clampToNow(now.minusDays(180 - (i % 75)), now);
+
 				Product prod = productRepository.save(Product.builder()
 						.category(cat)
-						.name("Nông sản sạch tuyển chọn #" + idx + " " + regions[i % regions.length])
-						.slug(slug)
-						.shortDescription("Sản phẩm dữ liệu kiểm thử tải NFR lô " + idx)
-						.description("Sản phẩm nông nghiệp sạch chuẩn hóa cho kiểm thử hiệu năng catalog và dashboard.")
-						.origin(regions[i % regions.length])
+						.name(spec.name())
+						.slug(spec.slug())
+						.shortDescription(spec.name() + " canh tác sạch tại " + spec.origin() + ", chuẩn " + spec.certifications() + ".")
+						.description("Sản phẩm từ " + farm.getName() + " (" + spec.origin() + "), có mã lô và nhật ký canh tác minh bạch trên hệ thống AgriTrace.")
+						.origin(spec.origin())
 						.farmName(farm.getName())
-						.certifications(i % 3 == 0 ? "VietGAP" : "OCOP")
-						.deliveryGroup(group)
+						.certifications(spec.certifications())
+						.deliveryGroup(spec.deliveryGroup())
 						.status(ProductStatus.ACTIVE)
-						.featured(false)
-						.primaryImageUrl(img)
-						.createdAt(now.minusDays(180 - (i % 90)))
+						.featured(i % 9 == 0)
+						.primaryImageUrl(spec.imageUrl())
+						.createdAt(prodCreatedAt)
 						.updatedAt(now)
 						.build());
 				newProducts.add(prod);
 
-				int weight = (i % 3 == 0) ? 500 : ((i % 3 == 1) ? 1000 : 250);
-				long price = 35000L + (rng.nextInt(18) * 10000L);
+				String skuBase = String.format("LOAD-SKU-%03d", idx);
+				String primaryVariant = formatWeightLabel(spec.unit(), spec.weightGramsPrimary());
+				long comparePrice = spec.pricePrimaryVnd() + Math.max(10000L, Math.round(spec.pricePrimaryVnd() * 0.15 / 1000.0) * 1000L);
 				newSkus.add(ProductSku.builder()
 						.product(prod)
-						.skuCode(String.format("LOAD-SKU-%03d", idx))
-						.variantName("Gói " + weight + "g")
-						.unit("Gói")
-						.priceVnd(price)
-						.compareAtPriceVnd(price + 10000L)
-						.weightGrams(weight)
+						.skuCode(skuBase)
+						.variantName(primaryVariant)
+						.unit(spec.unit())
+						.priceVnd(spec.pricePrimaryVnd())
+						.compareAtPriceVnd(comparePrice)
+						.weightGrams(spec.weightGramsPrimary())
 						.active(true)
-						.createdAt(now.minusDays(180 - (i % 90)))
+						.createdAt(prodCreatedAt)
 						.updatedAt(now)
 						.build());
+
+				if (spec.weightGramsSecondary() != null && spec.weightGramsSecondary() > spec.weightGramsPrimary()) {
+					double ratio = (double) spec.weightGramsSecondary() / spec.weightGramsPrimary();
+					long secondaryPrice = Math.round((spec.pricePrimaryVnd() * ratio * 0.94) / 1000.0) * 1000L;
+					long secondaryCompare = Math.round((spec.pricePrimaryVnd() * ratio * 1.05) / 1000.0) * 1000L;
+					newSkus.add(ProductSku.builder()
+							.product(prod)
+							.skuCode(skuBase + "-L")
+							.variantName(formatWeightLabel(spec.unit(), spec.weightGramsSecondary()))
+							.unit(spec.unit())
+							.priceVnd(secondaryPrice)
+							.compareAtPriceVnd(secondaryCompare)
+							.weightGrams(spec.weightGramsSecondary())
+							.active(true)
+							.createdAt(prodCreatedAt)
+							.updatedAt(now)
+							.build());
+				}
+
 				newImages.add(ProductImage.builder()
 						.product(prod)
-						.imageUrl(img)
+						.imageUrl(spec.imageUrl())
 						.altText(prod.getName())
 						.primaryImage(true)
 						.sortOrder(0)
-						.createdAt(now)
+						.createdAt(prodCreatedAt)
 						.build());
 			}
 			productSkuRepository.saveAll(newSkus);
 			productImageRepository.saveAll(newImages);
-			log.info("DataSeeder: added {} load-test products.", newProducts.size());
+			log.info("DataSeeder: added {} realistic load-test products and {} SKUs.", newProducts.size(), newSkus.size());
 		}
 
 		List<ProductSku> allSkus = productSkuRepository.findAll().stream()
 				.filter(ProductSku::isActive)
 				.toList();
 
-		// Top up batches to 180
+		// 3. Top up batches to 220 (preserving QR-LOAD-0050/0080/0100/0120/0150)
 		existingBatches = productBatchRepository.count();
 		if (existingBatches < LOAD_TARGET_BATCHES) {
 			int toAdd = (int) (LOAD_TARGET_BATCHES - existingBatches);
@@ -831,41 +920,45 @@ public class DataSeeder {
 					continue;
 				}
 				ProductSku sku = allSkus.get(i % allSkus.size());
-				Farm farm = farms.get(i % farms.size());
+				final int farmFallbackIdx = i;
+				Farm farm = farms.stream()
+						.filter(f -> f.getName().equals(sku.getProduct().getFarmName()))
+						.findFirst()
+						.orElseGet(() -> farms.get(farmFallbackIdx % farms.size()));
 				boolean isFresh = sku.getProduct().getDeliveryGroup() == DeliveryGroup.FRESH;
 
 				BatchStatus status;
 				LocalDate harvest;
 				LocalDate expiry;
 				LocalDateTime disposedAt = null;
-				int received = 60 + rng.nextInt(60);
+				int received = 75 + rng.nextInt(65);
 				int onHand;
 				int issued;
-				if (i % 15 == 0) {
+				if (i % 16 == 0) {
 					status = BatchStatus.EXPIRED;
-					expiry = today.minusDays(2 + rng.nextInt(10));
-					harvest = expiry.minusDays(isFresh ? (5 + rng.nextInt(4)) : (30 + rng.nextInt(60)));
+					expiry = today.minusDays(2 + rng.nextInt(14));
+					harvest = expiry.minusDays(isFresh ? (5 + rng.nextInt(4)) : (35 + rng.nextInt(60)));
 					onHand = 3 + rng.nextInt(8);
 					issued = received - onHand;
-				} else if (i % 12 == 0) {
+				} else if (i % 13 == 0) {
 					status = BatchStatus.DISPOSED;
-					expiry = today.minusDays(10 + rng.nextInt(20));
-					harvest = expiry.minusDays(isFresh ? (5 + rng.nextInt(4)) : (30 + rng.nextInt(60)));
+					expiry = today.minusDays(10 + rng.nextInt(45));
+					harvest = expiry.minusDays(isFresh ? (5 + rng.nextInt(4)) : (35 + rng.nextInt(60)));
 					onHand = 0;
-					issued = received - 5;
-					LocalDateTime candidateDisposed = expiry.plusDays(1).atStartOfDay().plusHours(10);
-					disposedAt = candidateDisposed.isAfter(now) ? now : candidateDisposed;
+					issued = received - (4 + rng.nextInt(5));
+					disposedAt = clampToNow(expiry.plusDays(1).atStartOfDay().plusHours(10), now);
 				} else if (i % 8 == 0) {
 					status = BatchStatus.NEAR_EXPIRY;
 					expiry = today.plusDays(isFresh ? 1 : 4);
 					harvest = today.minusDays(isFresh ? (3 + rng.nextInt(3)) : (20 + rng.nextInt(60)));
-					onHand = 15 + rng.nextInt(20);
+					onHand = 18 + rng.nextInt(22);
 					issued = received - onHand;
 				} else {
 					status = BatchStatus.SAFE;
-					expiry = today.plusDays(isFresh ? (5 + rng.nextInt(7)) : (45 + rng.nextInt(200)));
-					harvest = today.minusDays(1 + rng.nextInt(isFresh ? 3 : 30));
-					onHand = 20 + rng.nextInt(35);
+					expiry = today.plusDays(isFresh ? (5 + rng.nextInt(8)) : (45 + rng.nextInt(200)));
+					int ageDays = isFresh ? (1 + rng.nextInt(3)) : (5 + rng.nextInt(140));
+					harvest = today.minusDays(ageDays);
+					onHand = 22 + rng.nextInt(38);
 					issued = received - onHand;
 				}
 
@@ -882,9 +975,9 @@ public class DataSeeder {
 						.issuedQty(issued)
 						.status(status)
 						.dataSourceLabel(ProductBatch.DEFAULT_DATA_SOURCE_LABEL)
-						.note("Lô dữ liệu kiểm thử tải NFR")
+						.note("Lô hàng chuẩn hóa mô phỏng chuỗi thời gian 6 tháng")
 						.disposedAt(disposedAt)
-						.createdAt(harvest.atStartOfDay().plusHours(8))
+						.createdAt(clampToNow(harvest.atStartOfDay().plusHours(8), now))
 						.updatedAt(now)
 						.build());
 			}
@@ -922,10 +1015,47 @@ public class DataSeeder {
 				}
 			}
 			cultivationLogRepository.saveAll(newLogs);
+
+			// Add historical shrinkage & stocktake adjustments distributed across the 6 months
+			int adjSeq = 1;
+			for (int m = 0; m < 6; m++) {
+				for (int j = 0; j < 3; j++) {
+					String voucherCode = String.format("ADJ-LOAD-M%d-%02d", m + 1, adjSeq++);
+					if (inventoryAdjustmentRepository.existsByVoucherCode(voucherCode)) {
+						continue;
+					}
+					ProductBatch target = savedBatches.get((m * 17 + j * 11) % savedBatches.size());
+					int daysAgo = Math.max(2, (5 - m) * 30 + 3 + rng.nextInt(24));
+					AdjustmentReason reason = switch ((m + j) % 3) {
+						case 0 -> AdjustmentReason.DAMAGED;
+						case 1 -> AdjustmentReason.LOST;
+						default -> AdjustmentReason.STOCKTAKE_ADJUST;
+					};
+					int qtyLoss = 1 + rng.nextInt(4);
+					int before = Math.max(qtyLoss, target.getOnHandQty() + qtyLoss);
+					newAdjustments.add(InventoryAdjustment.builder()
+							.voucherCode(voucherCode)
+							.batch(target)
+							.reason(reason)
+							.deltaQty(-qtyLoss)
+							.beforeOnHandQty(before)
+							.afterOnHandQty(before - qtyLoss)
+							.note(switch (reason) {
+								case DAMAGED -> "Hư hỏng/dập bao bì khi bốc xếp kho tháng " + (m + 1);
+								case LOST -> "Thất thoát kiểm đếm định kỳ tháng " + (m + 1);
+								default -> "Điều chỉnh lệch kiểm kê kho cuối tháng " + (m + 1);
+							})
+							.actorId(admin.getId())
+							.actorEmail(admin.getEmail())
+							.createdAt(clampToNow(now.minusDays(daysAgo).minusHours(rng.nextInt(8)), now))
+							.build());
+				}
+			}
+
 			if (!newAdjustments.isEmpty()) {
 				inventoryAdjustmentRepository.saveAll(newAdjustments);
 			}
-			log.info("DataSeeder: added {} load-test batches, {} logs, {} disposal adjustments.",
+			log.info("DataSeeder: added {} load-test batches, {} logs, {} inventory adjustments.",
 					savedBatches.size(), newLogs.size(), newAdjustments.size());
 		}
 
@@ -938,133 +1068,252 @@ public class DataSeeder {
 						&& (batch.getStatus() == BatchStatus.SAFE || batch.getStatus() == BatchStatus.NEAR_EXPIRY)
 						&& batch.getFreeQty() > 0)
 				.toList());
-		Set<ProductBatch> modifiedBatches = new LinkedHashSet<>();
 
-		// Top up orders to 400 spread across the last 6 months (180 days)
+		// 4. Add historical + extra active Flash Sale campaigns across 6 months (for KPI-005 trend)
+		List<FlashSaleCampaign> loadCampaigns = seedLoadFlashSaleCampaigns(allBatches, now);
+
+		// 5. Top up orders to 480 across 6 months with clear upward growth trend, 10 provinces & multi-user assignment
 		existingOrders = orderRepository.count();
 		if (existingOrders < LOAD_TARGET_ORDERS) {
 			int toAdd = (int) (LOAD_TARGET_ORDERS - existingOrders);
 			List<Order> newOrders = new ArrayList<>(toAdd);
+			Set<ProductBatch> modifiedBatches = new LinkedHashSet<>();
+			Set<FlashSaleCampaign> modifiedCampaigns = new LinkedHashSet<>();
+			List<ProvinceProfile> provinces = buildProvinceProfiles();
+			String[] bankCodes = { "VNPAYQR", "VCB", "TCB", "MB", "ACB", "BIDV", "VPB", "NCB" };
+			DeliveryFailReason[] failReasons = {
+					DeliveryFailReason.BUYER_NO_ANSWER,
+					DeliveryFailReason.WRONG_ADDRESS,
+					DeliveryFailReason.GOODS_DAMAGED,
+					DeliveryFailReason.BUYER_REFUSED
+			};
+
+			// Generate daysAgo with unmistakable 6-month growth curve:
+			// m=0 (oldest 30d): 36 | m=1: 50 | m=2: 66 | m=3: 84 | m=4: 106 | m=5 (newest 30d): 124 (total = 466)
+			int[] monthCounts = allocateMonthlyOrderCounts(toAdd);
+			List<Integer> daysAgoSchedule = new ArrayList<>(toAdd);
+			for (int m = 0; m < 6; m++) {
+				int windowStart = (5 - m) * 30; // m=5 -> 0..29, m=0 -> 150..179
+				int count = monthCounts[m];
+				for (int j = 0; j < count; j++) {
+					// Even spread inside each 30-day window with slight randomness & mild weekend boost
+					int spreadDay = (int) Math.floor((j + rng.nextDouble() * 0.85) * 30.0 / Math.max(1, count));
+					int dayOffset = Math.min(29, Math.max(0, spreadDay));
+					daysAgoSchedule.add(windowStart + dayOffset);
+				}
+			}
+			// Sort oldest -> newest so order numbers flow chronologically
+			daysAgoSchedule.sort((a, b) -> Integer.compare(b, a));
+
 			int sellableCursor = 0;
+			int refundPendingAssigned = 0;
+			int refundedAssigned = 0;
+
 			for (int i = 0; i < toAdd; i++) {
 				int idx = (int) existingOrders + i + 1;
 				String code = String.format("LOAD-ORD-%04d", idx);
 				if (orderRepository.existsByOrderCode(code)) {
 					continue;
 				}
-				int daysAgo = rng.nextInt(180);
-				LocalDateTime createdAt = now.minusDays(daysAgo).minusHours(rng.nextInt(12));
-				// Avoid adding PENDING orders to demo customer so pending cap stays clear
-				int bucket = i % 20;
+				int daysAgo = daysAgoSchedule.get(i);
+				int monthIndex = Math.min(5, Math.max(0, 5 - (daysAgo / 30))); // 0 (oldest) -> 5 (newest)
+				LocalDateTime createdAt = clampToNow(
+						now.minusDays(daysAgo).minusHours(rng.nextInt(12)).minusMinutes(rng.nextInt(55)),
+						now.minusMinutes(2)
+				);
+
+				// Assign across active ROLE_USER customers with realistic loyal-customer skew
+				User buyer = pickCustomerWeighted(customerPool, rng);
+				ProvinceProfile province = pickProvinceWeighted(provinces, rng);
+				String district = province.districts()[rng.nextInt(province.districts().length)];
+				String street = province.streets()[rng.nextInt(province.streets().length)];
+
+				// Assign in-progress statuses (SHIPPING/CONFIRMED/PACKING) only to recent orders (last 7 days)
 				OrderStatus status;
 				ShipmentStatus shipStatus;
-				PaymentMethod method = (i % 3 == 0) ? PaymentMethod.VNPAY : PaymentMethod.COD;
+				PaymentMethod method = (rng.nextInt(100) < 42) ? PaymentMethod.VNPAY : PaymentMethod.COD;
 				PaymentStatus payStatus;
+				LocalDateTime paidAt = null;
+				LocalDateTime confirmedAt = null;
+				LocalDateTime packingStartedAt = null;
 				LocalDateTime shippedAt = null;
 				LocalDateTime deliveredAt = null;
 				LocalDateTime completedAt = null;
-				LocalDateTime packingStartedAt = null;
+				LocalDateTime cancelledAt = null;
+				LocalDateTime failedAt = null;
 				boolean stockDeducted = false;
 				boolean stockReleased = false;
 				DeliveryFailReason failReason = null;
+				String cancelReason = null;
+				PaymentTransactionStatus vnpTxnStatusOverride = null;
 
-				if (bucket < 14) {
-					status = OrderStatus.COMPLETED;
-					shipStatus = ShipmentStatus.DELIVERED;
-					payStatus = PaymentStatus.PAID;
-					LocalDateTime candidateShippedAt = createdAt.plusHours(6);
-					shippedAt = candidateShippedAt.isAfter(now) ? now : candidateShippedAt;
-					LocalDateTime candidateCompletedAt = createdAt.plusDays(1);
-					completedAt = candidateCompletedAt.isAfter(now) ? now : candidateCompletedAt;
-					deliveredAt = completedAt;
-					stockDeducted = true;
-				} else if (bucket < 16) {
-					status = OrderStatus.CANCELLED;
-					shipStatus = ShipmentStatus.CANCELLED;
-					payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.FAILED : PaymentStatus.UNPAID;
-					stockReleased = true;
-				} else if (bucket == 16) {
-					status = OrderStatus.FAILED;
-					shipStatus = ShipmentStatus.DELIVERY_FAILED;
-					payStatus = PaymentStatus.UNPAID;
-					LocalDateTime candidateShippedAt = createdAt.plusHours(6);
-					shippedAt = candidateShippedAt.isAfter(now) ? now : candidateShippedAt;
-					stockDeducted = true;
-					failReason = DeliveryFailReason.BUYER_NO_ANSWER;
-				} else if (bucket == 17) {
-					status = OrderStatus.SHIPPING;
-					shipStatus = ShipmentStatus.DELIVERING;
-					payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
-					LocalDateTime candidateShippedAt = createdAt.plusHours(6);
-					shippedAt = candidateShippedAt.isAfter(now) ? now : candidateShippedAt;
-					stockDeducted = true;
-				} else if (bucket == 18) {
-					status = OrderStatus.CONFIRMED;
-					shipStatus = ShipmentStatus.NOT_CREATED;
-					payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
-				} else {
+				if (daysAgo <= 2 && i % 4 == 0) {
 					status = OrderStatus.PACKING;
 					shipStatus = ShipmentStatus.NOT_CREATED;
 					payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
-					LocalDateTime candidatePacking = createdAt.plusHours(1);
-					packingStartedAt = candidatePacking.isAfter(now) ? now : candidatePacking;
+					confirmedAt = clampToNow(createdAt.plusMinutes(12), now);
+					packingStartedAt = clampToNow(createdAt.plusHours(1), now);
+				} else if (daysAgo <= 4 && i % 4 == 1) {
+					status = OrderStatus.CONFIRMED;
+					shipStatus = ShipmentStatus.NOT_CREATED;
+					payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
+					confirmedAt = clampToNow(createdAt.plusMinutes(10), now);
+				} else if (daysAgo <= 7 && i % 4 == 2) {
+					status = OrderStatus.SHIPPING;
+					shipStatus = ShipmentStatus.DELIVERING;
+					payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
+					confirmedAt = clampToNow(createdAt.plusMinutes(10), now);
+					shippedAt = clampToNow(createdAt.plusHours(6), now);
+					stockDeducted = true;
+				} else {
+					int roll = rng.nextInt(100);
+					if (roll < 77) {
+						status = OrderStatus.COMPLETED;
+						shipStatus = ShipmentStatus.DELIVERED;
+						payStatus = PaymentStatus.PAID;
+						confirmedAt = clampToNow(createdAt.plusMinutes(10), now);
+						shippedAt = clampToNow(createdAt.plusHours(5 + rng.nextInt(6)), now);
+						int fulfillHours = 16 + rng.nextInt(40);
+						completedAt = clampToNow(createdAt.plusHours(fulfillHours), now);
+						deliveredAt = completedAt;
+						stockDeducted = true;
+					} else if (roll < 92) {
+						status = OrderStatus.CANCELLED;
+						shipStatus = ShipmentStatus.CANCELLED;
+						cancelledAt = clampToNow(createdAt.plusHours(1 + rng.nextInt(4)), now);
+						cancelReason = switch (i % 4) {
+							case 0 -> "Khách thay đổi địa chỉ nhận hàng";
+							case 1 -> "Khách đặt nhầm phân loại khối lượng";
+							case 2 -> "Chờ giao hàng vượt nhu cầu sử dụng";
+							default -> "Khách yêu cầu hủy trước khi đóng gói";
+						};
+						stockReleased = true;
+						if (method == PaymentMethod.VNPAY) {
+							if (refundPendingAssigned < 2 && daysAgo <= 14) {
+								payStatus = PaymentStatus.REFUND_PENDING;
+								vnpTxnStatusOverride = PaymentTransactionStatus.REFUND_PENDING;
+								refundPendingAssigned++;
+							} else if (refundedAssigned < 6) {
+								payStatus = PaymentStatus.REFUNDED;
+								vnpTxnStatusOverride = PaymentTransactionStatus.REFUNDED;
+								refundedAssigned++;
+							} else {
+								payStatus = PaymentStatus.FAILED;
+								vnpTxnStatusOverride = PaymentTransactionStatus.FAILED;
+							}
+						} else {
+							payStatus = PaymentStatus.UNPAID;
+						}
+					} else {
+						status = OrderStatus.FAILED;
+						shipStatus = ShipmentStatus.DELIVERY_FAILED;
+						payStatus = PaymentStatus.UNPAID;
+						confirmedAt = clampToNow(createdAt.plusMinutes(10), now);
+						shippedAt = clampToNow(createdAt.plusHours(6), now);
+						failedAt = clampToNow(createdAt.plusHours(24 + rng.nextInt(24)), now);
+						stockDeducted = true;
+						failReason = failReasons[rng.nextInt(failReasons.length)];
+					}
+				}
+
+				if (payStatus == PaymentStatus.PAID || payStatus == PaymentStatus.REFUND_PENDING || payStatus == PaymentStatus.REFUNDED) {
+					paidAt = clampToNow(createdAt.plusMinutes(3 + rng.nextInt(8)), now);
+				}
+
+				DeliveryMode deliveryMode;
+				long shippingFeeVnd;
+				String carrierLabel;
+				if ("TP. Hồ Chí Minh".equals(province.name()) && rng.nextInt(100) < 10) {
+					deliveryMode = DeliveryMode.WAREHOUSE_PICKUP;
+					shippingFeeVnd = 0L;
+					carrierLabel = "Nhận tại kho AgriTrace";
+				} else if (rng.nextInt(100) < 48) {
+					deliveryMode = DeliveryMode.FRESH_SAME_DAY;
+					shippingFeeVnd = "TP. Hồ Chí Minh".equals(province.name()) ? 20000L : 25000L;
+					carrierLabel = "AgriTrace Express";
+				} else {
+					deliveryMode = DeliveryMode.STANDARD_GHN;
+					shippingFeeVnd = province.shippingFeeVnd();
+					carrierLabel = "GHN Simulator";
 				}
 
 				Order order = Order.builder()
 						.orderCode(code)
-						.user(customer)
+						.user(buyer)
 						.idempotencyKey("IDEM-" + code)
 						.cartHash("HASH-" + code)
 						.orderStatus(status)
 						.paymentMethod(method)
 						.paymentStatus(payStatus)
-						.deliveryMode(i % 2 == 0 ? DeliveryMode.STANDARD_GHN : DeliveryMode.FRESH_SAME_DAY)
+						.deliveryMode(deliveryMode)
 						.shipmentStatus(shipStatus)
-						.recipientName("Khách hàng kiểm thử #" + idx)
-						.recipientPhone("0912000" + String.format("%03d", idx % 1000))
-						.provinceId(202)
-						.provinceName("TP. Hồ Chí Minh")
-						.districtId(1442)
-						.districtName("Quận 1")
-						.wardCode("20101")
-						.wardName("Phường Bến Nghé")
-						.addressLine("Số " + (idx % 120 + 1) + " Đường Nguyễn Huệ")
-						.note("Đơn dữ liệu kiểm thử tải 6 tháng")
+						.recipientName(buyer.getFullName())
+						.recipientPhone(buyer.getPhone() != null ? buyer.getPhone() : "0912000" + String.format("%03d", idx % 1000))
+						.provinceId(province.provinceId())
+						.provinceName(province.name())
+						.districtId(province.districtBaseId() + (idx % 5))
+						.districtName(district)
+						.wardCode(String.valueOf(province.wardBaseCode() + (idx % 10)))
+						.wardName("Phường " + (idx % 12 + 1))
+						.addressLine("Số " + (idx % 180 + 1) + " " + street)
+						.note(monthIndex >= 4 ? "Đơn cao điểm cuối năm — dữ liệu mô phỏng 6 tháng" : "Đơn dữ liệu mô phỏng chuỗi thời gian 6 tháng")
 						.containsFresh(false)
 						.totalWeightGrams(0)
 						.subtotalVnd(0)
-						.shippingFeeVnd(i % 2 == 0 ? 28000L : 20000L)
+						.shippingFeeVnd(shippingFeeVnd)
 						.totalAmountVnd(0)
-						.carrierLabel(i % 2 == 0 ? "GHN Simulator" : "AgriTrace Express")
-						.paidAt(payStatus == PaymentStatus.PAID ? createdAt.plusMinutes(5) : null)
-						.confirmedAt(status != OrderStatus.CANCELLED ? createdAt.plusMinutes(10) : null)
+						.carrierLabel(carrierLabel)
+						.paidAt(paidAt)
+						.confirmedAt(confirmedAt)
 						.packingStartedAt(packingStartedAt)
 						.shippedAt(shippedAt)
 						.deliveredAt(deliveredAt)
 						.completedAt(completedAt)
-						.cancelledAt(status == OrderStatus.CANCELLED ? createdAt.plusHours(2) : null)
-						.failedAt(status == OrderStatus.FAILED ? createdAt.plusDays(1) : null)
+						.cancelledAt(cancelledAt)
+						.cancelReason(cancelReason)
+						.failedAt(failedAt)
 						.stockDeducted(stockDeducted)
 						.stockReleased(stockReleased)
 						.deliveryFailReason(failReason)
 						.createdAt(createdAt)
-						.updatedAt(completedAt != null ? completedAt : createdAt.plusHours(1))
+						.updatedAt(completedAt != null ? completedAt : (failedAt != null ? failedAt : (cancelledAt != null ? cancelledAt : clampToNow(createdAt.plusHours(1), now))))
 						.build();
 
-				int lineCount = 1 + (i % 2);
+				// Slightly larger baskets in later months to sharpen revenue growth trend
+				int maxLines = (monthIndex >= 3) ? 3 : 2;
+				int lineCount = 1 + rng.nextInt(maxLines);
+				boolean addedFlashSaleLine = false;
 				for (int l = 0; l < lineCount; l++) {
-					int qty = 1 + rng.nextInt(3);
+					int qty = 1 + rng.nextInt(monthIndex >= 4 ? 4 : 3);
 					AllocationStatus allocStatus;
 					ProductBatch batch;
+					SaleType saleType = SaleType.REGULAR;
+					FlashSaleCampaign flashSale = null;
+
 					if (status == OrderStatus.FAILED && shipStatus == ShipmentStatus.DELIVERY_FAILED) {
 						allocStatus = AllocationStatus.DAMAGED_WRITTEN_OFF;
-						batch = historicalBatches.get((i + l * 7) % historicalBatches.size());
+						batch = historicalBatches.get((i * 3 + l * 7) % historicalBatches.size());
 					} else if (stockDeducted) {
 						allocStatus = AllocationStatus.ISSUED;
-						batch = historicalBatches.get((i + l * 7) % historicalBatches.size());
+						// Attach ~15% of COMPLETED orders to an overlapping historical Flash Sale campaign for KPI-005
+						if (status == OrderStatus.COMPLETED && !addedFlashSaleLine && rng.nextInt(100) < 22) {
+							FlashSaleCampaign match = findOverlappingCampaign(loadCampaigns, createdAt);
+							if (match != null && match.getSoldQty() + qty <= match.getQuotaQty()) {
+								saleType = SaleType.FLASH_SALE;
+								flashSale = match;
+								batch = match.getBatch();
+								match.setSoldQty(match.getSoldQty() + qty);
+								modifiedCampaigns.add(match);
+								addedFlashSaleLine = true;
+							} else {
+								batch = historicalBatches.get((i * 3 + l * 7) % historicalBatches.size());
+							}
+						} else {
+							batch = historicalBatches.get((i * 3 + l * 7) % historicalBatches.size());
+						}
 					} else if (stockReleased) {
 						allocStatus = AllocationStatus.RELEASED;
-						batch = historicalBatches.get((i + l * 7) % historicalBatches.size());
+						batch = historicalBatches.get((i * 3 + l * 7) % historicalBatches.size());
 					} else {
 						allocStatus = AllocationStatus.RESERVED;
 						batch = pickSellableBatchForReservation(sellableLoadBatches, sellableCursor, qty);
@@ -1073,37 +1322,67 @@ public class DataSeeder {
 						modifiedBatches.add(batch);
 					}
 					ProductSku sku = batch.getSku();
-					addOrderLine(order, sku, batch, SaleType.REGULAR, null, qty, sku.getPriceVnd(), allocStatus, createdAt);
+					long unitPrice = (flashSale != null) ? flashSale.getSalePriceVnd() : sku.getPriceVnd();
+					addOrderLine(order, sku, batch, saleType, flashSale, qty, unitPrice, allocStatus, createdAt);
 				}
+
 				if (order.isContainsFresh() && order.getDeliveryMode() == DeliveryMode.STANDARD_GHN) {
 					order.setDeliveryMode(DeliveryMode.FRESH_SAME_DAY);
-					order.setShippingFeeVnd(20000L);
+					order.setShippingFeeVnd("TP. Hồ Chí Minh".equals(province.name()) ? 20000L : 25000L);
 					order.setCarrierLabel("AgriTrace Express");
 				}
 				recalculateOrderTotals(order);
 				newOrders.add(order);
+
+				// Track per-order intended VNPay txn status via a parallel list? Compute directly from order.paymentStatus below!
+				if (vnpTxnStatusOverride == PaymentTransactionStatus.REFUND_PENDING) {
+					order.setNote("Chờ hoàn tiền VNPay — khách hủy sau thanh toán");
+				} else if (vnpTxnStatusOverride == PaymentTransactionStatus.REFUNDED) {
+					order.setNote("Đã hoàn tiền VNPay thành công");
+				}
 			}
+
 			if (!modifiedBatches.isEmpty()) {
 				productBatchRepository.saveAll(modifiedBatches);
 			}
+			if (!modifiedCampaigns.isEmpty()) {
+				flashSaleCampaignRepository.saveAll(modifiedCampaigns);
+			}
 			List<Order> savedOrders = orderRepository.saveAll(newOrders);
 			List<PaymentTransaction> newPaymentTxns = new ArrayList<>();
-			for (Order savedOrder : savedOrders) {
+			for (int k = 0; k < savedOrders.size(); k++) {
+				Order savedOrder = savedOrders.get(k);
 				if (savedOrder.getPaymentMethod() == PaymentMethod.VNPAY) {
-					boolean isPaid = savedOrder.getPaymentStatus() == PaymentStatus.PAID;
+					PaymentTransactionStatus txnStatus = switch (savedOrder.getPaymentStatus()) {
+						case PAID -> PaymentTransactionStatus.PAID;
+						case REFUND_PENDING -> PaymentTransactionStatus.REFUND_PENDING;
+						case REFUNDED -> PaymentTransactionStatus.REFUNDED;
+						default -> PaymentTransactionStatus.FAILED;
+					};
+					boolean settled = txnStatus == PaymentTransactionStatus.PAID
+							|| txnStatus == PaymentTransactionStatus.REFUND_PENDING
+							|| txnStatus == PaymentTransactionStatus.REFUNDED;
+					String bankCode = bankCodes[k % bankCodes.length];
+					LocalDateTime refundedAt = (txnStatus == PaymentTransactionStatus.REFUNDED)
+							? clampToNow(savedOrder.getUpdatedAt().plusHours(4), now)
+							: null;
 					newPaymentTxns.add(PaymentTransaction.builder()
 							.order(savedOrder)
 							.provider("VNPAY")
 							.txnRef("VNP-" + savedOrder.getOrderCode())
 							.amountVnd(savedOrder.getTotalAmountVnd())
-							.status(isPaid ? PaymentTransactionStatus.PAID : PaymentTransactionStatus.FAILED)
-							.vnpTransactionNo(isPaid ? "LOAD" + savedOrder.getId() : null)
-							.vnpBankCode(isPaid ? "NCB" : null)
-							.vnpResponseCode(isPaid ? "00" : "24")
-							.vnpTransactionStatus(isPaid ? "00" : "02")
+							.status(txnStatus)
+							.vnpTransactionNo(settled ? "1490" + String.format("%04d", savedOrder.getId()) : null)
+							.vnpBankCode(settled ? bankCode : null)
+							.vnpResponseCode(settled ? "00" : "24")
+							.vnpTransactionStatus(settled ? "00" : "02")
 							.clientIp("127.0.0.1")
 							.expireAt(savedOrder.getCreatedAt().plusMinutes(15))
 							.querydrAttempts(0)
+							.refundReason(txnStatus == PaymentTransactionStatus.REFUND_PENDING || txnStatus == PaymentTransactionStatus.REFUNDED
+									? "Khách hủy đơn đã thanh toán VNPay" : null)
+							.refundRef(txnStatus == PaymentTransactionStatus.REFUNDED ? "REF-" + savedOrder.getOrderCode() : null)
+							.refundedAt(refundedAt)
 							.createdAt(savedOrder.getCreatedAt())
 							.updatedAt(savedOrder.getUpdatedAt())
 							.build());
@@ -1112,9 +1391,407 @@ public class DataSeeder {
 			if (!newPaymentTxns.isEmpty()) {
 				paymentTransactionRepository.saveAll(newPaymentTxns);
 			}
-			log.info("DataSeeder: added {} load-test orders across last 6 months ({} VNPay txns, {} batches reserved).",
-					savedOrders.size(), newPaymentTxns.size(), modifiedBatches.size());
+			log.info("DataSeeder: added {} load-test orders across 6 months ({} VNPay txns, {} batches reserved, {} Flash Sale campaigns updated).",
+					savedOrders.size(), newPaymentTxns.size(), modifiedBatches.size(), modifiedCampaigns.size());
 		}
+
+		// 6. Seed baseline monitoring AuditLogs if none exist yet
+		if (auditLogRepository.count() == 0) {
+			seedLoadAuditLogs(admin, now);
+		}
+	}
+
+	private void seedLoadUsers(LocalDateTime now, Random rng) {
+		String encodedPwd = passwordEncoder.encode(LOAD_CUSTOMER_PASSWORD);
+		List<User> toSave = new ArrayList<>();
+
+		// 2 additional RBAC operator admins
+		String[][] adminSpecs = {
+				{ "Phạm Minh Tuấn", "ops@agritrace.vn", "0901000002" },
+				{ "Lê Hoàng Yến", "finance@agritrace.vn", "0901000003" }
+		};
+		for (int i = 0; i < adminSpecs.length; i++) {
+			if (!userRepository.existsByEmailIgnoreCase(adminSpecs[i][1])) {
+				toSave.add(User.builder()
+						.fullName(adminSpecs[i][0])
+						.email(adminSpecs[i][1])
+						.passwordHash(encodedPwd)
+						.phone(adminSpecs[i][2])
+						.role(Role.ROLE_ADMIN)
+						.locked(false)
+						.sessionVersion(1)
+						.createdAt(now.minusDays(175 - i * 10L))
+						.updatedAt(now)
+						.build());
+			}
+		}
+
+		// 26 realistic Vietnamese customers (last 2 locked to demonstrate user status control)
+		String[][] customerSpecs = {
+				{ "Trần Thị Thu Hà", "thuha.tran@gmail.com", "0913100001" },
+				{ "Nguyễn Hoàng Nam", "hoangnam.nguyen@gmail.com", "0913100002" },
+				{ "Lê Minh Khoa", "minhkhoa.le@gmail.com", "0913100003" },
+				{ "Phạm Ngọc Mai", "ngocmai.pham@gmail.com", "0913100004" },
+				{ "Vũ Quốc Dũng", "quocdung.vu@gmail.com", "0913100005" },
+				{ "Đặng Thanh Tâm", "thanhtam.dang@gmail.com", "0913100006" },
+				{ "Bùi Gia Huy", "giahuy.bui@gmail.com", "0913100007" },
+				{ "Đỗ Phương Linh", "phuonglinh.do@gmail.com", "0913100008" },
+				{ "Hoàng Tuấn Anh", "tuananh.hoang@gmail.com", "0913100009" },
+				{ "Hồ Bảo Trâm", "baotram.ho@gmail.com", "0913100010" },
+				{ "Ngô Đức Thịnh", "ducthinh.ngo@gmail.com", "0913100011" },
+				{ "Dương Khánh Vy", "khanhvy.duong@gmail.com", "0913100012" },
+				{ "Lý Văn Phúc", "vanphuc.ly@gmail.com", "0913100013" },
+				{ "Phan Mỹ Duyên", "myduyen.phan@gmail.com", "0913100014" },
+				{ "Võ Anh Kiệt", "anhkiet.vo@gmail.com", "0913100015" },
+				{ "Trương Thảo Nguyên", "thaonguyen.truong@gmail.com", "0913100016" },
+				{ "Cao Nhật Minh", "nhatminh.cao@gmail.com", "0913100017" },
+				{ "Huỳnh Kim Ngân", "kimngan.huynh@gmail.com", "0913100018" },
+				{ "Lương Hải Đăng", "haidang.luong@gmail.com", "0913100019" },
+				{ "Mai Quỳnh Anh", "quynhanh.mai@gmail.com", "0913100020" },
+				{ "Tạ Văn Hậu", "vanhau.ta@gmail.com", "0913100021" },
+				{ "Đinh Thị Lan", "lan.dinh@gmail.com", "0913100022" },
+				{ "Nguyễn Tấn Phát", "tanphat.nguyen@gmail.com", "0913100023" },
+				{ "Trần Ngọc Bích", "ngocbich.tran@gmail.com", "0913100024" },
+				{ "Phùng Văn Sơn", "vanson.phung@gmail.com", "0913100025" },
+				{ "Kiều Thúy Hằng", "thuyhang.kieu@gmail.com", "0913100026" }
+		};
+		for (int i = 0; i < customerSpecs.length; i++) {
+			if (!userRepository.existsByEmailIgnoreCase(customerSpecs[i][1])) {
+				boolean locked = i >= customerSpecs.length - 2;
+				int daysAgo = 15 + (int) Math.round((customerSpecs.length - i) * 6.0) + rng.nextInt(5);
+				LocalDateTime createdAt = clampToNow(now.minusDays(Math.min(180, daysAgo)), now);
+				toSave.add(User.builder()
+						.fullName(customerSpecs[i][0])
+						.email(customerSpecs[i][1])
+						.passwordHash(encodedPwd)
+						.phone(customerSpecs[i][2])
+						.role(Role.ROLE_USER)
+						.locked(locked)
+						.sessionVersion(1)
+						.createdAt(createdAt)
+						.updatedAt(now)
+						.build());
+			}
+		}
+		if (!toSave.isEmpty()) {
+			userRepository.saveAll(toSave);
+			log.info("DataSeeder: added {} load-test users (admins + customers).", toSave.size());
+		}
+	}
+
+	private List<FlashSaleCampaign> seedLoadFlashSaleCampaigns(List<ProductBatch> allBatches, LocalDateTime now) {
+		List<FlashSaleCampaign> existing = flashSaleCampaignRepository.findAll();
+		boolean alreadySeeded = existing.stream()
+				.anyMatch(c -> c.getTitle() != null && c.getTitle().startsWith("[FS-6M]"));
+		if (alreadySeeded) {
+			return existing;
+		}
+		List<ProductBatch> eligible = allBatches.stream()
+				.filter(b -> b.getBatchCode().startsWith("LOAD-LOT-")
+						&& (b.getStatus() == BatchStatus.SAFE || b.getStatus() == BatchStatus.NEAR_EXPIRY))
+				.toList();
+		if (eligible.isEmpty()) {
+			return existing;
+		}
+		List<FlashSaleCampaign> created = new ArrayList<>();
+		String[] labels = {
+				"[FS-6M] Tuần lễ Nông sản Sạch tháng 7",
+				"[FS-6M] Giải cứu Rau củ Đà Lạt tháng 8",
+				"[FS-6M] Siêu hội Trái cây Mùa thu tháng 9",
+				"[FS-6M] Flash Sale Đặc sản Vùng miền 10.10",
+				"[FS-6M] Tuần lễ Hữu cơ Đỉnh cao 11.11",
+				"[FS-6M] Ưu đãi Giáng sinh Nông sản Việt 12.12",
+				"[FS-6M] Giờ vàng Cuối năm - Đợt 1",
+				"[FS-6M] Giờ vàng Cuối năm - Đợt 2"
+		};
+		int[] startDaysAgo = { 165, 138, 108, 78, 48, 20, 9, 3 };
+		int[] durationDays = { 12, 12, 12, 14, 14, 12, 6, 6 };
+		for (int i = 0; i < labels.length; i++) {
+			ProductBatch batch = eligible.get((i * 7) % eligible.size());
+			long basePrice = batch.getSku().getPriceVnd();
+			int discount = 20 + (i % 4) * 5;
+			long salePrice = Math.max(10000L, Math.round((basePrice * (100 - discount) / 100.0) / 1000.0) * 1000L);
+			LocalDateTime startAt = now.minusDays(startDaysAgo[i]);
+			LocalDateTime endAt = startAt.plusDays(durationDays[i]);
+			boolean isActive = !endAt.isBefore(now);
+			created.add(flashSaleCampaignRepository.save(FlashSaleCampaign.builder()
+					.batch(batch)
+					.title(labels[i])
+					.discountPercent(discount)
+					.salePriceVnd(salePrice)
+					.quotaQty(35 + (i * 5))
+					.reservedQty(0)
+					.soldQty(0)
+					.maxQtyPerUser(3)
+					.startAt(startAt)
+					.endAt(endAt)
+					.active(isActive)
+					.createdBy(ADMIN_EMAIL)
+					.createdAt(startAt.minusHours(6))
+					.updatedAt(now)
+					.build()));
+		}
+		List<FlashSaleCampaign> combined = new ArrayList<>(existing);
+		combined.addAll(created);
+		return combined;
+	}
+
+	private void seedLoadAuditLogs(User admin, LocalDateTime now) {
+		List<AuditLog> entries = List.of(
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("INVENTORY").action("BATCH_RECALL_ACTIVATED").targetRef("AT-CC-REC-001")
+						.severity(AuditSeverity.CRITICAL).details("Kích hoạt thu hồi lô cà chua bi do lệch độ ẩm kho mát")
+						.createdAt(now.minusDays(1)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("PAYMENT").action("VNPAY_RECON_ESCALATED").targetRef(RECON_DEMO_TXN_REF)
+						.severity(AuditSeverity.WARNING).details("Quá thời gian QueryDR lần 2 — chuyển đối soát thủ công")
+						.createdAt(now.minusDays(1).plusMinutes(30)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("SECURITY").action("USER_ACCOUNT_LOCKED").targetRef("vanson.phung@gmail.com")
+						.severity(AuditSeverity.WARNING).details("Khóa tạm thời do đăng nhập sai nhiều lần")
+						.createdAt(now.minusDays(4)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("SECURITY").action("USER_ACCOUNT_LOCKED").targetRef("thuyhang.kieu@gmail.com")
+						.severity(AuditSeverity.WARNING).details("Khóa tài khoản theo yêu cầu rà soát bảo mật")
+						.createdAt(now.minusDays(7)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("FLASH_SALE").action("CAMPAIGN_CREATED").targetRef("FS-12-12")
+						.severity(AuditSeverity.INFO).details("Khởi tạo chiến dịch Flash Sale cao điểm cuối năm 12.12")
+						.createdAt(now.minusDays(20)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("INVENTORY").action("BATCH_DISPOSED").targetRef("AT-CC-DSP-001")
+						.severity(AuditSeverity.INFO).details("Lập phiếu tiêu hủy lô quá hạn bảo quản")
+						.createdAt(now.minusDays(5)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("PAYMENT").action("VNPAY_REFUND_COMPLETED").targetRef("REF-LOAD-ORD-0200")
+						.severity(AuditSeverity.INFO).details("Hoàn tất hoàn tiền VNPay cho đơn hủy trước đóng gói")
+						.createdAt(now.minusDays(12)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("SETTINGS").action("THRESHOLD_UPDATED").targetRef("D2_FRESH_NEAR_EXPIRY_DAYS")
+						.severity(AuditSeverity.INFO).details("Xác nhận ngưỡng cận hạn nhóm tươi sống là 2 ngày")
+						.createdAt(now.minusDays(45)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("SECURITY").action("FAILED_LOGIN_SPIKE").targetRef("103.56.158.12")
+						.severity(AuditSeverity.CRITICAL).details("Cảnh báo tăng đột biến đăng nhập sai mật khẩu từ một IP")
+						.createdAt(now.minusDays(18)).build(),
+				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
+						.module("CATALOG").action("BULK_IMPORT_VALIDATED").targetRef("LOAD-88-PRODUCTS")
+						.severity(AuditSeverity.INFO).details("Đồng bộ 88 sản phẩm nông sản sạch cùng 220 lô truy xuất")
+						.createdAt(now.minusDays(2)).build()
+		);
+		auditLogRepository.saveAll(entries);
+	}
+
+	private static int[] allocateMonthlyOrderCounts(int total) {
+		double[] weights = { 36, 50, 66, 84, 106, 124 };
+		double sumWeights = 0;
+		for (double w : weights) {
+			sumWeights += w;
+		}
+		int[] counts = new int[6];
+		int assigned = 0;
+		for (int i = 0; i < 6; i++) {
+			counts[i] = (int) Math.floor(total * weights[i] / sumWeights);
+			assigned += counts[i];
+		}
+		int remainder = total - assigned;
+		for (int i = 5; remainder > 0; i = (i == 0 ? 5 : i - 1)) {
+			counts[i]++;
+			remainder--;
+		}
+		return counts;
+	}
+
+	private static LocalDateTime clampToNow(LocalDateTime candidate, LocalDateTime max) {
+		return candidate.isAfter(max) ? max : candidate;
+	}
+
+	private static User pickCustomerWeighted(List<User> customers, Random rng) {
+		int size = customers.size();
+		if (size == 1) {
+			return customers.get(0);
+		}
+		// Square random value to concentrate ~50% of orders on repeat loyal buyers
+		double r = rng.nextDouble();
+		int index = (int) Math.floor(r * r * size);
+		return customers.get(Math.min(size - 1, Math.max(0, index)));
+	}
+
+	private static ProvinceProfile pickProvinceWeighted(List<ProvinceProfile> provinces, Random rng) {
+		int totalWeight = provinces.stream().mapToInt(ProvinceProfile::weight).sum();
+		int target = rng.nextInt(totalWeight);
+		int acc = 0;
+		for (ProvinceProfile p : provinces) {
+			acc += p.weight();
+			if (target < acc) {
+				return p;
+			}
+		}
+		return provinces.get(0);
+	}
+
+	private static FlashSaleCampaign findOverlappingCampaign(List<FlashSaleCampaign> campaigns, LocalDateTime timestamp) {
+		for (FlashSaleCampaign c : campaigns) {
+			if (!timestamp.isBefore(c.getStartAt()) && !timestamp.isAfter(c.getEndAt())) {
+				return c;
+			}
+		}
+		return null;
+	}
+
+	private static String formatWeightLabel(String unit, int weightGrams) {
+		String weightText = (weightGrams >= 1000 && weightGrams % 1000 == 0)
+				? (weightGrams / 1000) + "kg"
+				: weightGrams + "g";
+		return unit + " " + weightText;
+	}
+
+	private List<ProvinceProfile> buildProvinceProfiles() {
+		return List.of(
+				new ProvinceProfile(202, "TP. Hồ Chí Minh", 1442, 20101, 20000L, 34,
+						new String[] { "Quận 1", "Quận 3", "Quận 7", "Bình Thạnh", "TP. Thủ Đức" },
+						new String[] { "Đường Lê Lợi", "Đường Nguyễn Huệ", "Đường Nguyễn Thị Thập", "Đường Phan Xích Long", "Đường Võ Văn Ngân" }),
+				new ProvinceProfile(201, "Hà Nội", 1482, 10101, 32000L, 20,
+						new String[] { "Ba Đình", "Cầu Giấy", "Đống Đa", "Hoàn Kiếm" },
+						new String[] { "Đường Kim Mã", "Đường Xuân Thủy", "Phố Thái Hà", "Phố Tràng Tiền" }),
+				new ProvinceProfile(203, "Đà Nẵng", 1526, 40101, 29000L, 10,
+						new String[] { "Hải Châu", "Thanh Khê", "Sơn Trà" },
+						new String[] { "Đường Bạch Đằng", "Đường Nguyễn Văn Linh", "Đường Võ Nguyên Giáp" }),
+				new ProvinceProfile(220, "Cần Thơ", 1568, 55010, 26000L, 7,
+						new String[] { "Ninh Kiều", "Cái Răng" },
+						new String[] { "Đại lộ Hòa Bình", "Đường 30 Tháng 4" }),
+				new ProvinceProfile(205, "Bình Dương", 1538, 44010, 24000L, 7,
+						new String[] { "Thủ Dầu Một", "Dĩ An" },
+						new String[] { "Đại lộ Bình Dương", "Đường Nguyễn An Ninh" }),
+				new ProvinceProfile(207, "Đồng Nai", 1546, 46010, 24000L, 6,
+						new String[] { "Biên Hòa", "Long Thành" },
+						new String[] { "Đường Phạm Văn Thuận", "Đường Đồng Khởi" }),
+				new ProvinceProfile(208, "Lâm Đồng", 1552, 42010, 26000L, 5,
+						new String[] { "TP. Đà Lạt", "TP. Bảo Lộc" },
+						new String[] { "Đường Trần Phú", "Đường Phan Đình Phùng" }),
+				new ProvinceProfile(224, "Hải Phòng", 1602, 31010, 34000L, 4,
+						new String[] { "Lê Chân", "Ngô Quyền" },
+						new String[] { "Đường Lạch Tray", "Đường Điện Biên Phủ" }),
+				new ProvinceProfile(228, "Khánh Hòa", 1620, 58010, 30000L, 4,
+						new String[] { "TP. Nha Trang" },
+						new String[] { "Đường Trần Phú", "Đường Lê Thánh Tôn" }),
+				new ProvinceProfile(206, "Bà Rịa - Vũng Tàu", 1542, 72010, 25000L, 3,
+						new String[] { "TP. Vũng Tàu" },
+						new String[] { "Đường Ba Cu", "Đường Thùy Vân" })
+		);
+	}
+
+	private static String pexels(long photoId) {
+		return "https://images.pexels.com/photos/" + photoId + "/pexels-photo-" + photoId + ".jpeg?auto=compress&cs=tinysrgb&w=800";
+	}
+
+	private List<LoadProductSpec> buildLoadProductSpecs() {
+		return List.of(
+				// Rau củ tươi (14 sản phẩm, FRESH) — ảnh thực tế từ Pexels
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DALAT", "Cà rốt baby Đà Lạt", "ca-rot-baby-da-lat", "Đà Lạt, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, pexels(41499025), 36000L, 500, 1000, "Túi"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DALAT", "Bông cải xanh hữu cơ Đà Lạt", "bong-cai-xanh-huu-co-da-lat", "Đà Lạt, Lâm Đồng", "Organic", DeliveryGroup.FRESH, pexels(30280330), 45000L, 400, 800, "Búp"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-CAUDAT", "Bí đỏ hồ lô Cầu Đất", "bi-do-ho-lo-cau-dat", "Cầu Đất, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, IMG_SQUASH, 32000L, 1000, 2000, "Quả"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DALAT", "Khoai tây bi Đà Lạt", "khoai-tay-bi-da-lat", "Đà Lạt, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, pexels(36400786), 38000L, 500, 1000, "Túi"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-CAUDAT", "Củ cải trắng Đà Lạt", "cu-cai-trang-da-lat", "Cầu Đất, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, IMG_RADISH_WHITE, 30000L, 500, 1000, "Túi"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DALAT", "Rau xanh hữu cơ thủy canh Đà Lạt", "rau-xanh-huu-co-thuy-canh", "Đà Lạt, Lâm Đồng", "Organic", DeliveryGroup.FRESH, pexels(38384709), 42000L, 300, 600, "Gói"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DALAT", "Cà chua bi Berrymato Đà Lạt", "ca-chua-bi-berrymato-da-lat", "Đà Lạt, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, pexels(38384710), 46000L, 350, 700, "Hộp"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-CAUDAT", "Ớt chuông đỏ Đà Lạt", "ot-chuong-do-da-lat", "Đà Lạt, Lâm Đồng", "GlobalGAP", DeliveryGroup.FRESH, pexels(18640811), 58000L, 500, 1000, "Khay"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DALAT", "Combo củ dền đỏ & rau củ tươi", "combo-cu-den-rau-cu-tuoi", "Đà Lạt, Lâm Đồng", "Organic", DeliveryGroup.FRESH, pexels(41679955), 69000L, 1000, 2000, "Giỏ"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-CAUDAT", "Su hào xanh Cầu Đất", "su-hao-xanh-cau-dat", "Cầu Đất, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, IMG_KOHLRABI, 29000L, 500, 1000, "Túi"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DONGTHAP", "Mướp hương hữu cơ Đồng Tháp", "muop-huong-huu-co-dong-thap", "Đồng Tháp", "VietGAP", DeliveryGroup.FRESH, IMG_LOOFAH, 34000L, 500, 1000, "Túi"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DALAT", "Hành tây tím Đà Lạt", "hanh-tay-tim-da-lat", "Đà Lạt, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, pexels(38709102), 33000L, 500, 1000, "Túi"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-CAUDAT", "Bí ngô xanh vàng Cầu Đất", "bi-ngo-xanh-vang-cau-dat", "Cầu Đất, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, pexels(5641210), 44000L, 1000, 2000, "Quả"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DAKLAK", "Bí ngòi & cà tím hữu cơ", "bi-ngoi-ca-tim-huu-co", "Đắk Lắk", "Organic", DeliveryGroup.FRESH, pexels(34476509), 52000L, 600, 1200, "Khay"),
+				new LoadProductSpec("rau-cu-tuoi", "FRM-DONGTHAP", "Bắp ngô ngọt vàng tươi", "bap-ngo-ngot-vang-tuoi", "Đồng Tháp", "VietGAP", DeliveryGroup.FRESH, pexels(5648605), 34000L, 500, 1000, "Túi"),
+
+				// Trái cây (14 sản phẩm, FRESH) — ảnh thực tế Pexels + ảnh người dùng cung cấp
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Vải thiều tươi tuyển chọn", "vai-thieu-tuoi-tuyen-chon", "Hải Dương / Đồng Tháp", "VietGAP", DeliveryGroup.FRESH, IMG_LYCHEE, 78000L, 1000, 2000, "Hộp"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Dứa mật chín cây đóng gói", "dua-mat-chin-cay-dong-goi", "Tiền Giang", "VietGAP", DeliveryGroup.FRESH, pexels(40082914), 48000L, 1000, 2000, "Quả"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Cam quýt vàng mọng nước", "cam-quyt-vang-mong-nuoc", "Vĩnh Long", "VietGAP", DeliveryGroup.FRESH, IMG_MANDARIN, 65000L, 1000, 2000, "Túi"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Dưa hấu không hạt Long An", "dua-hau-khong-hat-long-an", "Long An", "VietGAP", DeliveryGroup.FRESH, IMG_WATERMELON, 55000L, 2000, 4000, "Quả"),
+				new LoadProductSpec("trai-cay", "FRM-DALAT", "Combo dâu tây, cam & mơ Đà Lạt", "combo-dau-tay-cam-mo", "Đà Lạt, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, pexels(27919295), 138000L, 1000, 2000, "Hộp"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Táo đỏ Fuji tươi", "tao-do-fuji-tuoi", "Ninh Thuận", "GlobalGAP", DeliveryGroup.FRESH, IMG_APPLE_RED, 95000L, 1000, 2000, "Khay"),
+				new LoadProductSpec("trai-cay", "FRM-DALAT", "Chuối Laba chín cây Đà Lạt", "chuoi-laba-chin-cay-da-lat", "Đà Lạt, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, IMG_BANANA_LABA, 46000L, 1000, 2000, "Nải"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Vải thiều chín mọng loại 1", "vai-thieu-chin-mong-loai-1", "Bắc Giang", "OCOP", DeliveryGroup.FRESH, pexels(41133182), 92000L, 1000, 2000, "Khay"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Xoài & dưa hấu tươi chín cây", "xoai-dua-hau-chin-cay", "Đồng Tháp", "VietGAP", DeliveryGroup.FRESH, pexels(35759877), 76000L, 1500, 3000, "Combo"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Chuối, nho & táo hữu cơ", "chuoi-nho-tao-huu-co", "Bến Tre", "Organic", DeliveryGroup.FRESH, pexels(28990022), 98000L, 1200, 2400, "Giỏ"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Chuối xanh miền Tây", "chuoi-xanh-mien-tay", "Bến Tre", "VietGAP", DeliveryGroup.FRESH, IMG_BANANA_GREEN, 38000L, 1000, 2000, "Nải"),
+				new LoadProductSpec("trai-cay", "FRM-CAUDAT", "Cam quýt giống Nhật tuyển chọn", "cam-quyt-giong-nhat", "Lâm Đồng", "GlobalGAP", DeliveryGroup.FRESH, pexels(34996889), 118000L, 1000, 2000, "Hộp"),
+				new LoadProductSpec("trai-cay", "FRM-DALAT", "Mâm dưa hấu, dâu tây & cam mật", "mam-dua-hau-dau-tay-cam-mat", "Đà Lạt, Lâm Đồng", "VietGAP", DeliveryGroup.FRESH, pexels(14417917), 159000L, 1500, 3000, "Hộp"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Sầu riêng Ri6 Tiền Giang", "sau-rieng-ri6-tien-giang", "Tiền Giang", "OCOP, VietGAP", DeliveryGroup.FRESH, IMG_DURIAN, 185000L, 1500, 3000, "Quả"),
+				new LoadProductSpec("trai-cay", "FRM-DONGTHAP", "Mít Thái chín cây Tiền Giang", "mit-thai-chin-cay-tien-giang", "Tiền Giang", "VietGAP", DeliveryGroup.FRESH, IMG_JACKFRUIT, 68000L, 1000, 2000, "Khay"),
+				new LoadProductSpec("trai-cay", "FRM-DALAT", "Lê xanh tươi tuyển chọn", "le-xanh-tuoi-tuyen-chon", "Đà Lạt, Lâm Đồng", "GlobalGAP", DeliveryGroup.FRESH, IMG_PEAR, 88000L, 1000, 2000, "Hộp"),
+
+				// Gạo & ngũ cốc (14 sản phẩm, STANDARD) — ảnh thực tế Pexels + ảnh người dùng cung cấp
+				new LoadProductSpec("gao-ngu-coc", "FRM-SOCTRANG", "Gạo Jasmine thơm Long An", "gao-jasmine-long-an", "Long An", "VietGAP", DeliveryGroup.STANDARD, pexels(36346840), 72000L, 2000, 5000, "Túi"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-SOCTRANG", "Gạo trắng & gạo đỏ Tây Bắc", "gao-trang-gao-do-tay-bac", "Điện Biên", "OCOP", DeliveryGroup.STANDARD, pexels(4110260), 78000L, 1000, 2000, "Túi"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-SOCTRANG", "Gạo Japonica hữu cơ giống Nhật", "gao-japonica-huu-co", "Sóc Trăng", "Organic", DeliveryGroup.STANDARD, pexels(4187615), 95000L, 2000, 5000, "Túi"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-SOCTRANG", "Gạo Séng Cù Lào Cai đặc sản", "gao-seng-cu-lao-cai", "Lào Cai", "OCOP 4*", DeliveryGroup.STANDARD, pexels(7851798), 112000L, 2000, 5000, "Túi"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-SOCTRANG", "Gạo lứt hạt dài phơi nắng", "gao-lut-hat-dai-phoi-nang", "Sóc Trăng", "Organic", DeliveryGroup.STANDARD, pexels(18446086), 68000L, 1000, 2000, "Túi"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-SOCTRANG", "Combo tam sắc gạo hữu cơ", "combo-tam-sac-gao-huu-co", "Sóc Trăng", "OCOP", DeliveryGroup.STANDARD, pexels(4110255), 125000L, 1500, 3000, "Hộp"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-SOCTRANG", "Gạo thơm phơi nắng khay tre", "gao-thom-phoi-nang-khay-tre", "Sóc Trăng", "VietGAP", DeliveryGroup.STANDARD, pexels(40328787), 86000L, 2000, 5000, "Túi"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-DAKLAK", "Đậu xanh nguyên vỏ hữu cơ", "dau-xanh-nguyen-vo", "Đắk Lắk", "Organic", DeliveryGroup.STANDARD, pexels(6596345), 48000L, 500, 1000, "Hũ"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-DAKLAK", "Đậu đỏ hữu cơ 500g", "dau-do-huu-co-500g", "Đắk Lắk", "Organic", DeliveryGroup.STANDARD, IMG_RED_BEANS, 54000L, 500, 1000, "Túi"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-CAUDAT", "Ngũ cốc nguyên hạt hỗn hợp", "ngu-coc-nguyen-hat-hon-hop", "Lâm Đồng", "Organic", DeliveryGroup.STANDARD, pexels(1192037), 79000L, 500, 1000, "Hộp"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-DAKLAK", "Hạt hạnh nhân nguyên vị", "hat-hanh-nhan-nguyen-vi", "Đắk Lắk", "HACCP, OCOP", DeliveryGroup.STANDARD, pexels(6596346), 159000L, 500, 1000, "Hũ"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-DAKLAK", "Hạt óc chó nhân tuyển chọn", "hat-oc-cho-nhan-tuyen-chon", "Đắk Lắk", "HACCP", DeliveryGroup.STANDARD, pexels(6660245), 148000L, 300, 600, "Hũ"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-SOCTRANG", "Hạt lanh nâu hữu cơ", "hat-lanh-nau-huu-co", "Sóc Trăng", "Organic", DeliveryGroup.STANDARD, pexels(8585153), 84000L, 500, 1000, "Túi"),
+				new LoadProductSpec("gao-ngu-coc", "FRM-DONGTHAP", "Hạt hướng dương & diêm mạch", "hat-huong-duong-diem-mach", "Đồng Tháp", "VietGAP", DeliveryGroup.STANDARD, pexels(7421114), 96000L, 300, 600, "Hũ"),
+
+				// Gia vị Việt (14 sản phẩm, STANDARD) — bỏ món nước chấm/sốt, chỉ giữ nông sản gia vị
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Quế thanh Yên Bái tuyển chọn", "que-thanh-yen-bai", "Yên Bái", "OCOP", DeliveryGroup.STANDARD, pexels(6176579), 64000L, 150, 300, "Hộp"),
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Bột quế hữu cơ mịn", "bot-que-huu-co-min", "Yên Bái", "Organic", DeliveryGroup.STANDARD, pexels(6176575), 69000L, 150, 300, "Hũ"),
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Quế ống & đinh hương mộc", "que-ong-dinh-huong-moc", "Yên Bái", "OCOP 4*", DeliveryGroup.STANDARD, pexels(7925819), 78000L, 150, 300, "Túi"),
+				new LoadProductSpec("gia-vi-viet", "FRM-DAKLAK", "Hoa hồi & nghệ thảo mộc", "hoa-hoi-nghe-thao-moc", "Lạng Sơn", "OCOP 4*", DeliveryGroup.STANDARD, pexels(678414), 85000L, 150, 300, "Túi"),
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Gia vị quế & thảo mộc khô", "gia-vi-que-thao-moc-kho", "Yên Bái", "HACCP", DeliveryGroup.STANDARD, pexels(6176581), 76000L, 200, 400, "Hũ"),
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Ớt đỏ khô phơi nắng tự nhiên", "ot-do-kho-phoi-nang", "Quảng Ngãi", "VietGAP", DeliveryGroup.STANDARD, pexels(18449977), 46000L, 150, 300, "Túi"),
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Ớt hiểm đỏ tươi", "ot-hiem-do-tuoi", "Quảng Ngãi", "VietGAP", DeliveryGroup.FRESH, IMG_CHILI_FRESH, 38000L, 250, 500, "Túi"),
+				new LoadProductSpec("gia-vi-viet", "FRM-SOCTRANG", "Combo tỏi, gừng & hành tím quê", "combo-toi-gung-hanh-tim", "Sóc Trăng", "OCOP", DeliveryGroup.STANDARD, pexels(37175473), 74000L, 500, 1000, "Túi"),
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Chanh tươi & tỏi cô đơn Lý Sơn", "chanh-tuoi-toi-co-don", "Quảng Ngãi", "OCOP", DeliveryGroup.STANDARD, pexels(35590215), 148000L, 300, 600, "Túi"),
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Quế thanh đóng hộp quà biếu", "que-thanh-hop-qua-bieu", "Yên Bái", "OCOP 5*", DeliveryGroup.STANDARD, pexels(6176577), 115000L, 250, 500, "Hộp"),
+				new LoadProductSpec("gia-vi-viet", "FRM-PHUQUOC", "Quế thanh đặc sản vùng cao", "que-thanh-dac-san-vung-cao", "Yên Bái", "OCOP 4*", DeliveryGroup.STANDARD, pexels(6176576), 82000L, 200, 400, "Bó"),
+
+				// Đặc sản vùng (14 sản phẩm, STANDARD) — bỏ toàn bộ ảnh ly nước/trà pha/latte, chỉ giữ nông sản thô/lá trà/hạt/mật ong
+				new LoadProductSpec("dac-san-vung", "FRM-CAUDAT", "Lá trà hữu cơ chế biến sạch", "la-tra-huu-co-che-bien-sach", "Cầu Đất, Lâm Đồng", "Organic, OCOP", DeliveryGroup.STANDARD, pexels(6875313), 165000L, 200, 400, "Hộp"),
+				new LoadProductSpec("dac-san-vung", "FRM-CAUDAT", "Búp trà xanh tươi hái sáng", "bup-tra-xanh-tuoi-hai-sang", "Cầu Đất, Lâm Đồng", "VietGAP", DeliveryGroup.STANDARD, pexels(6870854), 135000L, 150, 300, "Hộp"),
+				new LoadProductSpec("dac-san-vung", "FRM-CAUDAT", "Lá trà Shan Tuyết Hà Giang", "la-tra-shan-tuyet-ha-giang", "Hà Giang", "Organic, OCOP", DeliveryGroup.STANDARD, pexels(35141996), 215000L, 200, 400, "Hộp"),
+				new LoadProductSpec("dac-san-vung", "FRM-DALAT", "Búp chè non tuyển chọn Cầu Đất", "bup-che-non-tuyen-chon-cau-dat", "Lâm Đồng", "VietGAP", DeliveryGroup.STANDARD, pexels(31756539), 185000L, 150, 300, "Hộp"),
+				new LoadProductSpec("dac-san-vung", "FRM-DALAT", "Lá trà xanh đồi chè Cầu Đất", "la-tra-xanh-doi-che-cau-dat", "Đà Lạt, Lâm Đồng", "VietGAP", DeliveryGroup.STANDARD, pexels(6130135), 118000L, 150, 300, "Hộp"),
+				new LoadProductSpec("dac-san-vung", "FRM-SOCTRANG", "Mật ong rừng tràm U Minh Hạ", "mat-ong-rung-u-minh", "Cà Mau", "OCOP 5*", DeliveryGroup.STANDARD, pexels(7990478), 210000L, 500, 1000, "Chai"),
+				new LoadProductSpec("dac-san-vung", "FRM-DAKLAK", "Mật ong bánh tổ tự nhiên", "mat-ong-banh-to-tu-nhien", "Đắk Lắk", "VietGAP", DeliveryGroup.STANDARD, pexels(4921856), 245000L, 400, 800, "Hũ"),
+				new LoadProductSpec("dac-san-vung", "FRM-DAKLAK", "Mật ong chanh gừng nguyên liệu", "mat-ong-chanh-gung-nguyen-lieu", "Đắk Lắk", "HACCP", DeliveryGroup.STANDARD, pexels(9095459), 148000L, 350, 700, "Hũ"),
+				new LoadProductSpec("dac-san-vung", "FRM-DAKLAK", "Hạt điều tươi thu hoạch Đắk Lắk", "hat-dieu-tuoi-thu-hoach-dak-lak", "Đắk Lắk", "OCOP, VietGAP", DeliveryGroup.STANDARD, pexels(34449058), 112000L, 500, 1000, "Túi"),
+				new LoadProductSpec("dac-san-vung", "FRM-CAUDAT", "Cà phê Arabica Cầu Đất rang mộc", "ca-phe-arabica-cau-dat", "Cầu Đất, Lâm Đồng", "VietGAP", DeliveryGroup.STANDARD, pexels(30649432), 165000L, 250, 500, "Túi"),
+				new LoadProductSpec("dac-san-vung", "FRM-DAKLAK", "Cà phê Robusta rang đậm Tây Nguyên", "ca-phe-robusta-tay-nguyen", "Buôn Ma Thuột, Đắk Lắk", "OCOP", DeliveryGroup.STANDARD, pexels(35906872), 138000L, 250, 500, "Túi")
+		);
+	}
+
+	private record LoadProductSpec(
+			String categorySlug,
+			String farmCode,
+			String name,
+			String slug,
+			String origin,
+			String certifications,
+			DeliveryGroup deliveryGroup,
+			String imageUrl,
+			long pricePrimaryVnd,
+			int weightGramsPrimary,
+			Integer weightGramsSecondary,
+			String unit
+	) {
+	}
+
+	private record ProvinceProfile(
+			int provinceId,
+			String name,
+			int districtBaseId,
+			int wardBaseCode,
+			long shippingFeeVnd,
+			int weight,
+			String[] districts,
+			String[] streets
+	) {
 	}
 
 	private ProductBatch pickSellableBatchForReservation(List<ProductBatch> candidates, int startCursor, int qty) {

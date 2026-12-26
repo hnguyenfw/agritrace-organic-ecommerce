@@ -36,7 +36,7 @@
       <div class="trace-header-grid">
         <div class="trace-product-img">
           <img th:if="${passport.productImageUrl != null}" th:src="${passport.productImageUrl}" th:alt="${passport.productName}" />
-          <svg th:if="${passport.productImageUrl == null}" th:replace="~{fragments/icons :: leaf(40)}"></svg>
+          <th:block th:if="${passport.productImageUrl == null}"><svg th:replace="~{fragments/icons :: leaf(40)}"></svg></th:block>
         </div>
 
         <div class="min-w-0">
