@@ -174,7 +174,9 @@
     lastReadSentByConv: new Map(),
     pendingAttachment: null,
     uploadingAttachment: false,
-    objectUrl: null
+    objectUrl: null,
+    viewRequestToken: 0,
+    uploadToken: 0
   };
 
   function showConnBanner(text, isError = false) {
@@ -421,6 +423,7 @@
   }
 
   function clearPendingAttachment() {
+    state.uploadToken += 1;
     if (state.objectUrl) {
       URL.revokeObjectURL(state.objectUrl);
       state.objectUrl = null;
@@ -434,6 +437,7 @@
   }
 
   function showListView() {
+    state.viewRequestToken += 1;
     state.activeConversationId = null;
     viewList.hidden = false;
     viewChat.hidden = true;
@@ -442,8 +446,9 @@
     renderConversationList();
   }
 
-  async function loadInitialMessages(convId) {
+  async function loadInitialMessages(convId, reqToken) {
     const page = await apiJson(`/api/support/conversations/${encodeURIComponent(convId)}/messages?limit=30`);
+    if (state.activeConversationId !== convId || state.viewRequestToken !== reqToken) return;
     state.messagesById.clear();
     (page.messages || []).forEach((m) => state.messagesById.set(m.id, m));
     state.hasMoreOlder = Boolean(page.hasMore);
@@ -452,16 +457,19 @@
   }
 
   async function loadOlderMessages() {
-    const convId = state.activeConversationId;
+    const targetConvId = state.activeConversationId;
+    const reqToken = state.viewRequestToken;
     const minId = minLoadedMessageId();
-    if (!convId || !minId) return;
+    if (!targetConvId || !minId) return;
     loadOlderBtn.disabled = true;
     try {
-      const page = await apiJson(`/api/support/conversations/${encodeURIComponent(convId)}/messages?beforeId=${encodeURIComponent(minId)}&limit=30`);
+      const page = await apiJson(`/api/support/conversations/${encodeURIComponent(targetConvId)}/messages?beforeId=${encodeURIComponent(minId)}&limit=30`);
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken) return;
       (page.messages || []).forEach((m) => state.messagesById.set(m.id, m));
       state.hasMoreOlder = Boolean(page.hasMore);
       renderMessages(true);
     } catch (err) {
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken) return;
       showConnBanner(err.message || 'Không tải được tin nhắn cũ hơn', true);
     } finally {
       loadOlderBtn.disabled = false;
@@ -477,12 +485,14 @@
     } catch {
       // Non-fatal
     }
-    const convId = state.activeConversationId;
-    if (!convId) return;
+    const targetConvId = state.activeConversationId;
+    const reqToken = state.viewRequestToken;
+    if (!targetConvId) return;
     const maxId = maxLoadedMessageId();
     try {
       const query = maxId > 0 ? `?afterId=${encodeURIComponent(maxId)}&limit=50` : '?limit=30';
-      const page = await apiJson(`/api/support/conversations/${encodeURIComponent(convId)}/messages${query}`);
+      const page = await apiJson(`/api/support/conversations/${encodeURIComponent(targetConvId)}/messages${query}`);
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken) return;
       let added = false;
       (page.messages || []).forEach((m) => {
         if (!state.messagesById.has(m.id)) {
@@ -495,13 +505,14 @@
       }
       const active = getActiveConversation();
       if (active) renderActiveHeader(active);
-      emitReadIfVisible(convId);
+      emitReadIfVisible(targetConvId);
     } catch {
       // Will retry on next reconnect
     }
   }
 
   async function openConversationView(convId) {
+    const reqToken = ++state.viewRequestToken;
     state.activeConversationId = convId;
     clearPendingAttachment();
     viewList.hidden = true;
@@ -522,8 +533,9 @@
     renderConversationList();
     messagesListEl.innerHTML = '<p class="support-empty-text">Đang tải tin nhắn…</p>';
     try {
-      await loadInitialMessages(convId);
+      await loadInitialMessages(convId, reqToken);
     } catch (err) {
+      if (state.activeConversationId !== convId || state.viewRequestToken !== reqToken) return;
       showConnBanner(err.message || 'Không tải được nội dung hội thoại', true);
     }
   }
@@ -661,6 +673,9 @@
     }
     showConnBanner('');
     clearPendingAttachment();
+    const targetConvId = state.activeConversationId;
+    const reqToken = state.viewRequestToken;
+    const uploadToken = ++state.uploadToken;
     state.uploadingAttachment = true;
     state.objectUrl = URL.createObjectURL(file);
     if (attachThumb) attachThumb.src = state.objectUrl;
@@ -672,22 +687,30 @@
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const uploaded = await apiJson(`/api/support/conversations/${encodeURIComponent(state.activeConversationId)}/attachments`, {
+      const uploaded = await apiJson(`/api/support/conversations/${encodeURIComponent(targetConvId)}/attachments`, {
         method: 'POST',
         body: formData
       });
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken || state.uploadToken !== uploadToken) {
+        return;
+      }
       state.pendingAttachment = {
         attachmentUrl: uploaded.attachmentUrl,
         attachmentName: uploaded.originalFilename || file.name
       };
       if (attachStatusEl) attachStatusEl.textContent = 'Sẵn sàng gửi';
     } catch (err) {
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken || state.uploadToken !== uploadToken) {
+        return;
+      }
       showConnBanner(err.message || 'Không tải lên được hình ảnh', true);
       clearPendingAttachment();
     } finally {
-      state.uploadingAttachment = false;
-      const conv = getActiveConversation();
-      if (sendBtn) sendBtn.disabled = Boolean(conv && conv.status === 'RESOLVED');
+      if (state.uploadToken === uploadToken) {
+        state.uploadingAttachment = false;
+        const conv = getActiveConversation();
+        if (sendBtn) sendBtn.disabled = Boolean(conv && conv.status === 'RESOLVED');
+      }
     }
   }
 

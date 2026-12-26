@@ -66,7 +66,9 @@
     pendingAttachment: null,
     uploadingAttachment: false,
     objectUrl: null,
-    searchTimer: null
+    searchTimer: null,
+    viewRequestToken: 0,
+    uploadToken: 0
   };
 
   function escapeHtml(value) {
@@ -398,7 +400,7 @@
       const o = detail.orderContext;
       const allocs = Array.isArray(o.allocations) ? o.allocations : [];
       const allocRows = allocs.length
-        ? `<div class="table-wrap support-fefo-wrap">
+        ? `<div class="table-scroll support-fefo-wrap">
             <table class="data-table support-fefo-table">
               <thead>
                 <tr>
@@ -533,6 +535,7 @@
   }
 
   function clearPendingAttachment() {
+    state.uploadToken += 1;
     if (state.objectUrl) {
       URL.revokeObjectURL(state.objectUrl);
       state.objectUrl = null;
@@ -571,6 +574,7 @@
   }
 
   async function selectConversation(convId) {
+    const reqToken = ++state.viewRequestToken;
     state.activeConversationId = convId;
     clearPendingAttachment();
     setBanner('');
@@ -585,7 +589,7 @@
         apiJson(`/api/admin/support/conversations/${encodeURIComponent(convId)}`),
         apiJson(`/api/admin/support/conversations/${encodeURIComponent(convId)}/messages?limit=30`)
       ]);
-      if (state.activeConversationId !== convId) return;
+      if (state.activeConversationId !== convId || state.viewRequestToken !== reqToken) return;
       state.activeDetail = detail;
       renderThreadHeader(detail.conversation);
       renderContextPanel(detail);
@@ -595,21 +599,25 @@
       renderMessages(false);
       emitReadIfVisible(convId);
     } catch (err) {
+      if (state.activeConversationId !== convId || state.viewRequestToken !== reqToken) return;
       setBanner(err.message || 'Không tải được chi tiết hội thoại', true);
     }
   }
 
   async function loadOlderMessages() {
-    const convId = state.activeConversationId;
+    const targetConvId = state.activeConversationId;
+    const reqToken = state.viewRequestToken;
     const minId = minLoadedMessageId();
-    if (!convId || !minId) return;
+    if (!targetConvId || !minId) return;
     loadOlderBtn.disabled = true;
     try {
-      const page = await apiJson(`/api/admin/support/conversations/${encodeURIComponent(convId)}/messages?beforeId=${encodeURIComponent(minId)}&limit=30`);
+      const page = await apiJson(`/api/admin/support/conversations/${encodeURIComponent(targetConvId)}/messages?beforeId=${encodeURIComponent(minId)}&limit=30`);
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken) return;
       (page.messages || []).forEach((m) => state.messagesById.set(m.id, m));
       state.hasMoreOlder = Boolean(page.hasMore);
       renderMessages(true);
     } catch (err) {
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken) return;
       setBanner(err.message || 'Không tải được tin cũ hơn', true);
     } finally {
       loadOlderBtn.disabled = false;
@@ -622,15 +630,17 @@
     } catch {
       // Non-fatal
     }
-    const convId = state.activeConversationId;
-    if (!convId) return;
+    const targetConvId = state.activeConversationId;
+    const reqToken = state.viewRequestToken;
+    if (!targetConvId) return;
     const maxId = maxLoadedMessageId();
     try {
       const query = maxId > 0 ? `?afterId=${encodeURIComponent(maxId)}&limit=50` : '?limit=30';
       const [detail, page] = await Promise.all([
-        apiJson(`/api/admin/support/conversations/${encodeURIComponent(convId)}`),
-        apiJson(`/api/admin/support/conversations/${encodeURIComponent(convId)}/messages${query}`)
+        apiJson(`/api/admin/support/conversations/${encodeURIComponent(targetConvId)}`),
+        apiJson(`/api/admin/support/conversations/${encodeURIComponent(targetConvId)}/messages${query}`)
       ]);
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken) return;
       state.activeDetail = detail;
       renderThreadHeader(detail.conversation);
       renderContextPanel(detail);
@@ -640,7 +650,7 @@
         state.messagesById.set(m.id, m);
       });
       if (added) renderMessages(false);
-      emitReadIfVisible(convId);
+      emitReadIfVisible(targetConvId);
     } catch {
       // Retry on next reconnect
     }
@@ -746,6 +756,9 @@
     }
     setBanner('');
     clearPendingAttachment();
+    const targetConvId = state.activeConversationId;
+    const reqToken = state.viewRequestToken;
+    const uploadToken = ++state.uploadToken;
     state.uploadingAttachment = true;
     state.objectUrl = URL.createObjectURL(file);
     if (attachThumbEl) attachThumbEl.src = state.objectUrl;
@@ -757,22 +770,30 @@
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const uploaded = await apiJson(`/api/admin/support/conversations/${encodeURIComponent(state.activeConversationId)}/attachments`, {
+      const uploaded = await apiJson(`/api/admin/support/conversations/${encodeURIComponent(targetConvId)}/attachments`, {
         method: 'POST',
         body: formData
       });
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken || state.uploadToken !== uploadToken) {
+        return;
+      }
       state.pendingAttachment = {
         attachmentUrl: uploaded.attachmentUrl,
         attachmentName: uploaded.originalFilename || file.name
       };
       if (attachStatusEl) attachStatusEl.textContent = 'Sẵn sàng gửi';
     } catch (err) {
+      if (state.activeConversationId !== targetConvId || state.viewRequestToken !== reqToken || state.uploadToken !== uploadToken) {
+        return;
+      }
       setBanner(err.message || 'Không tải lên được hình ảnh', true);
       clearPendingAttachment();
     } finally {
-      state.uploadingAttachment = false;
-      const resolved = state.activeDetail?.conversation?.status === 'RESOLVED';
-      if (sendBtn) sendBtn.disabled = Boolean(resolved);
+      if (state.uploadToken === uploadToken) {
+        state.uploadingAttachment = false;
+        const resolved = state.activeDetail?.conversation?.status === 'RESOLVED';
+        if (sendBtn) sendBtn.disabled = Boolean(resolved);
+      }
     }
   }
 
@@ -845,34 +866,46 @@
 
   if (statusSelectEl) {
     statusSelectEl.addEventListener('change', async () => {
-      const convId = state.activeConversationId;
-      if (!convId) return;
+      const targetConvId = state.activeConversationId;
+      if (!targetConvId) return;
+      const prevStatus = state.activeDetail?.conversation?.status || 'OPEN';
       try {
-        const updated = await apiJson(`/api/admin/support/conversations/${encodeURIComponent(convId)}/status`, {
+        const updated = await apiJson(`/api/admin/support/conversations/${encodeURIComponent(targetConvId)}/status`, {
           method: 'PATCH',
           body: JSON.stringify({ status: statusSelectEl.value })
         });
         upsertConversation(updated);
-        setBanner('');
+        if (state.activeConversationId === targetConvId) {
+          setBanner('');
+        }
       } catch (err) {
-        setBanner(err.message || 'Không cập nhật được trạng thái', true);
+        if (state.activeConversationId === targetConvId) {
+          statusSelectEl.value = state.activeDetail?.conversation?.status || prevStatus;
+          setBanner(err.message || 'Không cập nhật được trạng thái', true);
+        }
       }
     });
   }
 
   if (categorySelectEl) {
     categorySelectEl.addEventListener('change', async () => {
-      const convId = state.activeConversationId;
-      if (!convId) return;
+      const targetConvId = state.activeConversationId;
+      if (!targetConvId) return;
+      const prevCategory = state.activeDetail?.conversation?.issueCategory || 'GENERAL';
       try {
-        const updated = await apiJson(`/api/admin/support/conversations/${encodeURIComponent(convId)}/category`, {
+        const updated = await apiJson(`/api/admin/support/conversations/${encodeURIComponent(targetConvId)}/category`, {
           method: 'PATCH',
           body: JSON.stringify({ issueCategory: categorySelectEl.value })
         });
         upsertConversation(updated);
-        setBanner('');
+        if (state.activeConversationId === targetConvId) {
+          setBanner('');
+        }
       } catch (err) {
-        setBanner(err.message || 'Không cập nhật được nhóm vấn đề', true);
+        if (state.activeConversationId === targetConvId) {
+          categorySelectEl.value = state.activeDetail?.conversation?.issueCategory || prevCategory;
+          setBanner(err.message || 'Không cập nhật được nhóm vấn đề', true);
+        }
       }
     });
   }

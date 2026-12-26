@@ -2278,6 +2278,10 @@ textarea.field {
   border: 2px solid #fff;
 }
 
+.support-badge[hidden] {
+  display: none;
+}
+
 .support-panel {
   position: fixed;
   right: 22px;
@@ -2361,6 +2365,10 @@ textarea.field {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.support-head-icon-btn[hidden] {
+  display: none;
 }
 
 .support-head-icon-btn:hover {

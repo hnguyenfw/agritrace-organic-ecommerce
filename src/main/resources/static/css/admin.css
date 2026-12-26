@@ -401,6 +401,10 @@ a[href] {
   white-space: nowrap;
 }
 
+.btn[hidden] {
+  display: none;
+}
+
 .btn svg {
   width: 15px;
   height: 15px;
@@ -1271,6 +1275,10 @@ a[href] {
 
 .nav-unread-badge[hidden] {
   display: none;
+}
+
+.min-w-0 {
+  min-width: 0;
 }
 
 .admin-support-page {

@@ -755,6 +755,40 @@ class SupportApiAndWebMvcTests {
 				.andExpect(jsonPath("$.code").value("INVALID_FILE_CONTENT"));
 	}
 
+	@Test
+	void supportCssHiddenRulesAndAdminClassesAreDefined() throws Exception {
+		String storefrontCss = mockMvc.perform(get("/css/storefront.css"))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(storefrontCss)
+				.contains(".support-badge[hidden]")
+				.contains(".support-head-icon-btn[hidden]");
+
+		String adminCss = mockMvc.perform(get("/css/admin.css"))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(adminCss)
+				.contains(".btn[hidden]")
+				.contains(".nav-unread-badge[hidden]")
+				.contains(".min-w-0");
+
+		String adminSupportHtml = mockMvc.perform(get("/admin/ho-tro").with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(adminSupportHtml)
+				.doesNotContain("form-control")
+				.contains("class=\"select support-filter-select\"")
+				.contains("class=\"input support-search-input\"")
+				.contains("class=\"textarea support-admin-textarea\"");
+
+		String adminSupportJs = mockMvc.perform(get("/js/admin-support.js"))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(adminSupportJs)
+				.contains("table-scroll")
+				.doesNotContain("table-wrap");
+	}
+
 	private void cleanSupportTables() {
 		supportAttachmentRepository.deleteAll();
 		supportMessageRepository.deleteAll();

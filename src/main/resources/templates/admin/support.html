@@ -25,7 +25,7 @@
           <button type="button" class="support-tab" data-status-filter="WAITING_CUSTOMER">Chờ khách</button>
           <button type="button" class="support-tab" data-status-filter="RESOLVED">Đã xong</button>
         </div>
-        <select id="admin-support-category-filter" class="form-control support-filter-select" aria-label="Lọc theo nhóm vấn đề">
+        <select id="admin-support-category-filter" class="select support-filter-select" aria-label="Lọc theo nhóm vấn đề">
           <option value="">Tất cả nhóm vấn đề</option>
           <option value="GENERAL">Tư vấn chung</option>
           <option value="ORDER_PAYMENT">Đơn hàng &amp; Thanh toán VNPay</option>
@@ -35,7 +35,7 @@
         </select>
         <input type="search"
                id="admin-support-search"
-               class="form-control support-search-input"
+               class="input support-search-input"
                placeholder="Tìm mã đơn, tên/email khách, mã lô QR…"
                aria-label="Tìm kiếm hội thoại hỗ trợ" />
       </div>
@@ -67,12 +67,12 @@
             <div id="admin-support-thread-meta" class="support-thread-meta">—</div>
           </div>
           <div class="support-thread-controls">
-            <select id="admin-support-status-select" class="form-control support-control-select" aria-label="Trạng thái hội thoại">
+            <select id="admin-support-status-select" class="select support-control-select" aria-label="Trạng thái hội thoại">
               <option value="OPEN">Đang mở</option>
               <option value="WAITING_CUSTOMER">Chờ khách phản hồi</option>
               <option value="RESOLVED">Đã giải quyết</option>
             </select>
-            <select id="admin-support-category-select" class="form-control support-control-select" aria-label="Nhóm vấn đề">
+            <select id="admin-support-category-select" class="select support-control-select" aria-label="Nhóm vấn đề">
               <option value="GENERAL">Tư vấn chung</option>
               <option value="ORDER_PAYMENT">Đơn hàng &amp; Thanh toán VNPay</option>
               <option value="DELIVERY_FRESH">Giao hàng &amp; Vùng FRESH</option>
@@ -106,7 +106,7 @@
           <input type="file" id="admin-support-attach-input" accept="image/jpeg,image/png,image/webp" hidden />
           <button type="button" id="admin-support-attach-btn" class="btn btn-outline btn-sm" aria-label="Đính kèm hình ảnh (JPG, PNG, WebP)">Ảnh</button>
           <textarea id="admin-support-input"
-                    class="form-control support-admin-textarea"
+                    class="textarea support-admin-textarea"
                     rows="2"
                     maxlength="2000"
                     placeholder="Nhập phản hồi cho khách hàng… (Enter để gửi, Shift+Enter xuống dòng)"
