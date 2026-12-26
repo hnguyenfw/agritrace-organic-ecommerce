@@ -6,6 +6,7 @@ import iostar.vn.common.BusinessException;
 import iostar.vn.config.HybridProperties;
 import iostar.vn.mail.MailService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ public class AuthService {
 	private final MailService mailService;
 	private final HybridProperties hybridProperties;
 	private final Clock clock;
+	private final ApplicationEventPublisher eventPublisher;
 
 	@Transactional
 	public User register(String fullName, String email, String password, String confirmPassword) {
@@ -102,6 +104,7 @@ public class AuthService {
 				AuditSeverity.INFO,
 				"Đổi mật khẩu thành công (session_version tăng lên " + user.getSessionVersion() + ")"
 		);
+		eventPublisher.publishEvent(new UserSessionRevokedEvent(user.getId()));
 	}
 
 	@Transactional
@@ -218,6 +221,7 @@ public class AuthService {
 				AuditSeverity.INFO,
 				"Đặt lại mật khẩu thành công (session_version tăng lên " + user.getSessionVersion() + ")"
 		);
+		eventPublisher.publishEvent(new UserSessionRevokedEvent(user.getId()));
 	}
 
 	@Transactional
@@ -246,6 +250,9 @@ public class AuthService {
 				(locked ? "Khóa tài khoản " : "Mở khóa tài khoản ") + saved.getEmail()
 						+ " (session_version=" + saved.getSessionVersion() + ")"
 		);
+		if (locked && changed) {
+			eventPublisher.publishEvent(new UserSessionRevokedEvent(saved.getId()));
+		}
 		return saved;
 	}
 
@@ -277,6 +284,7 @@ public class AuthService {
 					"Đổi vai trò " + target.getEmail() + ": " + oldRole + " -> " + role
 							+ " (session_version=" + target.getSessionVersion() + ")"
 			);
+			eventPublisher.publishEvent(new UserSessionRevokedEvent(target.getId()));
 		}
 		return target;
 	}

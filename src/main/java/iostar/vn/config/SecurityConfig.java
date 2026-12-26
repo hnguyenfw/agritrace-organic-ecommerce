@@ -2,6 +2,7 @@ package iostar.vn.config;
 
 import iostar.vn.auth.CustomUserDetails;
 import iostar.vn.auth.Role;
+import iostar.vn.auth.SafeRedirectUtil;
 import iostar.vn.auth.SessionVersionFilter;
 import iostar.vn.common.AuditService;
 import iostar.vn.common.AuditSeverity;
@@ -27,6 +28,7 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 
 import java.io.IOException;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 @Configuration
@@ -80,7 +82,9 @@ public class SecurityConfig {
 									"/thanh-toan",
 									"/thanh-toan/**",
 									"/api/checkout/**",
-									"/api/cart/sync/**"
+									"/api/cart/sync/**",
+									"/ws/support",
+									"/api/support/**"
 							).authenticated()
 							.requestMatchers(
 									"/css/**",
@@ -171,7 +175,7 @@ public class SecurityConfig {
 		return (request, response, authentication) -> {
 			boolean isAdmin = authentication.getAuthorities().stream()
 					.anyMatch(a -> Role.ROLE_ADMIN.name().equals(a.getAuthority()));
-			String target = isAdmin ? "/admin/dashboard" : "/";
+			String target = SafeRedirectUtil.sanitizeForRole(request.getParameter("next"), isAdmin);
 			response.sendRedirect(request.getContextPath() + target);
 		};
 	}
@@ -191,6 +195,10 @@ public class SecurityConfig {
 					locked ? "Đăng nhập thất bại: tài khoản đang bị khóa" : "Đăng nhập thất bại: sai thông tin xác thực"
 			);
 			String query = locked ? "?locked" : "?error";
+			String safeNext = SafeRedirectUtil.sanitize(request.getParameter("next"));
+			if (safeNext != null) {
+				query += "&next=" + URLEncoder.encode(safeNext, StandardCharsets.UTF_8);
+			}
 			response.sendRedirect(request.getContextPath() + "/dang-nhap" + query);
 		};
 	}

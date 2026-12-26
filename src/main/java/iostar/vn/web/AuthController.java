@@ -1,6 +1,7 @@
 package iostar.vn.web;
 
 import iostar.vn.auth.AuthService;
+import iostar.vn.auth.SafeRedirectUtil;
 import iostar.vn.common.BusinessException;
 import iostar.vn.config.HybridProperties;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +22,8 @@ public class AuthController {
 	private final HybridProperties hybridProperties;
 
 	@GetMapping("/dang-nhap")
-	public String loginPage() {
+	public String loginPage(@RequestParam(required = false) String next, Model model) {
+		model.addAttribute("nextUrl", SafeRedirectUtil.sanitize(next));
 		return "storefront/login";
 	}
 
