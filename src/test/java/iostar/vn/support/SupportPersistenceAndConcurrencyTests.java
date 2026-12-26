@@ -838,6 +838,33 @@ class SupportPersistenceAndConcurrencyTests {
 		assertThat(beforeM3.messages()).extracting(SupportDtos.MessageDto::id)
 				.containsExactly(m1.systemNotice().id(), m2.message().id());
 		assertThat(beforeM3.hasMore()).isTrue();
+
+		// Forged/unbounded lastReadMessageId (Long.MAX_VALUE) must clamp to conv.lastMessageId
+		SupportDtos.ReadSyncResult clampedRead = supportChatService.markRead(
+				admin.getId(), Role.ROLE_ADMIN, convId, Long.MAX_VALUE);
+		assertThat(clampedRead.lastReadMessageId()).isEqualTo(m3.message().id());
+		assertThat(clampedRead.adminUnreadCount()).isEqualTo(0);
+
+		// A subsequent message arriving after the clamped markRead must increment unread count to 1
+		SupportDtos.MessageDispatchResult m4 = supportChatService.sendMessage(
+				customer1.getId(), Role.ROLE_USER,
+				new SupportDtos.SendMessageCommand(convId, "Tin 4", null, null, "mr-4"));
+		assertThat(m4.conversation().adminUnreadCount()).isEqualTo(1);
+		assertThat(m4.adminTotalUnread()).isEqualTo(1L);
+
+		// Re-running markRead(m3) after m4 keeps unread count at 1; empty conversation ignores forged cursor
+		SupportDtos.ReadSyncResult readAtM3AfterM4 = supportChatService.markRead(
+				admin.getId(), Role.ROLE_ADMIN, convId, m3.message().id());
+		assertThat(readAtM3AfterM4.lastReadMessageId()).isEqualTo(m3.message().id());
+		assertThat(readAtM3AfterM4.adminUnreadCount()).isEqualTo(1);
+
+		SupportDtos.OpenConversationResult emptyConv = supportChatService.openOrReuseConversation(
+				customer2.getId(),
+				new SupportDtos.OpenConversationRequest(SupportContextType.GENERAL, null, null, null, null, null, null));
+		SupportDtos.ReadSyncResult emptyRead = supportChatService.markRead(
+				admin.getId(), Role.ROLE_ADMIN, emptyConv.conversation().id(), Long.MAX_VALUE);
+		assertThat(emptyRead.lastReadMessageId()).isNull();
+		assertThat(emptyRead.adminUnreadCount()).isEqualTo(0);
 	}
 
 	@Test

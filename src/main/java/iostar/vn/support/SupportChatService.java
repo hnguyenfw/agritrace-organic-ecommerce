@@ -549,9 +549,10 @@ public class SupportChatService {
 				? SupportSenderRole.ADMIN
 				: SupportSenderRole.CUSTOMER;
 
+		Long maxMessageId = conv.getLastMessageId();
 		Long newLastReadId;
 		if (readerRole == SupportSenderRole.ADMIN) {
-			newLastReadId = monotonicMax(conv.getAdminLastReadMessageId(), lastReadMessageId);
+			newLastReadId = monotonicMax(conv.getAdminLastReadMessageId(), lastReadMessageId, maxMessageId);
 			long unread = newLastReadId == null
 					? supportMessageRepository.countByConversationIdAndSenderRole(conv.getId(), SupportSenderRole.CUSTOMER)
 					: supportMessageRepository.countByConversationIdAndIdGreaterThanAndSenderRole(
@@ -559,7 +560,7 @@ public class SupportChatService {
 			conv.setAdminLastReadMessageId(newLastReadId);
 			conv.setAdminUnreadCount((int) unread);
 		} else {
-			newLastReadId = monotonicMax(conv.getCustomerLastReadMessageId(), lastReadMessageId);
+			newLastReadId = monotonicMax(conv.getCustomerLastReadMessageId(), lastReadMessageId, maxMessageId);
 			long unread = newLastReadId == null
 					? supportMessageRepository.countByConversationIdAndSenderRole(conv.getId(), SupportSenderRole.ADMIN)
 					: supportMessageRepository.countByConversationIdAndIdGreaterThanAndSenderRole(
@@ -1043,14 +1044,15 @@ public class SupportChatService {
 		}
 	}
 
-	private static Long monotonicMax(Long current, Long requested) {
-		if (requested == null || requested <= 0L) {
+	private static Long monotonicMax(Long current, Long requested, Long maxAllowed) {
+		if (requested == null || requested <= 0L || maxAllowed == null) {
 			return current;
 		}
+		long clamped = Math.min(requested, maxAllowed);
 		if (current == null) {
-			return requested;
+			return clamped;
 		}
-		return Math.max(current, requested);
+		return Math.max(current, clamped);
 	}
 
 	private static int normalizePageSize(int size) {
