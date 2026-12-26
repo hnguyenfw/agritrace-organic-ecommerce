@@ -20,10 +20,10 @@
     <aside class="support-col support-col-list" aria-label="Danh sách hội thoại hỗ trợ">
       <div class="support-col-head">
         <div class="support-status-tabs" role="tablist" aria-label="Lọc theo trạng thái">
-          <button type="button" class="support-tab active" data-status-filter="">Tất cả</button>
-          <button type="button" class="support-tab" data-status-filter="OPEN">Đang mở</button>
-          <button type="button" class="support-tab" data-status-filter="WAITING_CUSTOMER">Chờ khách</button>
-          <button type="button" class="support-tab" data-status-filter="RESOLVED">Đã xong</button>
+          <button type="button" class="support-tab active" role="tab" aria-selected="true" data-status-filter="">Tất cả</button>
+          <button type="button" class="support-tab" role="tab" aria-selected="false" data-status-filter="OPEN">Đang mở</button>
+          <button type="button" class="support-tab" role="tab" aria-selected="false" data-status-filter="WAITING_CUSTOMER">Chờ khách</button>
+          <button type="button" class="support-tab" role="tab" aria-selected="false" data-status-filter="RESOLVED">Đã xong</button>
         </div>
         <select id="admin-support-category-filter" class="select support-filter-select" aria-label="Lọc theo nhóm vấn đề">
           <option value="">Tất cả nhóm vấn đề</option>

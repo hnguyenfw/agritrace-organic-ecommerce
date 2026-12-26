@@ -636,9 +636,13 @@ class SupportApiAndWebMvcTests {
 		assertThat(homeHtml)
 				.contains("id=\"support-chat-fab\"")
 				.contains("id=\"support-chat-panel\"")
+				.contains("tabindex=\"-1\"")
 				.contains("07:00–21:00")
 				.contains("data-is-admin=\"false\"")
 				.doesNotContain("/js/vendor/stomp.umd.min.js");
+		int panelStart = homeHtml.indexOf("id=\"support-chat-panel\"");
+		int panelEnd = homeHtml.indexOf(">", panelStart);
+		assertThat(homeHtml.substring(panelStart, panelEnd)).contains("tabindex=\"-1\"");
 
 		MvcResult pdpRes = mockMvc.perform(get("/san-pham/" + product.getSlug()))
 				.andExpect(status().isOk())
@@ -779,14 +783,31 @@ class SupportApiAndWebMvcTests {
 				.doesNotContain("form-control")
 				.contains("class=\"select support-filter-select\"")
 				.contains("class=\"input support-search-input\"")
-				.contains("class=\"textarea support-admin-textarea\"");
+				.contains("class=\"textarea support-admin-textarea\"")
+				.contains("class=\"support-tab active\" role=\"tab\" aria-selected=\"true\" data-status-filter=\"\"")
+				.contains("class=\"support-tab\" role=\"tab\" aria-selected=\"false\" data-status-filter=\"OPEN\"")
+				.contains("class=\"support-tab\" role=\"tab\" aria-selected=\"false\" data-status-filter=\"WAITING_CUSTOMER\"")
+				.contains("class=\"support-tab\" role=\"tab\" aria-selected=\"false\" data-status-filter=\"RESOLVED\"");
 
 		String adminSupportJs = mockMvc.perform(get("/js/admin-support.js"))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 		assertThat(adminSupportJs)
 				.contains("table-scroll")
-				.doesNotContain("table-wrap");
+				.doesNotContain("table-wrap")
+				.doesNotContain("/topic/support/presence")
+				.contains("searchParams.get('conversationId')")
+				.contains("selectConversation(");
+
+		SupportDtos.OpenConversationResult opened = supportChatService.openOrReuseConversation(
+				customer1.getId(),
+				new SupportDtos.OpenConversationRequest(SupportContextType.ORDER, order.getId(), null, null, null, null, null));
+		long convId = opened.conversation().id();
+		mockMvc.perform(get("/admin/ho-tro")
+						.param("conversationId", String.valueOf(convId))
+						.with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andExpect(view().name("admin/support"));
 	}
 
 	private void cleanSupportTables() {

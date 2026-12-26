@@ -712,14 +712,6 @@
             setBanner('Lỗi kết nối hỗ trợ', true);
           }
         });
-        client.subscribe('/topic/support/presence', (frame) => {
-          try {
-            const p = JSON.parse(frame.body);
-            setConnState(p.adminOnline ? 'Trực tuyến' : 'Ngoại tuyến', p.adminOnline ? 'online' : 'warn');
-          } catch {
-            // Ignore malformed frame
-          }
-        });
 
         if (state.hasConnectedOnce) {
           catchUpAfterReconnect();
@@ -828,8 +820,12 @@
   // Event bindings
   statusTabs.forEach((tab) => {
     tab.addEventListener('click', () => {
-      statusTabs.forEach((t) => t.classList.remove('active'));
+      statusTabs.forEach((t) => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+      });
       tab.classList.add('active');
+      tab.setAttribute('aria-selected', 'true');
       state.filters.status = tab.getAttribute('data-status-filter') || '';
       loadConversations(0, false).catch((err) => setBanner(err.message, true));
     });
@@ -936,6 +932,11 @@
   });
 
   // Boot
+  const rawConversationId = new URL(window.location.href).searchParams.get('conversationId');
+  const deepLinkConversationId = rawConversationId && /^\d+$/.test(rawConversationId) && Number(rawConversationId) > 0
+    ? Number(rawConversationId)
+    : null;
+
   Promise.all([
     fetchCsrf(),
     loadConversations(0, false),
@@ -944,7 +945,12 @@
       renderCannedReplies();
     })
   ])
-    .then(() => connectStomp())
+    .then(() => {
+      connectStomp();
+      if (deepLinkConversationId) {
+        selectConversation(deepLinkConversationId);
+      }
+    })
     .catch((err) => {
       setConnState('Lỗi khởi tạo', 'error');
       setBanner(err.message || 'Không thể tải hộp thư hỗ trợ', true);
