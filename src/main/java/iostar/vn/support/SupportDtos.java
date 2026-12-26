@@ -287,4 +287,35 @@ public final class SupportDtos {
 			String content
 	) {
 	}
+
+	public record MarkReadCommand(
+			Long conversationId,
+			Long lastReadMessageId
+	) {
+	}
+
+	public record StompErrorPayload(
+			String code,
+			String message,
+			Long conversationId
+	) {
+	}
+
+	public record CustomerStompEvent(
+			String eventType,
+			ConversationSummaryDto conversation,
+			MessageDto message,
+			MessageDto systemNotice,
+			long totalUnread
+	) {
+	}
+
+	public record AdminStompEvent(
+			String eventType,
+			ConversationSummaryDto conversation,
+			MessageDto message,
+			MessageDto systemNotice,
+			long totalUnread
+	) {
+	}
 }
