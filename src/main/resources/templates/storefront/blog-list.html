@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/storefront :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section>
+
+  <!-- ==================== MODE 1: BLOG HOME (/blog) ==================== -->
+  <div th:if="${viewMode == 'BLOG_HOME'}">
+    <div class="at-container at-blog-page">
+      <nav class="at-breadcrumb" aria-label="Đường dẫn">
+        <a th:href="@{/}">Trang chủ</a>
+        <span>/</span>
+        <span aria-current="page">Blog</span>
+      </nav>
+
+      <header class="at-blog-header">
+        <h1 class="at-blog-h1">Chuyện bếp và nông trại</h1>
+        <p class="at-blog-subtitle">
+          Khám phá công thức, nông sản và những câu chuyện phía sau bữa ăn.
+        </p>
+      </header>
+
+      <!-- Topic Discovery Grid: Left Featured Recipe + Right 2x2 Categories -->
+      <div class="at-blog-discovery">
+        <article class="at-blog-feature-card">
+          <a th:href="@{/blog(type='RECIPE')}" class="at-blog-feature-media" aria-label="Khám phá công thức nấu ăn">
+            <img th:if="${featuredRecipePost != null and featuredRecipePost.coverImageUrl() != null and !featuredRecipePost.coverImageUrl().isBlank()}"
+                 th:src="${featuredRecipePost.coverImageUrl()}"
+                 th:alt="${featuredRecipePost.coverImageAlt() ?: featuredRecipePost.title()}"
+                 width="720" height="480" />
+            <th:block th:if="${featuredRecipePost == null or featuredRecipePost.coverImageUrl() == null or featuredRecipePost.coverImageUrl().isBlank()}">
+              <svg th:replace="~{fragments/icons :: leaf(42)}"></svg>
+            </th:block>
+          </a>
+          <h2 class="at-blog-feature-title">Công thức nấu ăn</h2>
+          <p class="at-blog-feature-copy">
+            Gợi ý những món ngon từ nông sản tươi, dễ nấu, đậm vị Việt cho bữa cơm mỗi ngày.
+          </p>
+          <div>
+            <a th:href="@{/blog(type='RECIPE')}" class="at-editorial-link">
+              Khám phá công thức
+              <svg th:replace="~{fragments/icons :: arrow(15)}"></svg>
+            </a>
+          </div>
+        </article>
+
+        <div class="at-blog-topics-grid" th:if="${topicCategories != null and !#lists.isEmpty(topicCategories)}">
+          <a th:each="cat : ${topicCategories}"
+             th:href="@{/blog(category=${cat.slug()})}"
+             class="at-blog-topic-card">
+            <div class="at-blog-topic-media">
+              <img th:if="${categoryCovers != null and categoryCovers[cat.slug()] != null}"
+                   th:src="${categoryCovers[cat.slug()]}"
+                   th:alt="${cat.name()}"
+                   loading="lazy" decoding="async" width="360" height="225" />
+              <th:block th:if="${categoryCovers == null or categoryCovers[cat.slug()] == null}">
+                <svg th:replace="~{fragments/icons :: leaf(30)}"></svg>
+              </th:block>
+            </div>
+            <h3 class="at-blog-topic-title" th:text="${cat.name()}">Chuyên mục</h3>
+            <p class="at-blog-topic-desc"
+               th:text="${cat.description() ?: 'Khám phá bài viết chọn lọc từ AgriTrace.'}">Mô tả</p>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Latest Posts Band -->
+    <div class="at-blog-latest-band">
+      <div class="at-container">
+        <div class="at-section-head">
+          <h2 class="at-editorial-h2">Bài viết mới nhất</h2>
+          <a th:href="@{/blog(type='ARTICLE')}" class="at-section-link">
+            Xem tất cả bài viết
+            <svg th:replace="~{fragments/icons :: arrow(15)}"></svg>
+          </a>
+        </div>
+
+        <div class="at-state-box" th:if="${postPage.items().isEmpty()}">
+          <p class="at-state-title">Chưa có bài viết nào được xuất bản</p>
+          <p class="at-state-copy">Nội dung blog và công thức nấu ăn đang được cập nhật.</p>
+        </div>
+
+        <div class="at-blog-latest-grid" th:if="${!postPage.items().isEmpty()}">
+          <article class="at-blog-row-card" th:each="item : ${postPage.items()}">
+            <a th:href="@{'/blog/' + ${item.slug()}}" class="at-blog-row-media" th:attr="aria-label=${item.title()}">
+              <img th:if="${item.coverImageUrl() != null and !item.coverImageUrl().isBlank()}"
+                   th:src="${item.coverImageUrl()}"
+                   th:alt="${item.coverImageAlt() ?: item.title()}"
+                   loading="lazy" decoding="async" width="240" height="180" />
+              <th:block th:if="${item.coverImageUrl() == null or item.coverImageUrl().isBlank()}">
+                <svg th:replace="~{fragments/icons :: leaf(28)}"></svg>
+              </th:block>
+            </a>
+            <div class="at-blog-row-body">
+              <span class="at-blog-row-kicker"
+                    th:text="${item.postType() == 'RECIPE' ? 'Công thức' : item.categoryName()}">Chuyên mục</span>
+              <h3 class="at-blog-row-title">
+                <a th:href="@{'/blog/' + ${item.slug()}}" th:text="${item.title()}">Tiêu đề bài viết</a>
+              </h3>
+              <p class="at-blog-row-excerpt"
+                 th:if="${item.excerpt() != null and !item.excerpt().isBlank()}"
+                 th:text="${item.excerpt()}">Tóm tắt</p>
+            </div>
+          </article>
+        </div>
+
+        <nav class="at-pagination mt-6" th:if="${postPage.totalPages() > 1}" aria-label="Phân trang Blog">
+          <a th:if="${postPage.hasPrevious()}"
+             th:href="@{/blog(page=${postPage.page() - 1})}"
+             class="at-btn at-btn--outline at-btn--sm">Trang trước</a>
+          <span class="text-sm text-muted" th:text="'Trang ' + ${postPage.page() + 1} + ' / ' + ${postPage.totalPages()}">Trang 1 / 1</span>
+          <a th:if="${postPage.hasNext()}"
+             th:href="@{/blog(page=${postPage.page() + 1})}"
+             class="at-btn at-btn--outline at-btn--sm">Trang sau</a>
+        </nav>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODE 2: RECIPE MAGAZINE HUB (/blog?type=RECIPE) ==================== -->
+  <div th:if="${viewMode == 'RECIPE_HUB'}">
+    <header class="at-recipe-banner">
+      <div class="at-container">
+        <h1 class="at-recipe-banner-title">Công thức nấu ăn</h1>
+        <div class="at-recipe-banner-divider" aria-hidden="true">
+          <svg th:replace="~{fragments/icons :: leaf(18)}"></svg>
+        </div>
+        <nav class="at-recipe-subnav" aria-label="Lọc công thức theo chuyên mục">
+          <a th:href="@{/blog(type='RECIPE')}"
+             th:classappend="${selectedCategory == null ? ' active' : ''}">Tất cả</a>
+          <a th:each="cat : ${categories}"
+             th:href="@{/blog(type='RECIPE', category=${cat.slug()})}"
+             th:classappend="${selectedCategory == cat.slug() ? ' active' : ''}"
+             th:text="${cat.name()}">Chuyên mục</a>
+        </nav>
+      </div>
+    </header>
+
+    <div class="at-container at-recipe-section" th:if="${postPage.items().isEmpty()}">
+      <div class="at-state-box">
+        <p class="at-state-title">Chưa có công thức nấu ăn nào phù hợp</p>
+        <p class="at-state-copy">Hãy quay lại chuyên mục Blog hoặc chọn tất cả công thức.</p>
+        <a th:href="@{/blog}" class="at-btn at-btn--outline at-btn--sm mt-3">Quay lại Blog</a>
+      </div>
+    </div>
+
+    <th:block th:if="${!postPage.items().isEmpty()}">
+      <!-- Section 1: Hôm nay nấu gì? -->
+      <section class="at-recipe-section" th:if="${quickRecipes != null and !#lists.isEmpty(quickRecipes)}" aria-labelledby="recipe-today-heading">
+        <div class="at-container">
+          <div class="at-recipe-section-head">
+            <h2 id="recipe-today-heading" class="at-editorial-h2">Hôm nay nấu gì?</h2>
+            <p class="at-blog-subtitle">Gợi ý những công thức ngon, dễ nấu, phù hợp cho mọi bữa ăn trong ngày.</p>
+          </div>
+          <div class="at-recipe-quick-grid">
+            <a th:each="item : ${quickRecipes}"
+               th:href="@{'/blog/' + ${item.slug()}}"
+               class="at-recipe-visual-card">
+              <div class="at-recipe-visual-media">
+                <img th:if="${item.coverImageUrl() != null and !item.coverImageUrl().isBlank()}"
+                     th:src="${item.coverImageUrl()}"
+                     th:alt="${item.coverImageAlt() ?: item.title()}"
+                     loading="lazy" decoding="async" width="420" height="315" />
+                <th:block th:if="${item.coverImageUrl() == null or item.coverImageUrl().isBlank()}">
+                  <svg th:replace="~{fragments/icons :: leaf(30)}"></svg>
+                </th:block>
+              </div>
+              <h3 class="at-recipe-visual-title" th:text="${item.title()}">Tên món</h3>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Món ngon từ nông sản Việt (Featured Story) -->
+      <section class="at-recipe-section" th:if="${storyRecipe != null}" aria-labelledby="recipe-story-heading">
+        <div class="at-container">
+          <div class="at-recipe-section-head">
+            <h2 id="recipe-story-heading" class="at-editorial-h2">Món ngon từ nông sản Việt</h2>
+            <p class="at-blog-subtitle">Khám phá những món ăn đậm đà hương vị quê nhà, chế biến từ nông sản sạch truy xuất nguồn gốc trên AgriTrace.</p>
+          </div>
+          <article class="at-recipe-story">
+            <a th:href="@{'/blog/' + ${storyRecipe.slug()}}" class="at-recipe-story-media" th:attr="aria-label=${storyRecipe.title()}">
+              <img th:if="${storyRecipe.coverImageUrl() != null and !storyRecipe.coverImageUrl().isBlank()}"
+                   th:src="${storyRecipe.coverImageUrl()}"
+                   th:alt="${storyRecipe.coverImageAlt() ?: storyRecipe.title()}"
+                   loading="lazy" decoding="async" width="760" height="460" />
+              <th:block th:if="${storyRecipe.coverImageUrl() == null or storyRecipe.coverImageUrl().isBlank()}">
+                <svg th:replace="~{fragments/icons :: leaf(42)}"></svg>
+              </th:block>
+            </a>
+            <div class="at-recipe-story-body">
+              <span class="at-recipe-story-kicker">Câu chuyện món ăn</span>
+              <h3 class="at-blog-feature-title" th:text="${storyRecipe.title()}">Tên món nổi bật</h3>
+              <p class="at-blog-feature-copy"
+                 th:text="${storyRecipe.excerpt() ?: 'Công thức chế biến chuẩn vị từ nguồn nông sản tươi sạch mỗi ngày.'}">Mô tả</p>
+              <div>
+                <a th:href="@{'/blog/' + ${storyRecipe.slug()}}" class="at-editorial-link">
+                  Xem công thức
+                  <svg th:replace="~{fragments/icons :: arrow(15)}"></svg>
+                </a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Section 3: Những món chúng tôi yêu thích (Asymmetric Layout) -->
+      <section class="at-recipe-section" th:if="${favoriteRecipes != null and !#lists.isEmpty(favoriteRecipes)}" aria-labelledby="recipe-fav-heading">
+        <div class="at-container">
+          <div class="at-recipe-section-head">
+            <h2 id="recipe-fav-heading" class="at-editorial-h2">Những món chúng tôi yêu thích</h2>
+            <p class="at-blog-subtitle">Những công thức được cộng đồng AgriTrace yêu thích nhất — ngon, lành và đầy cảm hứng cho bữa ăn mỗi ngày.</p>
+          </div>
+          <div class="at-recipe-fav-grid">
+            <article class="at-recipe-mini-card" th:with="lead=${favoriteRecipes[0]}">
+              <a th:href="@{'/blog/' + ${lead.slug()}}" class="at-recipe-visual-media">
+                <img th:if="${lead.coverImageUrl() != null and !lead.coverImageUrl().isBlank()}"
+                     th:src="${lead.coverImageUrl()}"
+                     th:alt="${lead.coverImageAlt() ?: lead.title()}"
+                     loading="lazy" decoding="async" width="640" height="420" />
+                <th:block th:if="${lead.coverImageUrl() == null or lead.coverImageUrl().isBlank()}">
+                  <svg th:replace="~{fragments/icons :: leaf(36)}"></svg>
+                </th:block>
+              </a>
+              <h3 class="at-blog-topic-title">
+                <a th:href="@{'/blog/' + ${lead.slug()}}" th:text="${lead.title()}">Món chính</a>
+              </h3>
+              <span class="at-recipe-mini-meta" th:text="${lead.categoryName()}">Chuyên mục</span>
+            </article>
+
+            <div class="at-recipe-fav-side" th:if="${favoriteRecipes.size() > 1}">
+              <article class="at-recipe-fav-small"
+                       th:each="item, stat : ${favoriteRecipes}"
+                       th:if="${stat.index > 0}">
+                <a th:href="@{'/blog/' + ${item.slug()}}" class="at-blog-row-media">
+                  <img th:if="${item.coverImageUrl() != null and !item.coverImageUrl().isBlank()}"
+                       th:src="${item.coverImageUrl()}"
+                       th:alt="${item.coverImageAlt() ?: item.title()}"
+                       loading="lazy" decoding="async" width="220" height="160" />
+                  <th:block th:if="${item.coverImageUrl() == null or item.coverImageUrl().isBlank()}">
+                    <svg th:replace="~{fragments/icons :: leaf(26)}"></svg>
+                  </th:block>
+                </a>
+                <div>
+                  <h3 class="at-blog-topic-title">
+                    <a th:href="@{'/blog/' + ${item.slug()}}" th:text="${item.title()}">Tên món</a>
+                  </h3>
+                  <span class="at-recipe-mini-meta" th:text="${item.categoryName()}">Chuyên mục</span>
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 4: Ăn theo mùa (Dynamic Product Categories) -->
+      <section class="at-recipe-section at-recipe-section--seasonal"
+               th:if="${seasonalCategories != null and !#lists.isEmpty(seasonalCategories)}"
+               aria-labelledby="recipe-seasonal-heading">
+        <div class="at-container">
+          <div class="at-recipe-section-head at-recipe-section-head--center">
+            <h2 id="recipe-seasonal-heading" class="at-editorial-h2">Ăn theo mùa</h2>
+            <p class="at-blog-subtitle">Ưu tiên nông sản đúng mùa, tươi ngon và giàu dinh dưỡng từ các danh mục thực phẩm sạch trên AgriTrace.</p>
+          </div>
+          <div class="at-recipe-seasonal-grid">
+            <a th:each="cat : ${seasonalCategories}"
+               th:href="@{'/danh-muc/' + ${cat.slug}}"
+               class="at-recipe-visual-card">
+              <div class="at-recipe-visual-media">
+                <img th:if="${cat.imageUrl != null and !cat.imageUrl.isBlank()}"
+                     th:src="${cat.imageUrl}"
+                     th:alt="${cat.name}"
+                     loading="lazy" decoding="async" width="320" height="220" />
+                <th:block th:if="${cat.imageUrl == null or cat.imageUrl.isBlank()}">
+                  <svg th:replace="~{fragments/icons :: leaf(30)}"></svg>
+                </th:block>
+              </div>
+              <h3 class="at-recipe-visual-title" th:text="${cat.name}">Danh mục</h3>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Công thức mới nhất -->
+      <section class="at-recipe-section" aria-labelledby="recipe-latest-heading">
+        <div class="at-container">
+          <div class="at-recipe-section-head">
+            <h2 id="recipe-latest-heading" class="at-editorial-h2">Công thức mới nhất</h2>
+            <p class="at-blog-subtitle">Cập nhật liên tục những công thức mới, theo mùa và dễ thực hiện tại nhà.</p>
+          </div>
+          <div class="at-recipe-latest-grid">
+            <article class="at-recipe-mini-card" th:each="item : ${latestRecipes}">
+              <a th:href="@{'/blog/' + ${item.slug()}}" class="at-recipe-visual-media">
+                <img th:if="${item.coverImageUrl() != null and !item.coverImageUrl().isBlank()}"
+                     th:src="${item.coverImageUrl()}"
+                     th:alt="${item.coverImageAlt() ?: item.title()}"
+                     loading="lazy" decoding="async" width="320" height="220" />
+                <th:block th:if="${item.coverImageUrl() == null or item.coverImageUrl().isBlank()}">
+                  <svg th:replace="~{fragments/icons :: leaf(28)}"></svg>
+                </th:block>
+              </a>
+              <h3 class="at-blog-topic-title">
+                <a th:href="@{'/blog/' + ${item.slug()}}" th:text="${item.title()}">Tên công thức</a>
+              </h3>
+              <span class="at-recipe-mini-meta" th:text="${item.categoryName()}">Chuyên mục</span>
+            </article>
+          </div>
+
+          <nav class="at-pagination mt-6" th:if="${postPage.totalPages() > 1}" aria-label="Phân trang công thức">
+            <a th:if="${postPage.hasPrevious()}"
+               th:href="@{/blog(category=${selectedCategory}, type='RECIPE', page=${postPage.page() - 1})}"
+               class="at-btn at-btn--outline at-btn--sm">Trang trước</a>
+            <span class="text-sm text-muted" th:text="'Trang ' + ${postPage.page() + 1} + ' / ' + ${postPage.totalPages()}">Trang 1 / 1</span>
+            <a th:if="${postPage.hasNext()}"
+               th:href="@{/blog(category=${selectedCategory}, type='RECIPE', page=${postPage.page() + 1})}"
+               class="at-btn at-btn--outline at-btn--sm">Trang sau</a>
+          </nav>
+        </div>
+      </section>
+    </th:block>
+  </div>
+
+  <!-- ==================== MODE 3: ARTICLE / CATEGORY LISTING ==================== -->
+  <div th:if="${viewMode == 'ARTICLE_LIST'}" class="at-container at-blog-page">
+    <nav class="at-breadcrumb" aria-label="Đường dẫn">
+      <a th:href="@{/}">Trang chủ</a>
+      <span>/</span>
+      <a th:href="@{/blog}">Blog</a>
+      <th:block th:if="${currentCategory != null}">
+        <span>/</span>
+        <span aria-current="page" th:text="${currentCategory.name()}">Chuyên mục</span>
+      </th:block>
+    </nav>
+
+    <header class="at-blog-header">
+      <h1 class="at-blog-h1"
+          th:text="${currentCategory != null ? currentCategory.name() : (selectedType != null and selectedType.name() == 'ARTICLE' ? 'Tất cả bài viết' : 'Blog Nông Sản &amp; Công Thức')}">
+        Bài viết
+      </h1>
+      <p class="at-blog-subtitle"
+         th:text="${currentCategory != null and currentCategory.description() != null ? currentCategory.description() : 'Tuyển tập kiến thức nông sản, mẹo nhà bếp và câu chuyện nông trại sạch.'}">
+        Mô tả
+      </p>
+    </header>
+
+    <nav class="at-blog-filter-bar" aria-label="Lọc bài viết Blog">
+      <a th:href="@{/blog}"
+         class="at-btn at-btn--sm"
+         th:classappend="${selectedCategory == null and selectedType == null ? ' at-btn--primary' : ' at-btn--outline'}">Tất cả</a>
+      <a th:href="@{/blog(type='ARTICLE')}"
+         class="at-btn at-btn--sm"
+         th:classappend="${selectedCategory == null and selectedType != null and selectedType.name() == 'ARTICLE' ? ' at-btn--primary' : ' at-btn--outline'}">Bài viết</a>
+      <a th:href="@{/blog(type='RECIPE')}"
+         class="at-btn at-btn--sm at-btn--outline">Công thức nấu ăn</a>
+      <a th:each="cat : ${categories}"
+         th:href="@{/blog(category=${cat.slug()}, type=${selectedType != null ? selectedType.name() : null})}"
+         class="at-btn at-btn--sm"
+         th:classappend="${selectedCategory == cat.slug() ? ' at-btn--primary' : ' at-btn--outline'}"
+         th:text="${cat.name()}">Chuyên mục</a>
+    </nav>
+
+    <div class="at-state-box" th:if="${postPage.items().isEmpty()}">
+      <p class="at-state-title">Chưa có bài viết nào trong mục này</p>
+      <p class="at-state-copy">Bạn có thể xem các chuyên mục khác hoặc quay lại trang chính Blog.</p>
+      <a th:href="@{/blog}" class="at-btn at-btn--outline at-btn--sm mt-3">Quay lại Blog</a>
+    </div>
+
+    <div class="at-blog-latest-grid" th:if="${!postPage.items().isEmpty()}">
+      <article class="at-blog-row-card" th:each="item : ${postPage.items()}">
+        <a th:href="@{'/blog/' + ${item.slug()}}" class="at-blog-row-media" th:attr="aria-label=${item.title()}">
+          <img th:if="${item.coverImageUrl() != null and !item.coverImageUrl().isBlank()}"
+               th:src="${item.coverImageUrl()}"
+               th:alt="${item.coverImageAlt() ?: item.title()}"
+               loading="lazy" decoding="async" width="240" height="180" />
+          <th:block th:if="${item.coverImageUrl() == null or item.coverImageUrl().isBlank()}">
+            <svg th:replace="~{fragments/icons :: leaf(28)}"></svg>
+          </th:block>
+        </a>
+        <div class="at-blog-row-body">
+          <span class="at-blog-row-kicker"
+                th:text="${item.postType() == 'RECIPE' ? 'Công thức · ' + item.categoryName() : item.categoryName()}">Chuyên mục</span>
+          <h2 class="at-blog-row-title">
+            <a th:href="@{'/blog/' + ${item.slug()}}" th:text="${item.title()}">Tiêu đề</a>
+          </h2>
+          <p class="at-blog-row-excerpt"
+             th:if="${item.excerpt() != null and !item.excerpt().isBlank()}"
+             th:text="${item.excerpt()}">Tóm tắt</p>
+        </div>
+      </article>
+    </div>
+
+    <nav class="at-pagination mt-6" th:if="${postPage.totalPages() > 1}" aria-label="Phân trang bài viết">
+      <a th:if="${postPage.hasPrevious()}"
+         th:href="@{/blog(category=${selectedCategory}, type=${selectedType != null ? selectedType.name() : null}, page=${postPage.page() - 1})}"
+         class="at-btn at-btn--outline at-btn--sm">Trang trước</a>
+      <span class="text-sm text-muted" th:text="'Trang ' + ${postPage.page() + 1} + ' / ' + ${postPage.totalPages()}">Trang 1 / 1</span>
+      <a th:if="${postPage.hasNext()}"
+         th:href="@{/blog(category=${selectedCategory}, type=${selectedType != null ? selectedType.name() : null}, page=${postPage.page() + 1})}"
+         class="at-btn at-btn--outline at-btn--sm">Trang sau</a>
+    </nav>
+  </div>
+
+</section>
+</body>
+</html>

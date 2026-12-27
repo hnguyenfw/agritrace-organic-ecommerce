@@ -60,13 +60,13 @@ class AdminPortalWebMvcTests {
 			"/admin/flash-sale",
 			"/admin/don-hang",
 			"/admin/doi-soat",
+			"/admin/blog",
 			"/admin/cau-hinh",
 			"/admin/nguoi-dung"
 	);
 
 	private static final List<String> FORBIDDEN_DEAD_LINKS = List.of(
 			"/admin/voucher",
-			"/admin/blog",
 			"/admin/khieu-nai",
 			"/admin/danh-gia",
 			"/admin/nhat-ky-bao-mat"

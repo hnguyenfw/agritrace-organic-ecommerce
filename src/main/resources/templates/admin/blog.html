@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout(${pageTitle}, ~{::section})}">
+<body>
+<section class="stack-md" id="admin-blog-root">
+
+  <!-- 1. Quản lý Chuyên mục Blog -->
+  <div class="card">
+    <div class="row-between">
+      <div>
+        <h2 class="card-title">Chuyên mục Blog</h2>
+        <p class="text-muted text-sm">Quản lý chủ đề bài viết và công thức nấu ăn hiển thị trên Storefront.</p>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="cat-reset-btn">Tạo chuyên mục mới</button>
+    </div>
+
+    <form id="blog-category-form" class="mt-3 stack-sm">
+      <input type="hidden" id="cat-id" value="" />
+      <div class="grid-2">
+        <div class="field">
+          <label for="cat-name">Tên chuyên mục *</label>
+          <input id="cat-name" type="text" required placeholder="VD: Kiến thức nông sản" />
+        </div>
+        <div class="field">
+          <label for="cat-slug">Slug (để trống tự tạo)</label>
+          <input id="cat-slug" type="text" placeholder="vd: kien-thuc-nong-san" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="cat-desc">Mô tả ngắn</label>
+          <input id="cat-desc" type="text" placeholder="Mô tả hiển thị trên Blog Home" />
+        </div>
+        <div class="field">
+          <label for="cat-active">Trạng thái</label>
+          <select id="cat-active">
+            <option value="true">Đang hiển thị</option>
+            <option value="false">Đang ẩn</option>
+          </select>
+        </div>
+      </div>
+      <div class="row-wrap">
+        <button type="submit" class="btn btn-primary btn-sm" id="cat-submit-btn">Lưu chuyên mục</button>
+      </div>
+    </form>
+
+    <div class="mt-4" th:if="${!categories.isEmpty()}">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Tên chuyên mục</th>
+            <th>Slug</th>
+            <th>Trạng thái</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="c : ${categories}">
+            <td th:text="${c.id()}">1</td>
+            <td>
+              <strong th:text="${c.name()}">Tên</strong>
+              <div class="text-xs text-muted" th:if="${c.description() != null}" th:text="${c.description()}">Mô tả</div>
+            </td>
+            <td><code th:text="${c.slug()}">slug</code></td>
+            <td>
+              <span class="badge" th:classappend="${c.active() ? ' badge-success' : ' badge-muted'}"
+                    th:text="${c.active() ? 'Hiển thị' : 'Ẩn'}">Hiển thị</span>
+            </td>
+            <td class="row-wrap">
+              <button type="button" class="btn btn-outline btn-xs"
+                      data-edit-cat="1"
+                      th:attr="data-id=${c.id()},data-name=${c.name()},data-slug=${c.slug()},data-desc=${c.description() ?: ''},data-active=${c.active()}">
+                Sửa
+              </button>
+              <button type="button" class="btn btn-danger-outline btn-xs"
+                      data-delete-cat="1"
+                      th:attr="data-id=${c.id()},data-name=${c.name()}">
+                Xóa
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 2. Trình soạn thảo Bài viết & Công thức -->
+  <div class="card" id="post-editor-card">
+    <div class="row-between">
+      <div>
+        <h2 class="card-title" th:text="${editingPost != null ? 'Chỉnh sửa bài viết #' + editingPost.id() : 'Tạo bài viết / Công thức mới'}">Tạo bài viết</h2>
+        <p class="text-muted text-sm">Hỗ trợ bài viết thường (ARTICLE), công thức nấu ăn (RECIPE), liên kết sản phẩm và chuẩn SEO.</p>
+      </div>
+      <a th:if="${editingPost != null}" th:href="@{/admin/blog}" class="btn btn-outline btn-sm">+ Tạo bài mới</a>
+    </div>
+
+    <form id="blog-post-form" class="mt-3 stack-md"
+          th:attr="data-editing-id=${editingPost != null ? editingPost.id() : ''}">
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="post-title">Tiêu đề *</label>
+          <input id="post-title" type="text" required
+                 th:value="${editingPost != null ? editingPost.title() : ''}"
+                 placeholder="VD: Gỏi xoài chua ngọt" />
+        </div>
+        <div class="field">
+          <label for="post-slug">Slug (để trống tự tạo)</label>
+          <input id="post-slug" type="text"
+                 th:value="${editingPost != null ? editingPost.slug() : ''}"
+                 placeholder="vd: goi-xoai-chua-ngot" />
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="field">
+          <label for="post-category">Chuyên mục *</label>
+          <select id="post-category" required>
+            <option value="">-- Chọn chuyên mục --</option>
+            <option th:each="c : ${categories}"
+                    th:value="${c.id()}"
+                    th:text="${c.name()}"
+                    th:selected="${editingPost != null and editingPost.categoryId() == c.id()}"></option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="post-type">Loại nội dung *</label>
+          <select id="post-type" required>
+            <option th:each="t : ${postTypes}"
+                    th:value="${t.name()}"
+                    th:text="${t.name() == 'RECIPE' ? 'RECIPE (Công thức nấu ăn)' : 'ARTICLE (Bài viết)'}"
+                    th:selected="${editingPost != null and editingPost.postType() == t.name()}"></option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="post-status">Trạng thái</label>
+          <select id="post-status">
+            <option th:each="st : ${statuses}"
+                    th:value="${st.name()}"
+                    th:text="${st.name()}"
+                    th:selected="${editingPost != null and editingPost.status() == st.name()}"></option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="post-excerpt">Tóm tắt ngắn (Excerpt)</label>
+        <textarea id="post-excerpt" rows="2"
+                  placeholder="Mô tả ngắn hiển thị ở thẻ bài viết và khối giới thiệu công thức"
+                  th:text="${editingPost != null ? editingPost.excerpt() : ''}"></textarea>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="post-cover-url">Ảnh bìa (URL hoặc tải file)</label>
+          <div class="row-wrap">
+            <input id="post-cover-url" type="text" style="flex:1"
+                   th:value="${editingPost != null ? editingPost.coverImageUrl() : ''}"
+                   placeholder="/images/products/..." />
+            <input id="post-cover-file" type="file" accept="image/*" style="max-width:210px" />
+            <button type="button" class="btn btn-outline btn-sm" id="upload-cover-btn">Tải ảnh</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="post-cover-alt">Mô tả ảnh bìa (Alt text SEO)</label>
+          <input id="post-cover-alt" type="text"
+                 th:value="${editingPost != null ? editingPost.coverImageAlt() : ''}"
+                 placeholder="Mô tả nội dung ảnh cho SEO &amp; trợ năng" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="post-content">Nội dung bài viết (HTML an toàn) *</label>
+        <textarea id="post-content" rows="6" required
+                  placeholder="<p>Nội dung chi tiết bài viết hoặc ghi chú món ăn...</p>"
+                  th:text="${editingPost != null ? editingPost.content() : ''}"></textarea>
+      </div>
+
+      <!-- Khối RecipeData (hiện khi chọn RECIPE) -->
+      <div id="recipe-fields-panel" class="card" style="background:#f7faf7"
+           th:attr="data-initial-type=${editingPost != null ? editingPost.postType() : 'ARTICLE'}">
+        <h3 class="card-title">Dữ liệu Công thức (RecipeData)</h3>
+        <div class="grid-3 mt-2">
+          <div class="field">
+            <label for="recipe-servings">Khẩu phần (người)</label>
+            <input id="recipe-servings" type="number" min="1"
+                   th:value="${editingPost != null and editingPost.recipeData() != null ? editingPost.recipeData().servings : ''}" />
+          </div>
+          <div class="field">
+            <label for="recipe-prep">Chuẩn bị (phút)</label>
+            <input id="recipe-prep" type="number" min="0"
+                   th:value="${editingPost != null and editingPost.recipeData() != null ? editingPost.recipeData().prepTimeMinutes : ''}" />
+          </div>
+          <div class="field">
+            <label for="recipe-cook">Chế biến (phút)</label>
+            <input id="recipe-cook" type="number" min="0"
+                   th:value="${editingPost != null and editingPost.recipeData() != null ? editingPost.recipeData().cookTimeMinutes : ''}" />
+          </div>
+        </div>
+        <div class="grid-2 mt-2">
+          <div class="field">
+            <label for="recipe-ingredients">Nguyên liệu (mỗi dòng 1 nguyên liệu)</label>
+            <textarea id="recipe-ingredients" rows="5"
+                      placeholder="2 quả xoài xanh&#10;200g tôm tươi&#10;1 nắm rau răm"
+                      th:text="${editingPost != null and editingPost.recipeData() != null and editingPost.recipeData().ingredients != null ? #strings.listJoin(editingPost.recipeData().ingredients, '&#10;') : ''}"></textarea>
+          </div>
+          <div class="field">
+            <label for="recipe-instructions">Các bước thực hiện (mỗi dòng 1 bước)</label>
+            <textarea id="recipe-instructions" rows="5"
+                      placeholder="Sơ chế nguyên liệu...&#10;Pha nước trộn...&#10;Trộn gỏi và thưởng thức."
+                      th:text="${editingPost != null and editingPost.recipeData() != null and editingPost.recipeData().instructions != null ? #strings.listJoin(editingPost.recipeData().instructions, '&#10;') : ''}"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Khối Sản phẩm liên quan -->
+      <div class="card" style="background:#fafbfa">
+        <h3 class="card-title">Sản phẩm liên quan</h3>
+        <p class="text-xs text-muted">Chọn các sản phẩm AgriTrace gắn với bài viết hoặc nguyên liệu công thức.</p>
+        <div class="mt-2" style="max-height:180px;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px">
+          <label th:each="prod : ${products}" class="row-wrap" style="gap:6px;font-size:13px">
+            <input type="checkbox" name="relatedProductIds"
+                   th:value="${prod.id}"
+                   th:checked="${editingPost != null and editingPost.relatedProducts() != null and #lists.contains(editingPost.relatedProducts().![productId()], prod.id)}" />
+            <span th:text="${prod.name} + ' (' + ${prod.status.name()} + ')'">Sản phẩm</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Khối SEO Metadata -->
+      <div class="card" style="background:#fafbfa">
+        <h3 class="card-title">Metadata SEO</h3>
+        <div class="grid-2 mt-2">
+          <div class="field">
+            <label for="seo-title">SEO Title (tối đa 70 ký tự)</label>
+            <input id="seo-title" type="text" maxlength="120"
+                   th:value="${editingPost != null and editingPost.seo() != null ? editingPost.seo().title() : ''}"
+                   placeholder="Để trống tự dùng tiêu đề bài viết" />
+          </div>
+          <div class="field">
+            <label for="seo-meta-desc">Meta Description (tối đa 160 ký tự)</label>
+            <input id="seo-meta-desc" type="text" maxlength="320"
+                   th:value="${editingPost != null and editingPost.seo() != null ? editingPost.seo().description() : ''}"
+                   placeholder="Mô tả hiển thị trên Google Search" />
+          </div>
+        </div>
+      </div>
+
+      <div class="row-wrap">
+        <button type="submit" class="btn btn-primary" id="post-submit-btn"
+                th:text="${editingPost != null ? 'Cập nhật bài viết' : 'Lưu bài viết'}">Lưu bài viết</button>
+        <a th:if="${editingPost != null}"
+           th:href="@{'/admin/blog/' + ${editingPost.id()} + '/preview'}"
+           target="_blank"
+           class="btn btn-outline">Xem trước giao diện /blog</a>
+        <button type="button" class="btn btn-outline" id="post-publish-btn"
+                th:if="${editingPost != null and editingPost.status() != 'PUBLISHED'}"
+                th:attr="data-post-id=${editingPost.id()}">Xuất bản ngay</button>
+        <button type="button" class="btn btn-danger-outline" id="post-archive-btn"
+                th:if="${editingPost != null and editingPost.status() != 'ARCHIVED'}"
+                th:attr="data-post-id=${editingPost.id()}">Lưu trữ</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 3. Danh sách bài viết (Lọc & Phân trang) -->
+  <div class="card">
+    <div class="row-between">
+      <h3 class="card-title" th:text="'Danh sách bài viết (' + ${postPage.totalElements()} + ')'">Danh sách bài viết</h3>
+    </div>
+
+    <form method="get" th:action="@{/admin/blog}" class="filter-bar mt-3">
+      <select name="status">
+        <option value="">Tất cả trạng thái</option>
+        <option th:each="st : ${statuses}" th:value="${st.name()}" th:text="${st.name()}" th:selected="${selectedStatus == st}"></option>
+      </select>
+      <select name="postType">
+        <option value="">Tất cả loại</option>
+        <option th:each="t : ${postTypes}" th:value="${t.name()}" th:text="${t.name()}" th:selected="${selectedPostType == t}"></option>
+      </select>
+      <select name="categoryId">
+        <option value="">Tất cả chuyên mục</option>
+        <option th:each="c : ${categories}" th:value="${c.id()}" th:text="${c.name()}" th:selected="${selectedCategoryId == c.id()}"></option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Lọc</button>
+      <a th:href="@{/admin/blog}" class="btn btn-outline btn-sm">Đặt lại</a>
+    </form>
+
+    <div th:if="${postPage.items().isEmpty()}" class="empty-state mt-3">
+      <p>Chưa có bài viết nào phù hợp bộ lọc.</p>
+    </div>
+
+    <table th:if="${!postPage.items().isEmpty()}" class="data-table mt-3">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tiêu đề &amp; Slug</th>
+          <th>Loại</th>
+          <th>Chuyên mục</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="item : ${postPage.items()}">
+          <td th:text="${item.id()}">1</td>
+          <td>
+            <strong th:text="${item.title()}">Tiêu đề</strong>
+            <div class="text-xs text-muted"><code th:text="${item.slug()}">slug</code></div>
+          </td>
+          <td>
+            <span class="badge" th:text="${item.postType()}">ARTICLE</span>
+          </td>
+          <td th:text="${item.categoryName()}">Chuyên mục</td>
+          <td>
+            <span class="badge"
+                  th:classappend="${item.status() == 'PUBLISHED' ? ' badge-success' : (item.status() == 'ARCHIVED' ? ' badge-muted' : ' badge-warn')}"
+                  th:text="${item.status()}">DRAFT</span>
+          </td>
+          <td class="row-wrap">
+            <a th:href="@{'/admin/blog/' + ${item.id()}} + '#post-editor-card'" class="btn btn-outline btn-xs">Sửa</a>
+            <a th:if="${item.status() == 'PUBLISHED'}"
+               th:href="@{'/blog/' + ${item.slug()}}"
+               target="_blank"
+               class="btn btn-outline btn-xs">Xem</a>
+            <a th:if="${item.status() != 'PUBLISHED'}"
+               th:href="@{'/admin/blog/' + ${item.id()} + '/preview'}"
+               target="_blank"
+               class="btn btn-outline btn-xs">Xem trước</a>
+            <button type="button" class="btn btn-primary btn-xs"
+                    th:if="${item.status() != 'PUBLISHED'}"
+                    data-quick-publish="1"
+                    th:attr="data-id=${item.id()}">Xuất bản</button>
+            <button type="button" class="btn btn-danger-outline btn-xs"
+                    th:if="${item.status() == 'PUBLISHED'}"
+                    data-quick-archive="1"
+                    th:attr="data-id=${item.id()}">Lưu trữ</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="row-between mt-4" th:if="${postPage.totalPages() > 1}">
+      <a th:if="${postPage.hasPrevious()}"
+         th:href="@{/admin/blog(status=${selectedStatus}, postType=${selectedPostType}, categoryId=${selectedCategoryId}, page=${postPage.page() - 1})}"
+         class="btn btn-outline btn-sm">Trang trước</a>
+      <span class="text-sm text-muted" th:text="'Trang ' + ${postPage.page() + 1} + ' / ' + ${postPage.totalPages()}">Trang 1 / 1</span>
+      <a th:if="${postPage.hasNext()}"
+         th:href="@{/admin/blog(status=${selectedStatus}, postType=${selectedPostType}, categoryId=${selectedCategoryId}, page=${postPage.page() + 1})}"
+         class="btn btn-outline btn-sm">Trang sau</a>
+    </div>
+  </div>
+
+  <script th:src="@{/js/admin-blog.js}" defer></script>
+</section>
+</body>
+</html>

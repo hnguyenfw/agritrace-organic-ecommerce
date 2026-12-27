@@ -138,6 +138,15 @@
                   th:hidden="${adminSupportUnreadCount == null or adminSupportUnreadCount <= 0}"
                   th:text="${adminSupportUnreadCount != null and adminSupportUnreadCount > 99 ? '99+' : (adminSupportUnreadCount ?: 0)}">0</span>
           </a>
+          <a th:href="@{/admin/blog}"
+             th:classappend="${activePath != null and #strings.startsWith(activePath, '/admin/blog') ? ' active' : ''}"
+             th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/admin/blog') ? 'page' : null}"
+             class="nav-item">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"></path></svg>
+              <span class="nav-item-label">Blog &amp; Công thức</span>
+            </span>
+          </a>
         </div>
       </div>
 
@@ -195,7 +204,6 @@
           <span>AgriTrace Admin</span>
           <span aria-hidden="true">/</span>
           <span class="current" th:text="${pageTitle} ?: 'Admin Portal'">Dashboard</span>
-          <span class="route-pill" th:if="${activePath != null}" th:text="'(' + ${activePath} + ')'"></span>
         </div>
       </div>
 
