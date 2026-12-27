@@ -3,49 +3,147 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title th:text="${pageTitle} != null ? ${pageTitle} + ' | AgriTrace' : 'AgriTrace — Nông sản sạch &amp; truy xuất nguồn gốc'">AgriTrace</title>
+  <title th:text="${pageTitle} != null ? ${pageTitle} + ' | AgriTrace' : 'AgriTrace — Siêu thị nông sản sạch &amp; truy xuất nguồn gốc'">AgriTrace</title>
+  <meta name="description" th:if="${seo != null and seo.description != null}" th:content="${seo.description}" />
+  <link rel="canonical" th:if="${seo != null and seo.canonicalUrl != null}" th:href="${seo.canonicalUrl}" />
+  <meta property="og:type" th:if="${seo != null and seo.ogType != null}" th:content="${seo.ogType}" />
+  <meta property="og:title" th:if="${seo != null and seo.ogTitle != null}" th:content="${seo.ogTitle}" />
+  <meta property="og:description" th:if="${seo != null and seo.ogDescription != null}" th:content="${seo.ogDescription}" />
+  <meta property="og:image" th:if="${seo != null and seo.ogImageUrl != null}" th:content="${seo.ogImageUrl}" />
+  <script type="application/ld+json" th:if="${jsonLdScript != null}" th:utext="${jsonLdScript}"></script>
   <link rel="icon" type="image/png" th:href="@{/favicon.png}" />
   <link rel="stylesheet" th:href="@{/css/storefront.css}" />
+  <link rel="stylesheet" th:href="@{/css/v2/tokens.css}" />
+  <link rel="stylesheet" th:href="@{/css/v2/components.css}" />
+  <link rel="stylesheet" th:href="@{/css/v2/layout.css}" />
+  <link rel="stylesheet" th:href="@{/css/v2/home.css}" />
+  <link rel="stylesheet" th:href="@{/css/v2/blog.css}" />
 </head>
 <body th:attr="data-authenticated=${isAuthenticated},data-is-admin=${isAdmin},data-user-id=${currentUser != null ? currentUser.id : ''}">
 
-<div class="topbar">
-  Miễn phí giao nhanh nội thành TP.HCM cho đơn từ 399.000đ · Minh bạch từng lô hàng bằng mã QR
+<!-- Tier 1: Announcement Bar -->
+<div class="at-announcement">
+  <div class="at-container at-announcement-inner">
+    <p class="at-announcement-copy">
+      Nông sản sạch tuyển chọn mỗi ngày · Kiểm soát hạn dùng FEFO &amp; minh bạch truy xuất QR từng lô
+    </p>
+    <div class="at-announcement-links">
+      <a th:href="@{/truy-xuat}">Tra cứu QR lô hàng</a>
+      <a th:href="@{/flash-sale}">Ưu đãi cận hạn</a>
+    </div>
+  </div>
 </div>
 
-<header class="site-header">
-  <div class="container header-inner">
-    <button type="button" class="icon-btn menu-btn" id="open-mobile-menu" aria-label="Mở menu">
-      <svg th:replace="~{fragments/icons :: menu(22)}"></svg>
-    </button>
+<!-- Tier 2 & Tier 3: Global Header -->
+<header class="at-header">
+  <div class="at-container">
+    <div class="at-header-main">
+      <div class="at-header-left">
+        <button type="button" class="at-icon-btn at-menu-toggle" id="open-mobile-menu" aria-label="Mở menu điều hướng">
+          <svg th:replace="~{fragments/icons :: menu(22)}"></svg>
+        </button>
 
-    <a th:href="@{/}" class="brand-link" aria-label="Trang chủ AgriTrace">
-      <span class="brand-mark">
-        <svg th:replace="~{fragments/icons :: leaf(23)}"></svg>
-      </span>
-      <span class="brand-text">Agri<span>Trace</span></span>
-    </a>
+        <a th:href="@{/}" class="at-brand" aria-label="Trang chủ AgriTrace">
+          <span class="at-brand-mark">
+            <svg th:replace="~{fragments/icons :: leaf(21)}"></svg>
+          </span>
+          <span class="at-brand-text">Agri<span>Trace</span></span>
+        </a>
+      </div>
 
-    <nav class="main-nav" aria-label="Điều hướng chính">
-      <a th:href="@{/}" th:attr="aria-current=${activePath == '/' ? 'page' : null}">Trang chủ</a>
-      <a th:href="@{/san-pham}" th:attr="aria-current=${activePath != null and (#strings.startsWith(activePath, '/san-pham') or #strings.startsWith(activePath, '/danh-muc')) ? 'page' : null}">Sản phẩm</a>
-      <a th:href="@{/flash-sale}" th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/flash-sale') ? 'page' : null}">Flash Sale</a>
-      <a th:href="@{/truy-xuat}" th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/truy-xuat') ? 'page' : null}">Truy xuất QR</a>
-      <a th:href="@{/nong-trai}" th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/nong-trai') ? 'page' : null}">Nông trại</a>
-    </nav>
+      <!-- Desktop Search Bar -->
+      <div class="at-search-desktop">
+        <form th:action="@{/san-pham}" method="get" class="at-search-form" role="search" aria-label="Tìm kiếm sản phẩm">
+          <label for="header-search-desktop" class="sr-only">Tìm kiếm nông sản</label>
+          <input id="header-search-desktop"
+                 type="search"
+                 name="q"
+                 th:value="${q}"
+                 class="at-search-input"
+                 placeholder="Tìm rau củ, trái cây, gạo, trà sạch..." />
+          <button type="submit" class="at-search-submit">
+            <svg th:replace="~{fragments/icons :: search(18)}"></svg>
+            <span>Tìm kiếm</span>
+          </button>
+        </form>
+      </div>
 
-    <div class="header-actions">
-      <a th:if="${isAdmin}" th:href="@{/admin/dashboard}" class="admin-chip">Quản trị</a>
-      <a th:href="${isAuthenticated ? '/tai-khoan/don-hang' : '/dang-nhap'}"
-         th:attr="aria-label=${isAuthenticated ? 'Tài khoản: Đơn hàng của tôi' : 'Tài khoản: Đăng nhập'}"
-         th:classappend="${activePath != null and (#strings.startsWith(activePath, '/tai-khoan') or activePath == '/dang-nhap' or activePath == '/dang-ky') ? ' active' : ''}"
-         class="icon-btn">
-        <svg th:replace="~{fragments/icons :: user(21)}"></svg>
-      </a>
-      <button type="button" id="open-cart-drawer" class="icon-btn" aria-label="Giỏ hàng">
-        <svg th:replace="~{fragments/icons :: bag(21)}"></svg>
-        <span class="cart-badge" id="header-cart-count" hidden>0</span>
-      </button>
+      <!-- Header Account & Cart Actions -->
+      <div class="at-header-actions">
+        <a th:if="${isAdmin}" th:href="@{/admin/dashboard}" class="at-admin-pill">Quản trị</a>
+
+        <a th:href="${isAuthenticated ? '/tai-khoan/don-hang' : '/dang-nhap'}"
+           class="at-icon-btn at-icon-btn--labeled"
+           th:attr="aria-label=${isAuthenticated ? 'Tài khoản của tôi' : 'Đăng nhập tài khoản'}">
+          <svg th:replace="~{fragments/icons :: user(20)}"></svg>
+          <span class="at-action-label" th:text="${isAuthenticated ? 'Tài khoản' : 'Đăng nhập'}">Đăng nhập</span>
+        </a>
+
+        <button type="button" id="open-cart-drawer" class="at-icon-btn at-icon-btn--labeled at-cart-btn" aria-label="Mở giỏ hàng">
+          <svg th:replace="~{fragments/icons :: bag(20)}"></svg>
+          <span class="at-action-label">Giỏ hàng</span>
+          <span class="at-cart-count" id="header-cart-count" hidden>0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Search Bar -->
+    <div class="at-search-mobile-wrap">
+      <form th:action="@{/san-pham}" method="get" class="at-search-form" role="search" aria-label="Tìm kiếm sản phẩm di động">
+        <label for="header-search-mobile" class="sr-only">Tìm kiếm nông sản</label>
+        <input id="header-search-mobile"
+               type="search"
+               name="q"
+               th:value="${q}"
+               class="at-search-input"
+               placeholder="Tìm nông sản sạch..." />
+        <button type="submit" class="at-search-submit" aria-label="Tìm kiếm">
+          <svg th:replace="~{fragments/icons :: search(18)}"></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tier 3: Navigation Bar -->
+  <div class="at-nav-bar">
+    <div class="at-container at-nav-inner">
+      <details class="at-cat-dropdown" th:if="${headerCategories != null and !#lists.isEmpty(headerCategories)}">
+        <summary>
+          <svg th:replace="~{fragments/icons :: menu(17)}"></svg>
+          <span>Danh mục sản phẩm</span>
+        </summary>
+        <div class="at-cat-menu" role="menu">
+          <a th:each="cat : ${headerCategories}"
+             th:href="@{'/danh-muc/' + ${cat.slug}}"
+             th:text="${cat.name}"
+             role="menuitem">Danh mục</a>
+          <a th:href="@{/san-pham}" role="menuitem"><strong>Xem tất cả sản phẩm</strong></a>
+        </div>
+      </details>
+
+      <nav class="at-nav-links" aria-label="Điều hướng chính">
+        <a th:href="@{/san-pham}"
+           th:attr="aria-current=${activePath != null and (#strings.startsWith(activePath, '/san-pham') or #strings.startsWith(activePath, '/danh-muc')) ? 'page' : null}">
+          Sản phẩm
+        </a>
+        <a th:href="@{/flash-sale}"
+           class="at-nav-flash"
+           th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/flash-sale') ? 'page' : null}">
+          Flash Sale
+        </a>
+        <a th:href="@{/nong-trai}"
+           th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/nong-trai') ? 'page' : null}">
+          Nông trại
+        </a>
+        <a th:href="@{/truy-xuat}"
+           th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/truy-xuat') ? 'page' : null}">
+          Truy xuất QR
+        </a>
+        <a th:href="@{/blog}"
+           th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/blog') ? 'page' : null}">
+          Blog &amp; Recipe
+        </a>
+      </nav>
     </div>
   </div>
 </header>
@@ -54,56 +152,70 @@
   <th:block th:replace="${content}" />
 </main>
 
-<footer class="site-footer">
-  <div class="container footer-grid">
+<!-- Global Footer -->
+<footer class="at-footer">
+  <div class="at-container at-footer-grid">
     <div>
-      <a th:href="@{/}" class="brand-link" style="color:#fff">
-        <span class="brand-mark" style="background:#7fd5af;color:#174b3b">
-          <svg th:replace="~{fragments/icons :: leaf(22)}"></svg>
+      <a th:href="@{/}" class="at-brand at-footer-brand">
+        <span class="at-brand-mark">
+          <svg th:replace="~{fragments/icons :: leaf(20)}"></svg>
         </span>
-        <span class="brand-text" style="color:#fff">Agri<span style="color:#8fdbba">Trace</span></span>
+        <span class="at-brand-text">Agri<span>Trace</span></span>
       </a>
-      <p class="mt-3 text-sm" style="max-width:310px;color:#91afa3;line-height:1.6">
-        Kết nối nông trại tử tế với căn bếp Việt bằng sự tươi ngon, kiểm soát hạn sử dụng theo lô và truy xuất nguồn gốc minh bạch.
+      <p class="at-footer-copy">
+        Kết nối nông trại tử tế với căn bếp Việt bằng nông sản tươi ngon, kiểm soát hạn sử dụng theo lô FEFO và truy xuất nguồn gốc minh bạch bằng mã QR.
       </p>
     </div>
+
     <div>
-      <h4 class="footer-title">Khám phá</h4>
-      <div class="footer-links">
-        <a th:href="@{/san-pham}">Sản phẩm</a>
-        <a th:href="@{/flash-sale}">Flash Sale cận hạn</a>
-        <a th:href="@{/truy-xuat}">Truy xuất QR</a>
-        <a th:href="@{/nong-trai}">Nông trại liên kết</a>
-      </div>
+      <h3 class="at-footer-heading">Mua sắm</h3>
+      <ul class="at-footer-list">
+        <li><a th:href="@{/san-pham}">Tất cả sản phẩm</a></li>
+        <li><a th:href="@{/flash-sale}">Flash Sale cận hạn</a></li>
+        <li><a th:href="@{/gio-hang}">Giỏ hàng</a></li>
+      </ul>
     </div>
+
     <div>
-      <h4 class="footer-title">Tài khoản</h4>
-      <div class="footer-links">
-        <a th:href="@{/gio-hang}">Giỏ hàng</a>
-        <a th:href="${isAuthenticated ? '/tai-khoan/don-hang' : '/dang-nhap'}">Đơn hàng của tôi</a>
-        <a th:href="${isAuthenticated ? '/tai-khoan/ho-so' : '/dang-ky'}">Hồ sơ / Đăng ký</a>
-      </div>
+      <h3 class="at-footer-heading">Nông trại &amp; Truy xuất</h3>
+      <ul class="at-footer-list">
+        <li><a th:href="@{/nong-trai}">Nông trại liên kết</a></li>
+        <li><a th:href="@{/truy-xuat}">Tra cứu QR lô hàng</a></li>
+      </ul>
     </div>
+
     <div>
-      <h4 class="footer-title">Liên hệ</h4>
-      <div class="footer-links">
-        <span>028 7300 2025</span>
-        <span>hello@agritrace.vn</span>
-        <span>Thứ 2 – Chủ nhật · 07:00 – 21:00</span>
-      </div>
+      <h3 class="at-footer-heading">Blog &amp; Recipe</h3>
+      <ul class="at-footer-list">
+        <li><a th:href="@{/blog}">Tất cả bài viết</a></li>
+        <li><a th:href="@{/blog(type='RECIPE')}">Công thức nấu ăn</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h3 class="at-footer-heading">Hỗ trợ &amp; Liên hệ</h3>
+      <ul class="at-footer-list">
+        <li><a th:href="${isAuthenticated ? '/tai-khoan/don-hang' : '/dang-nhap'}">Đơn hàng của tôi</a></li>
+        <li><a th:href="${isAuthenticated ? '/tai-khoan/ho-so' : '/dang-ky'}">Tài khoản / Đăng ký</a></li>
+        <li>028 7300 2025</li>
+        <li>hello@agritrace.vn</li>
+        <li>Thứ 2 – Chủ nhật · 07:00 – 21:00</li>
+      </ul>
     </div>
   </div>
-  <div class="footer-bottom">
-    © <span th:text="${#temporals.format(#temporals.createNow(), 'yyyy')}">2026</span> AgriTrace. Nông sản tử tế cho mọi nhà.
+  <div class="at-footer-bottom">
+    <div class="at-container">
+      © <span th:text="${#temporals.format(#temporals.createNow(), 'yyyy')}">2026</span> AgriTrace. Nông sản tử tế cho mọi nhà.
+    </div>
   </div>
 </footer>
 
-<!-- Mobile Navigation Dialog -->
+<!-- Mobile Navigation Dialog (DOM Contract preserved) -->
 <dialog id="mobile-menu-dialog" class="mobile-dialog" aria-labelledby="mobile-menu-title">
   <div class="mobile-dialog-panel">
     <div class="mobile-dialog-head">
-      <h2 id="mobile-menu-title" style="margin:0;font-size:20px;font-weight:800">Agri<span style="color:#2c9c71">Trace</span></h2>
-      <button type="button" class="icon-btn" id="close-mobile-menu" aria-label="Đóng menu">
+      <h2 id="mobile-menu-title" class="at-mobile-title">Agri<span>Trace</span></h2>
+      <button type="button" class="at-icon-btn" id="close-mobile-menu" aria-label="Đóng menu">
         <svg th:replace="~{fragments/icons :: x(20)}"></svg>
       </button>
     </div>
@@ -111,9 +223,20 @@
       <a th:href="@{/}" th:attr="aria-current=${activePath == '/' ? 'page' : null}">Trang chủ</a>
       <a th:href="@{/san-pham}" th:attr="aria-current=${activePath != null and (#strings.startsWith(activePath, '/san-pham') or #strings.startsWith(activePath, '/danh-muc')) ? 'page' : null}">Sản phẩm</a>
       <a th:href="@{/flash-sale}" th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/flash-sale') ? 'page' : null}">Flash Sale</a>
-      <a th:href="@{/truy-xuat}" th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/truy-xuat') ? 'page' : null}">Truy xuất QR</a>
       <a th:href="@{/nong-trai}" th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/nong-trai') ? 'page' : null}">Nông trại</a>
-      <div class="divider"></div>
+      <a th:href="@{/truy-xuat}" th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/truy-xuat') ? 'page' : null}">Truy xuất QR</a>
+      <a th:href="@{/blog}" th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/blog') ? 'page' : null}">Blog &amp; Recipe</a>
+
+      <th:block th:if="${headerCategories != null and !#lists.isEmpty(headerCategories)}">
+        <div class="at-mobile-divider"></div>
+        <p class="at-mobile-section-label">Danh mục sản phẩm</p>
+        <a th:each="cat : ${headerCategories}"
+           th:href="@{'/danh-muc/' + ${cat.slug}}"
+           th:text="${cat.name}">Danh mục</a>
+      </th:block>
+
+      <div class="at-mobile-divider"></div>
+      <p class="at-mobile-section-label">Tài khoản</p>
       <a th:href="@{/gio-hang}">Giỏ hàng</a>
       <a th:if="${isAuthenticated}" th:href="@{/tai-khoan/don-hang}">Đơn hàng của tôi</a>
       <a th:if="${isAuthenticated}" th:href="@{/tai-khoan/ho-so}">Hồ sơ cá nhân</a>
@@ -124,29 +247,29 @@
   </div>
 </dialog>
 
-<!-- Cart Drawer -->
+<!-- Cart Drawer (DOM Contract preserved) -->
 <div class="drawer-backdrop" id="cart-drawer-backdrop" hidden>
   <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title">
     <div class="drawer-head">
-      <h2 id="cart-drawer-title" style="margin:0;font-size:19px;font-weight:800">
-        Giỏ hàng <span id="drawer-cart-count" class="text-sm text-soft" style="font-weight:600">(0)</span>
+      <h2 id="cart-drawer-title" class="at-drawer-title">
+        Giỏ hàng <span id="drawer-cart-count" class="at-drawer-count">(0)</span>
       </h2>
-      <button type="button" class="icon-btn" id="close-cart-drawer" aria-label="Đóng giỏ hàng">
+      <button type="button" class="at-icon-btn" id="close-cart-drawer" aria-label="Đóng giỏ hàng">
         <svg th:replace="~{fragments/icons :: x(20)}"></svg>
       </button>
     </div>
     <div class="drawer-body" id="cart-drawer-body">
-      <div class="empty-state" style="border-style:dashed">
-        <p class="fw-bold" style="margin:0">Đang tải giỏ hàng…</p>
+      <div class="at-state-box">
+        <p class="at-state-title">Đang tải giỏ hàng…</p>
       </div>
     </div>
     <div class="drawer-foot">
-      <div class="summary-row" style="padding:0">
+      <div class="at-drawer-subtotal-row">
         <span>Tạm tính</span>
-        <strong id="drawer-cart-subtotal" style="font-size:17px;color:#174b3b">0đ</strong>
+        <strong id="drawer-cart-subtotal" class="at-drawer-subtotal-val">0đ</strong>
       </div>
-      <a th:href="@{/gio-hang}" class="btn btn-outline btn-block">Xem chi tiết giỏ hàng</a>
-      <a th:href="@{/thanh-toan}" class="btn btn-primary btn-block">Tiến hành thanh toán</a>
+      <a th:href="@{/gio-hang}" class="at-btn at-btn--outline at-btn--block">Xem chi tiết giỏ hàng</a>
+      <a th:href="@{/thanh-toan}" class="at-btn at-btn--primary at-btn--block">Tiến hành thanh toán</a>
     </div>
   </aside>
 </div>

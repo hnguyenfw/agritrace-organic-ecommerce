@@ -1,0 +1,86 @@
+/* AgriTrace Design System v2 — Tokens (Ocado Inspired) */
+
+:root {
+  /* Color Palette */
+  --at-primary: #174B3B;
+  --at-primary-hover: #123B2E;
+  --at-secondary: #2C9C71;
+  --at-secondary-hover: #23815D;
+  --at-soft-green: #EDF7F1;
+  --at-surface: #FFFFFF;
+  --at-canvas: #F7F8F5;
+  --at-text: #202820;
+  --at-text-muted: #526056;
+  --at-text-soft: #6A786E;
+  --at-border: #DDE4DD;
+  --at-border-strong: #B9C7BC;
+  --at-sale: #C62828;
+  --at-sale-bg: #FDECEC;
+  --at-warning-bg: #FFF1D6;
+  --at-warning-text: #7A4B00;
+  --at-warning-border: #F2D29B;
+
+  /* Typography */
+  --at-font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --at-font-editorial: 'Lora', Georgia, 'Times New Roman', serif;
+
+  --at-text-hero: clamp(2.25rem, 3.2vw, 2.75rem);     /* 36–44px */
+  --at-text-page: clamp(1.75rem, 2.4vw, 2rem);        /* 28–32px */
+  --at-text-section: clamp(1.375rem, 1.8vw, 1.5rem);  /* 22–24px */
+  --at-text-product: 0.9375rem;                       /* 15px */
+  --at-text-price: clamp(1.125rem, 1.4vw, 1.375rem);  /* 18–22px */
+  --at-text-body: 0.9375rem;                          /* 15px */
+  --at-text-caption: 0.75rem;                         /* 12px */
+
+  /* Spacing Scale (4, 8, 12, 16, 24, 32, 48px) */
+  --at-space-1: 4px;
+  --at-space-2: 8px;
+  --at-space-3: 12px;
+  --at-space-4: 16px;
+  --at-space-6: 24px;
+  --at-space-8: 32px;
+  --at-space-12: 48px;
+
+  /* Layout & Radii */
+  --at-container-max: 1440px;
+  --at-radius-btn: 6px;
+  --at-radius-card: 8px;
+  --at-control-height: 44px;
+  --at-card-gap: 16px;
+
+  /* Elevation (subtle only) */
+  --at-shadow-xs: 0 1px 2px rgba(23, 75, 59, 0.06);
+  --at-shadow-sm: 0 4px 12px rgba(23, 75, 59, 0.08);
+  --at-shadow-md: 0 10px 28px rgba(23, 75, 59, 0.14);
+
+  /* Z-index layers */
+  --at-z-header: 40;
+  --at-z-dropdown: 50;
+  --at-z-drawer: 80;
+  --at-z-toast: 100;
+}
+
+body {
+  font-family: var(--at-font-sans);
+  background-color: var(--at-canvas);
+  color: var(--at-text);
+  font-size: var(--at-text-body);
+  line-height: 1.5;
+}
+
+.at-container {
+  width: 100%;
+  max-width: var(--at-container-max);
+  margin-inline: auto;
+  padding-inline: var(--at-space-4);
+}
+
+@media (min-width: 960px) {
+  .at-container {
+    padding-inline: var(--at-space-6);
+  }
+}
+
+.at-editorial-font {
+  font-family: var(--at-font-editorial);
+}

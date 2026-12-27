@@ -1,6 +1,8 @@
 package iostar.vn.web;
 
 import iostar.vn.auth.CustomUserDetails;
+import iostar.vn.blog.BlogDtos;
+import iostar.vn.blog.BlogService;
 import iostar.vn.catalog.CatalogService;
 import iostar.vn.catalog.Category;
 import iostar.vn.catalog.DeliveryGroup;
@@ -45,20 +47,24 @@ public class StorefrontCatalogController {
 	private final InventoryService inventoryService;
 	private final FlashSaleService flashSaleService;
 	private final FefoOrderService fefoOrderService;
+	private final BlogService blogService;
 	private final Clock clock;
 
 	@GetMapping("/")
 	public String home(Model model) {
 		List<Category> categories = catalogService.listCategories(true);
 		List<CatalogService.ProductCardView> allCards = loadProductCards(null, null, null, null, null, false);
-		List<CatalogService.ProductCardView> featuredCards = allCards.stream().limit(8).toList();
+		List<CatalogService.ProductCardView> featuredCards = allCards.stream().limit(10).toList();
 		List<FlashSaleCampaign> flashSales = flashSaleService.findActiveCampaignsForStorefront()
-				.stream().limit(4).toList();
+				.stream().limit(5).toList();
+		BlogDtos.PostPageDto latestPostsPage = blogService.listPublicPosts(null, null, 0, 3);
 
 		model.addAttribute("categories", categories);
 		model.addAttribute("featuredProducts", featuredCards);
+		model.addAttribute("skuMetaMap", buildSkuMetaMap(featuredCards));
 		model.addAttribute("flashSales", flashSales);
 		model.addAttribute("flashSaleService", flashSaleService);
+		model.addAttribute("latestBlogPosts", latestPostsPage.items());
 		return "storefront/home";
 	}
 
@@ -214,5 +220,79 @@ public class StorefrontCatalogController {
 				? Map.of()
 				: inventoryService.getRegularAvailableMapForSkus(allSkuIds);
 		return catalogService.searchStorefront(q, categorySlug, group, minPrice, maxPrice, inStockOnly, availableMap);
+	}
+
+	private Map<Long, ProductCardSkuMeta> buildSkuMetaMap(List<CatalogService.ProductCardView> cards) {
+		Map<Long, ProductCardSkuMeta> result = new LinkedHashMap<>();
+		if (cards == null || cards.isEmpty()) {
+			return result;
+		}
+		List<ProductSku> activeSkus = productSkuRepository.findAll().stream()
+				.filter(ProductSku::isActive)
+				.toList();
+		List<Long> skuIds = activeSkus.stream().map(ProductSku::getId).toList();
+		Map<Long, Integer> availableMap = skuIds.isEmpty()
+				? Map.of()
+				: inventoryService.getRegularAvailableMapForSkus(skuIds);
+
+		Map<Long, List<ProductSku>> skusByProduct = new LinkedHashMap<>();
+		for (ProductSku sku : activeSkus) {
+			Long productId = sku.getProduct().getId();
+			skusByProduct.computeIfAbsent(productId, ignored -> new ArrayList<>()).add(sku);
+		}
+
+		for (CatalogService.ProductCardView card : cards) {
+			List<ProductSku> productSkus = skusByProduct.getOrDefault(card.productId(), List.of());
+			int count = productSkus.size();
+			if (count == 1) {
+				ProductSku only = productSkus.get(0);
+				int stock = availableMap.getOrDefault(only.getId(), 0);
+				String summary = only.getVariantName();
+				if (only.getUnit() != null && !only.getUnit().isBlank()) {
+					summary = summary + " · " + only.getUnit();
+				}
+				result.put(card.productId(), new ProductCardSkuMeta(
+						1,
+						summary,
+						stock > 0 ? only.getId() : null,
+						only.getVariantName(),
+						only.getUnit(),
+						only.getPriceVnd(),
+						only.getWeightGrams()
+				));
+			} else if (count > 1) {
+				result.put(card.productId(), new ProductCardSkuMeta(
+						count,
+						count + " quy cách đóng gói",
+						null,
+						null,
+						null,
+						null,
+						null
+				));
+			} else {
+				result.put(card.productId(), new ProductCardSkuMeta(
+						0,
+						"Đang cập nhật quy cách",
+						null,
+						null,
+						null,
+						null,
+						null
+				));
+			}
+		}
+		return result;
+	}
+
+	public record ProductCardSkuMeta(
+			int activeSkuCount,
+			String variantSummary,
+			Long quickAddSkuId,
+			String variantName,
+			String unit,
+			Long priceVnd,
+			Integer weightGrams
+	) {
 	}
 }

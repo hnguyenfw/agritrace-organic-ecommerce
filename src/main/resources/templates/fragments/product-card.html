@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Standard / Featured Product Card -->
+<article th:fragment="standardCard(p, skuMeta)"
+         class="at-product-card"
+         th:classappend="${p.outOfStock} ? ' at-product-card--oos' : ''">
+  <a th:href="@{'/san-pham/' + ${p.slug}}" class="at-product-media" th:attr="aria-label=${p.name}">
+    <img th:if="${p.primaryImageUrl != null and !p.primaryImageUrl.isBlank()}"
+         th:src="${p.primaryImageUrl}"
+         th:alt="${p.name}"
+         loading="lazy"
+         decoding="async"
+         width="400"
+         height="300" />
+    <div th:if="${p.primaryImageUrl == null or p.primaryImageUrl.isBlank()}" class="at-product-media-fallback">
+      <svg th:replace="~{fragments/icons :: leaf(32)}"></svg>
+      <span>Ảnh sản phẩm</span>
+    </div>
+    <div class="at-product-badges">
+      <span class="at-badge at-badge--out-of-stock" th:if="${p.outOfStock}">Tạm hết hàng</span>
+      <span class="at-badge at-badge--fresh"
+            th:if="${!p.outOfStock and p.deliveryGroup.name() == 'FRESH'}"
+            th:text="${p.deliveryGroup.displayName}">Tươi sống</span>
+    </div>
+  </a>
+
+  <div class="at-product-body">
+    <div class="at-product-meta">
+      <svg th:replace="~{fragments/icons :: map(13)}"></svg>
+      <span th:text="${p.farmName ?: (p.origin ?: 'Nông trại đối tác')}">Nông trại</span>
+    </div>
+
+    <h3 class="at-product-title">
+      <a th:href="@{'/san-pham/' + ${p.slug}}" th:text="${p.name}">Tên sản phẩm</a>
+    </h3>
+
+    <p class="at-product-sku"
+       th:text="${skuMeta != null ? skuMeta.variantSummary() : p.categoryName}">Quy cách</p>
+
+    <div class="at-product-pricing">
+      <div class="at-price-line">
+        <span class="at-price-now"
+              th:if="${p.minPriceVnd != null}"
+              th:text="${#numbers.formatInteger(p.minPriceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+        <span class="at-product-sku" th:if="${p.minPriceVnd == null}">Liên hệ</span>
+      </div>
+
+      <div class="at-product-stock">
+        <span th:class="${p.outOfStock ? 'at-stock-oos' : 'at-stock-ok'}"
+              th:text="${p.stockLabel}">Còn hàng</span>
+        <span class="at-product-sku"
+              th:if="${!p.outOfStock and p.availableTotal > 0}"
+              th:text="'SL: ' + ${p.availableTotal}">SL: 10</span>
+      </div>
+
+      <div class="at-product-cta">
+        <!-- Out of stock -->
+        <button type="button"
+                class="at-btn at-btn--outline at-btn--sm at-btn--block"
+                disabled
+                th:if="${p.outOfStock}">
+          Tạm hết hàng
+        </button>
+
+        <!-- Single active SKU in stock: allow quick add -->
+        <button type="button"
+                class="at-btn at-btn--primary at-btn--sm at-btn--block"
+                th:if="${!p.outOfStock and skuMeta != null and skuMeta.quickAddSkuId() != null}"
+                data-quick-add="1"
+                data-sale-type="REGULAR"
+                data-qty="1"
+                th:attr="data-sku-id=${skuMeta.quickAddSkuId()},
+                         data-price=${skuMeta.priceVnd()},
+                         data-product-name=${p.name},
+                         data-variant-name=${skuMeta.variantName()},
+                         data-unit=${skuMeta.unit()},
+                         data-image-url=${p.primaryImageUrl},
+                         data-product-slug=${p.slug},
+                         data-delivery-group=${p.deliveryGroup.name()},
+                         data-weight-grams=${skuMeta.weightGrams() ?: 500}">
+          <svg th:replace="~{fragments/icons :: plus(15)}"></svg>
+          Thêm vào giỏ
+        </button>
+
+        <!-- Multiple SKUs or no single-SKU quick-add: route to PDP to select SKU -->
+        <a th:href="@{'/san-pham/' + ${p.slug}}"
+           class="at-btn at-btn--outline at-btn--sm at-btn--block"
+           th:if="${!p.outOfStock and (skuMeta == null or skuMeta.quickAddSkuId() == null)}">
+          Chọn quy cách
+        </a>
+      </div>
+    </div>
+  </div>
+</article>
+
+<!-- Flash Sale Near-Expiry Product Card -->
+<article th:fragment="flashSaleCard(fs, saleAvailable)"
+         class="at-product-card"
+         th:classappend="${saleAvailable <= 0} ? ' at-product-card--oos' : ''">
+  <a th:href="@{'/san-pham/' + ${fs.batch.sku.product.slug}}"
+     class="at-product-media"
+     th:attr="aria-label=${fs.batch.sku.product.name}">
+    <img th:if="${fs.batch.sku.product.primaryImageUrl != null and !fs.batch.sku.product.primaryImageUrl.isBlank()}"
+         th:src="${fs.batch.sku.product.primaryImageUrl}"
+         th:alt="${fs.batch.sku.product.name}"
+         loading="lazy"
+         decoding="async"
+         width="400"
+         height="300" />
+    <div th:if="${fs.batch.sku.product.primaryImageUrl == null or fs.batch.sku.product.primaryImageUrl.isBlank()}"
+         class="at-product-media-fallback">
+      <svg th:replace="~{fragments/icons :: leaf(32)}"></svg>
+      <span>Ảnh sản phẩm</span>
+    </div>
+    <div class="at-product-badges">
+      <span class="at-badge at-badge--sale" th:text="'−' + ${fs.discountPercent} + '%'">−30%</span>
+      <span class="at-badge at-badge--near-expiry">Cận hạn</span>
+    </div>
+  </a>
+
+  <div class="at-product-body">
+    <div class="at-product-meta">
+      <svg th:replace="~{fragments/icons :: clock(13)}"></svg>
+      <span>HSD: <strong th:text="${#temporals.format(fs.batch.expiryDate, 'dd/MM/yyyy')}">01/01/2027</strong></span>
+    </div>
+
+    <h3 class="at-product-title">
+      <a th:href="@{'/san-pham/' + ${fs.batch.sku.product.slug}}"
+         th:text="${fs.batch.sku.product.name}">Tên sản phẩm</a>
+    </h3>
+
+    <p class="at-product-sku"
+       th:text="${fs.batch.sku.variantName} + ' · Lô ' + ${fs.batch.batchCode}">Quy cách</p>
+
+    <div class="at-product-pricing">
+      <div class="at-price-line">
+        <span class="at-price-sale"
+              th:text="${#numbers.formatInteger(fs.salePriceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+        <span class="at-price-old"
+              th:text="${#numbers.formatInteger(fs.batch.sku.priceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+      </div>
+
+      <div class="at-product-stock">
+        <span th:class="${saleAvailable > 0 ? 'at-stock-warn' : 'at-stock-oos'}"
+              th:text="${saleAvailable > 0 ? 'Còn ' + saleAvailable + ' suất' : 'Hết suất ưu đãi'}">Còn 5 suất</span>
+      </div>
+
+      <div class="at-product-cta">
+        <button type="button"
+                class="at-btn at-btn--sale at-btn--sm at-btn--block"
+                th:if="${saleAvailable > 0}"
+                data-quick-add="1"
+                data-sale-type="FLASH_SALE"
+                data-qty="1"
+                th:attr="data-sku-id=${fs.batch.sku.id},
+                         data-flash-sale-id=${fs.id},
+                         data-price=${fs.salePriceVnd},
+                         data-product-name=${fs.batch.sku.product.name},
+                         data-variant-name=${fs.batch.sku.variantName},
+                         data-unit=${fs.batch.sku.unit},
+                         data-image-url=${fs.batch.sku.product.primaryImageUrl},
+                         data-product-slug=${fs.batch.sku.product.slug},
+                         data-delivery-group=${fs.batch.sku.product.deliveryGroup.name()},
+                         data-weight-grams=${fs.batch.sku.weightGrams ?: 500}">
+          <svg th:replace="~{fragments/icons :: plus(15)}"></svg>
+          Mua giá sốc
+        </button>
+
+        <button type="button"
+                class="at-btn at-btn--outline at-btn--sm at-btn--block"
+                disabled
+                th:if="${saleAvailable <= 0}">
+          Hết suất ưu đãi
+        </button>
+      </div>
+    </div>
+  </div>
+</article>
+
+</body>
+</html>

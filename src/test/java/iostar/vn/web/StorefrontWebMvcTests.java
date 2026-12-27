@@ -226,6 +226,7 @@ class StorefrontWebMvcTests {
 				"/truy-xuat",
 				"/truy-xuat/" + safeBatch.getQrToken(),
 				"/nong-trai",
+				"/blog",
 				"/gio-hang",
 				"/dang-nhap",
 				"/dang-ky",
@@ -240,7 +241,7 @@ class StorefrontWebMvcTests {
 			String html = res.getResponse().getContentAsString();
 			assertThat(html).as("Route %s contains AgriTrace", route).contains("AgriTrace");
 			assertThat(html).as("Route %s must not contain old brand", route).doesNotContain("NôngTrực QR");
-			assertThat(html).as("Route %s must not link /blog", route).doesNotContain("href=\"/blog\"");
+			assertThat(html).as("Route %s links to live /blog", route).contains("href=\"/blog\"");
 			assertThat(html).as("Route %s must not link /goc-xanh", route).doesNotContain("href=\"/goc-xanh\"");
 		}
 	}
@@ -304,6 +305,10 @@ class StorefrontWebMvcTests {
 		}
 
 		mockMvc.perform(get("/css/storefront.css")).andExpect(status().isOk());
+		mockMvc.perform(get("/css/v2/tokens.css")).andExpect(status().isOk());
+		mockMvc.perform(get("/css/v2/components.css")).andExpect(status().isOk());
+		mockMvc.perform(get("/css/v2/layout.css")).andExpect(status().isOk());
+		mockMvc.perform(get("/css/v2/home.css")).andExpect(status().isOk());
 		mockMvc.perform(get("/js/storefront.js")).andExpect(status().isOk());
 		mockMvc.perform(get("/favicon.png")).andExpect(status().isOk());
 	}

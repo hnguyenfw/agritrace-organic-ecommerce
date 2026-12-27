@@ -1,0 +1,240 @@
+/* AgriTrace Design System v2 — Homepage (Ocado Inspired Online Supermarket) */
+
+.at-section {
+  padding-block: var(--at-space-8);
+}
+
+.at-section--surface {
+  background-color: var(--at-surface);
+  border-top: 1px solid var(--at-border);
+  border-bottom: 1px solid var(--at-border);
+}
+
+.at-section--flash {
+  background-color: var(--at-warning-bg);
+  border-top: 1px solid var(--at-warning-border);
+  border-bottom: 1px solid var(--at-warning-border);
+}
+
+.at-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--at-space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--at-space-6);
+}
+
+.at-section-kicker {
+  margin: 0 0 4px;
+  font-size: var(--at-text-caption);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--at-secondary-hover);
+}
+
+.at-section-kicker--sale {
+  color: var(--at-sale);
+}
+
+.at-section-title {
+  margin: 0;
+  font-size: var(--at-text-section);
+  font-weight: 800;
+  color: var(--at-text);
+  line-height: 1.25;
+}
+
+.at-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--at-primary);
+}
+
+.at-section-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Hero Banner ---------- */
+.at-hero-wrap {
+  padding-top: var(--at-space-4);
+  padding-bottom: var(--at-space-4);
+}
+
+.at-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background-color: var(--at-primary);
+  color: #FFFFFF;
+  border-radius: var(--at-radius-card);
+  overflow: hidden;
+  border: 1px solid var(--at-primary);
+}
+
+@media (min-width: 960px) {
+  .at-hero {
+    grid-template-columns: 1.25fr 1fr;
+  }
+}
+
+.at-hero-body {
+  padding: var(--at-space-6);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--at-space-4);
+}
+
+@media (min-width: 960px) {
+  .at-hero-body {
+    padding: var(--at-space-12);
+  }
+}
+
+.at-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #E2F5EC;
+  font-size: var(--at-text-caption);
+  font-weight: 700;
+}
+
+.at-hero-title {
+  margin: 0;
+  font-size: var(--at-text-hero);
+  font-weight: 800;
+  line-height: 1.15;
+  color: #FFFFFF;
+}
+
+.at-hero-copy {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #D7ECE2;
+  max-width: 540px;
+}
+
+.at-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-3);
+}
+
+.at-hero-cta-secondary {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #FFFFFF;
+}
+
+.at-hero-cta-secondary:hover {
+  background-color: rgba(255, 255, 255, 0.22);
+  border-color: #FFFFFF;
+  color: #FFFFFF;
+}
+
+.at-hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-4);
+  padding-top: var(--at-space-2);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  font-size: 13px;
+  color: #D7ECE2;
+}
+
+.at-hero-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.at-hero-media {
+  position: relative;
+  min-height: 220px;
+  background-color: #123B2E;
+}
+
+.at-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- Farm & QR Traceability Section ---------- */
+.at-trace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--at-space-6);
+  background-color: var(--at-surface);
+  border: 1px solid var(--at-border);
+  border-radius: var(--at-radius-card);
+  overflow: hidden;
+}
+
+@media (min-width: 960px) {
+  .at-trace-grid {
+    grid-template-columns: 1fr 1.2fr;
+  }
+}
+
+.at-trace-media {
+  min-height: 240px;
+  background-color: var(--at-soft-green);
+}
+
+.at-trace-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.at-trace-content {
+  padding: var(--at-space-6);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--at-space-4);
+}
+
+@media (min-width: 960px) {
+  .at-trace-content {
+    padding: var(--at-space-8);
+  }
+}
+
+.at-trace-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--at-space-2);
+  font-size: 14px;
+  color: var(--at-text);
+}
+
+.at-trace-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-2);
+}
+
+.at-trace-icon {
+  color: var(--at-secondary);
+  flex-shrink: 0;
+}
+
+.at-trace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--at-space-3);
+}
