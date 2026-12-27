@@ -1,5 +1,6 @@
 package iostar.vn.web;
 
+import iostar.vn.common.ApiResponse;
 import iostar.vn.common.BusinessException;
 import iostar.vn.inventory.InventoryService;
 import iostar.vn.inventory.PublicTracePassport;
@@ -14,10 +15,14 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Controller
@@ -66,5 +71,24 @@ public class PublicTraceController {
 				.contentType(MediaType.IMAGE_PNG)
 				.cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
 				.body(png);
+	}
+
+	@PostMapping(value = "/api/trace/decode-qr", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	@ResponseBody
+	public ResponseEntity<ApiResponse<Map<String, String>>> decodeQrImage(
+			@RequestParam("file") MultipartFile file
+	) {
+		try {
+			String qrToken = qrCodeService.decodeQrToken(file);
+			String encodedToken = UriUtils.encodePathSegment(qrToken, StandardCharsets.UTF_8);
+			String redirectUrl = "/truy-xuat/" + encodedToken;
+			return ResponseEntity.ok(ApiResponse.ok(Map.of(
+					"qrToken", qrToken,
+					"redirectUrl", redirectUrl
+			)));
+		} catch (BusinessException ex) {
+			return ResponseEntity.status(ex.getStatus())
+					.body(ApiResponse.error(ex.getCode(), ex.getMessage()));
+		}
 	}
 }

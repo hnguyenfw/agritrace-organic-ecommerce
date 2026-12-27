@@ -1,57 +1,267 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout('Truy xuất QR', ~{::content})}">
 <head>
   <title>Truy xuất QR</title>
 </head>
 <body>
 <th:block th:fragment="content">
-  <section class="page-section">
-    <div class="container">
-      <nav class="breadcrumb" aria-label="Vị trí trang">
+  <section class="at-section">
+    <div class="at-container">
+      <nav class="at-breadcrumb" aria-label="Vị trí trang">
         <a th:href="@{/}">Trang chủ</a>
-        <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
+        <span>/</span>
         <span aria-current="page">Truy xuất QR</span>
       </nav>
 
-      <div class="trace-banner mt-2">
-        <div class="trace-banner-media">
-          <img th:src="@{/images/products/agri_dragonfruit_binhthuan_1797776546396.jpg}" alt="Nông sản có tem QR AgriTrace" />
-          <div class="trace-banner-overlay-card">
-            <div>
-              <p class="text-xs" style="margin:0;color:rgba(255,255,255,0.78)">Tra cứu công khai</p>
-              <p class="text-sm fw-bold" style="margin:3px 0 0;color:#fff">Không cần đăng nhập</p>
-            </div>
-            <span class="trace-banner-qr-box"><svg th:replace="~{fragments/icons :: qr(26)}"></svg></span>
-          </div>
+      <div class="at-trace-panel">
+        <div class="at-trace-panel-media">
+          <img th:src="@{/images/products/agri_dragonfruit_binhthuan_1797776546396.jpg}"
+               alt="Nông sản có tem QR AgriTrace"
+               width="640"
+               height="480" />
         </div>
-        <div class="trace-banner-body">
-          <p class="eyebrow" style="color:#8fdbba">Minh bạch nguồn gốc</p>
-          <h1 class="font-display" style="margin:0;font-size:clamp(1.9rem,4vw,2.7rem);line-height:1.15;color:#fff">
-            Truy xuất nguồn gốc lô hàng
-          </h1>
-          <p class="mt-3" style="color:#c2dbd1;line-height:1.65;margin-bottom:0">
-            Nhập mã lô hàng (ví dụ: <span class="code-mono">AT-20261221-...</span>) hoặc mã QR token trên tem sản phẩm để xem hộ chiếu số, chứng nhận còn hiệu lực và nhật ký canh tác.
+
+        <div class="at-trace-panel-body">
+          <p class="at-trace-panel-kicker">Minh bạch nguồn gốc</p>
+          <h1 class="at-trace-panel-title">Truy xuất nguồn gốc lô hàng</h1>
+          <p class="at-trace-panel-desc">
+            Nhập mã lô hàng (ví dụ: <code class="at-trace-code">AT-20261221-...</code>) hoặc tải ảnh mã QR trên tem sản phẩm để xem hộ chiếu số, chứng nhận còn hiệu lực và nhật ký canh tác.
           </p>
 
-          <div class="alert alert-danger mt-4" th:if="${notFoundCode != null}">
-            <svg th:replace="~{fragments/icons :: x(18)}"></svg>
-            <div>Không tìm thấy thông tin truy xuất cho mã <strong class="code-mono" th:text="${notFoundCode}">CODE</strong>. Vui lòng kiểm tra lại tem sản phẩm.</div>
+          <div class="at-trace-alert" th:if="${notFoundCode != null}" role="alert">
+            Không tìm thấy thông tin truy xuất cho mã <strong th:text="${notFoundCode}">CODE</strong>. Vui lòng kiểm tra lại tem sản phẩm.
           </div>
 
-          <form method="get" th:action="@{/truy-xuat}" class="mt-6">
-            <label for="trace-code-input" class="field-label" style="color:#fff">Mã lô hoặc mã QR token</label>
-            <div class="flex flex-wrap gap-2 mt-2">
-              <input id="trace-code-input" type="text" name="code" class="field" placeholder="Nhập mã lô hoặc QR token…" required style="flex:1;min-width:190px;background:#fff;color:#173d32" />
-              <button type="submit" class="btn btn-mint">
+          <form method="get" th:action="@{/truy-xuat}" class="at-trace-form">
+            <label for="trace-code-input" class="at-trace-label">Mã lô hoặc mã QR token</label>
+            <div class="at-trace-input-row">
+              <input id="trace-code-input"
+                     type="text"
+                     name="code"
+                     class="at-input"
+                     placeholder="Nhập mã lô hoặc QR token…"
+                     required />
+              <button type="submit" class="at-btn at-btn--secondary">
                 <svg th:replace="~{fragments/icons :: qr(18)}"></svg>
-                Tra cứu ngay
+                <span>Tra cứu ngay</span>
               </button>
             </div>
           </form>
+
+          <div class="at-trace-upload">
+            <label for="trace-qr-file" class="at-trace-label">Hoặc tải ảnh mã QR lên</label>
+            <div class="at-trace-upload-row">
+              <input id="trace-qr-file"
+                     type="file"
+                     accept="image/png,image/jpeg"
+                     class="sr-only" />
+              <label for="trace-qr-file" class="at-btn at-btn--outline" id="trace-qr-upload-btn">
+                <svg th:replace="~{fragments/icons :: qr(18)}"></svg>
+                <span>Chọn ảnh mã QR (PNG/JPG)</span>
+              </label>
+              <span id="trace-qr-status" class="at-trace-status" hidden></span>
+            </div>
+            <div id="trace-qr-error" class="at-trace-alert" role="alert" hidden></div>
+          </div>
         </div>
       </div>
     </div>
   </section>
+
+  <style>
+    .at-trace-panel {
+      margin-top: var(--at-space-4);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      background-color: var(--at-primary);
+      border: 1px solid var(--at-border);
+      border-radius: var(--at-radius-card);
+      overflow: hidden;
+      box-shadow: var(--at-shadow-xs);
+    }
+    @media (min-width: 960px) {
+      .at-trace-panel {
+        grid-template-columns: 1fr 1.15fr;
+      }
+    }
+    .at-trace-panel-media {
+      min-height: 240px;
+      background-color: var(--at-soft-green);
+    }
+    .at-trace-panel-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .at-trace-panel-body {
+      padding: var(--at-space-6);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: var(--at-space-4);
+      color: #FFFFFF;
+    }
+    @media (min-width: 960px) {
+      .at-trace-panel-body {
+        padding: var(--at-space-12);
+      }
+    }
+    .at-trace-panel-kicker {
+      margin: 0;
+      font-size: var(--at-text-caption);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #8FDBBA;
+    }
+    .at-trace-panel-title {
+      margin: 0;
+      font-family: var(--at-font-editorial);
+      font-size: clamp(1.75rem, 3vw, 2.4rem);
+      font-weight: 700;
+      line-height: 1.18;
+      color: #FFFFFF;
+    }
+    .at-trace-panel-desc {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.65;
+      color: #D7ECE2;
+    }
+    .at-trace-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background-color: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+    }
+    .at-trace-form,
+    .at-trace-upload {
+      display: flex;
+      flex-direction: column;
+      gap: var(--at-space-2);
+    }
+    .at-trace-upload {
+      padding-top: var(--at-space-4);
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .at-trace-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #FFFFFF;
+    }
+    .at-trace-input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--at-space-2);
+    }
+    .at-trace-input-row .at-input {
+      flex: 1 1 220px;
+    }
+    .at-trace-upload-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--at-space-3);
+    }
+    .at-trace-status {
+      font-size: 13px;
+      color: #D7ECE2;
+    }
+    .at-trace-status[hidden] {
+      display: none;
+    }
+    .at-trace-alert {
+      padding: var(--at-space-3) var(--at-space-4);
+      border-radius: var(--at-radius-btn);
+      background-color: var(--at-sale-bg);
+      border: 1px solid #E8B4B4;
+      color: var(--at-sale);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .at-trace-alert[hidden] {
+      display: none;
+    }
+  </style>
+
+  <script>
+    (function () {
+      var fileInput = document.getElementById('trace-qr-file');
+      var statusEl = document.getElementById('trace-qr-status');
+      var errorEl = document.getElementById('trace-qr-error');
+      var uploadBtn = document.getElementById('trace-qr-upload-btn');
+      if (!fileInput) return;
+
+      function showError(msg) {
+        errorEl.textContent = msg;
+        errorEl.hidden = false;
+      }
+
+      fileInput.addEventListener('change', async function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+
+        errorEl.hidden = true;
+        if (file.size > 5 * 1024 * 1024) {
+          showError('Ảnh tải lên vượt quá giới hạn 5MB.');
+          fileInput.value = '';
+          return;
+        }
+
+        statusEl.textContent = 'Đang quét mã QR…';
+        statusEl.hidden = false;
+        uploadBtn.style.pointerEvents = 'none';
+        uploadBtn.style.opacity = '0.7';
+
+        try {
+          var csrfRes = await fetch('/api/csrf', { credentials: 'same-origin' });
+          if (!csrfRes.ok) {
+            throw new Error('Không thể khởi tạo phiên bảo mật. Vui lòng thử lại.');
+          }
+          var csrf = await csrfRes.json();
+
+          var formData = new FormData();
+          formData.append('file', file);
+
+          var headers = {};
+          headers[csrf.headerName] = csrf.token;
+
+          var res = await fetch('/api/trace/decode-qr', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: headers,
+            body: formData
+          });
+
+          var payload = null;
+          try {
+            payload = await res.json();
+          } catch (ignore) {
+            payload = null;
+          }
+
+          if (!res.ok || !payload || !payload.data || !payload.data.redirectUrl) {
+            var message = (payload && payload.message)
+              ? payload.message
+              : 'Không nhận diện được mã QR trong ảnh. Vui lòng thử ảnh rõ nét hơn.';
+            throw new Error(message);
+          }
+
+          statusEl.textContent = 'Đang chuyển đến trang truy xuất…';
+          window.location.href = payload.data.redirectUrl;
+        } catch (err) {
+          statusEl.hidden = true;
+          showError(err.message || 'Không thể quét ảnh mã QR.');
+          fileInput.value = '';
+        } finally {
+          uploadBtn.style.pointerEvents = '';
+          uploadBtn.style.opacity = '';
+        }
+      });
+    })();
+  </script>
 </th:block>
 </body>
 </html>
