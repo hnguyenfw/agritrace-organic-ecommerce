@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,7 +22,14 @@ public interface ProductReviewRepository extends JpaRepository<ProductReview, Lo
 			Pageable pageable
 	);
 
+	Page<ProductReview> findByProductIdOrderByCreatedAtDesc(Long productId, Pageable pageable);
+
 	List<ProductReview> findByCustomerIdOrderByCreatedAtDesc(Long customerId);
+
+	List<ProductReview> findByCustomerIdAndStatusInOrderByCreatedAtDesc(
+			Long customerId,
+			Collection<ReviewStatus> statuses
+	);
 
 	Page<ProductReview> findByStatusOrderByCreatedAtDesc(ReviewStatus status, Pageable pageable);
 

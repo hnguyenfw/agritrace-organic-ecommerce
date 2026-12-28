@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,8 @@ public interface OrderComplaintRepository extends JpaRepository<OrderComplaint, 
 	Optional<OrderComplaint> findByComplaintCode(String complaintCode);
 
 	boolean existsByComplaintCode(String complaintCode);
+
+	boolean existsByOrderItemIdAndStatusIn(Long orderItemId, Collection<ComplaintStatus> statuses);
 
 	List<OrderComplaint> findByOrderItemIdOrderByCreatedAtDesc(Long orderItemId);
 

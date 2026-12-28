@@ -56,6 +56,15 @@ public class CloudinaryStorageGateway implements StorageGateway {
 
 	@Override
 	public String upload(MultipartFile file, String folder) {
+		return uploadInternal(file, folder, false).url();
+	}
+
+	@Override
+	public StoredAsset uploadWithMeta(MultipartFile file, String folder) {
+		return uploadInternal(file, folder, true);
+	}
+
+	private StoredAsset uploadInternal(MultipartFile file, String folder, boolean requirePublicId) {
 		LocalStorageGateway.ValidatedUpload validated = LocalStorageGateway.validate(file, folder);
 
 		HybridProperties.Storage cfg = hybridProperties.getStorage();
@@ -110,7 +119,12 @@ public class CloudinaryStorageGateway implements StorageGateway {
 				throw new BusinessException("CLOUDINARY_ERROR", HttpStatus.BAD_GATEWAY,
 						"Không nhận được URL hình ảnh từ Cloudinary");
 			}
-			return secureUrl;
+			String publicId = root.path("public_id").asString("");
+			if (requirePublicId && isBlank(publicId)) {
+				throw new BusinessException("CLOUDINARY_ERROR", HttpStatus.BAD_GATEWAY,
+						"Không nhận được public_id hình ảnh từ Cloudinary");
+			}
+			return new StoredAsset(secureUrl, publicId);
 		} catch (RestClientException ex) {
 			throw new BusinessException("CLOUDINARY_ERROR", HttpStatus.BAD_GATEWAY,
 					"Không thể tải ảnh lên Cloudinary");

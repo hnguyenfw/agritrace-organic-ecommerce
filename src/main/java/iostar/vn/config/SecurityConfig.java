@@ -83,6 +83,8 @@ public class SecurityConfig {
 									"/thanh-toan/**",
 									"/api/checkout/**",
 									"/api/cart/sync/**",
+									"/api/reviews/**",
+									"/api/complaints/**",
 									"/ws/support",
 									"/api/support/**"
 							).authenticated()

@@ -29,6 +29,11 @@ public class LocalStorageGateway implements StorageGateway {
 
 	@Override
 	public String upload(MultipartFile file, String folder) {
+		return uploadWithMeta(file, folder).url();
+	}
+
+	@Override
+	public StoredAsset uploadWithMeta(MultipartFile file, String folder) {
 		ValidatedUpload validated = validate(file, folder);
 
 		Path rootDir = Path.of(hybridProperties.getStorage().getLocalDir())
@@ -52,7 +57,8 @@ public class LocalStorageGateway implements StorageGateway {
 			throw new BusinessException("STORAGE_ERROR", HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu tệp hình ảnh");
 		}
 
-		return "/uploads/" + validated.folder() + "/" + filename;
+		String relativeKey = validated.folder() + "/" + filename;
+		return new StoredAsset("/uploads/" + relativeKey, relativeKey);
 	}
 
 	static ValidatedUpload validate(MultipartFile file, String folder) {

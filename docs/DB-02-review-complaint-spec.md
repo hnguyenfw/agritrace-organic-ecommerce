@@ -59,7 +59,7 @@ erDiagram
         BIGINT id PK
         BIGINT complaint_id FK "NOT NULL, UK(complaint_id, display_order)"
         VARCHAR image_url "NOT NULL"
-        VARCHAR public_id "NOT NULL (Cloudinary)"
+        VARCHAR public_id "NOT NULL (Cloudinary / LocalStorage)"
         INT display_order "NOT NULL, CHECK 1..3"
         DATETIME created_at "NOT NULL"
     }
@@ -107,7 +107,7 @@ erDiagram
 | `reason` | `VARCHAR(160)` | `NOT NULL` | Lý do khiếu nại ngắn gọn |
 | `description` | `TEXT` | `NOT NULL` | Mô tả chi tiết vấn đề |
 | `status` | `VARCHAR(16)` | `NOT NULL`, mặc định `OPEN` | `OPEN`, `IN_REVIEW`, `RESOLVED`, `REJECTED` |
-| `admin_note` | `TEXT` | `NULL` | Ghi chú xử lý nội bộ / phản hồi của Admin |
+| `admin_note` | `TEXT` | `NULL` | Phản hồi của Admin hiển thị cho khách hàng (không dùng lưu ghi chú nội bộ bí mật) |
 | `handled_by_id` | `BIGINT` | `NULL`, `FK → users(id)` | Admin tiếp nhận / xử lý |
 | `resolved_at` | `DATETIME` | `NULL` | Thời điểm hoàn tất xử lý (`RESOLVED`/`REJECTED`) |
 | `created_at` | `DATETIME` | `NOT NULL` | Thời điểm gửi khiếu nại |
@@ -142,7 +142,7 @@ erDiagram
 | `id` | `BIGINT` | `PK`, `AUTO_INCREMENT` | Định danh ảnh bằng chứng |
 | `complaint_id` | `BIGINT` | `NOT NULL`, `FK → order_complaints(id)`, `UK(complaint_id, display_order)` | Khiếu nại sở hữu ảnh |
 | `image_url` | `VARCHAR(500)` | `NOT NULL` | Đường dẫn ảnh hiển thị |
-| `public_id` | `VARCHAR(255)` | `NOT NULL` | `public_id` Cloudinary bắt buộc phục vụ quản lý/dọn ảnh |
+| `public_id` | `VARCHAR(255)` | `NOT NULL` | Định danh ảnh thực tế của Cloudinary (`public_id`) hoặc `LocalStorageGateway`, phục vụ quản lý/dọn ảnh |
 | `display_order` | `INT` | `NOT NULL`, `CHECK (display_order >= 1 AND display_order <= 3)` | Thứ tự hiển thị `1..3` (giới hạn tối đa 3 ảnh/khiếu nại) |
 | `created_at` | `DATETIME` | `NOT NULL` | Thời điểm tải ảnh |
 
@@ -159,18 +159,20 @@ erDiagram
 - Khách hàng chỉ được đánh giá sản phẩm thuộc đơn hàng **`COMPLETED`** của chính mình (`order_item.order.orderStatus == COMPLETED` và `order_item.order.user.id == customerId`).
 - **`product_id` của đánh giá phải khớp chính xác với sản phẩm thuộc `order_item`** (`order_item.sku.product.id == product_id`), không cho phép gắn `order_item` của sản phẩm này để đánh giá sản phẩm khác.
 - Mỗi khách hàng chỉ được đánh giá **một lần cho mỗi sản phẩm, không phân biệt SKU** (đã khóa cứng ở tầng DB bằng `UNIQUE(customer_id, product_id)`).
-- Khách hàng chỉ được **chỉnh sửa đánh giá tối đa một lần** (`edit_count`: `0 → 1`, kèm cập nhật `edited_at`; khóa DB `CHECK (edit_count IN (0, 1))`).
-- Khách hàng được **xóa mềm đánh giá (`status = DELETED`)** và **không được tạo lại đánh giá sau khi xóa** (bản ghi vẫn giữ trong `product_reviews` dưới ràng buộc `UNIQUE(customer_id, product_id)`).
+- Khách hàng chỉ được **chỉnh sửa đánh giá khi đang ở trạng thái `VISIBLE`** và **tối đa một lần** (`edit_count`: `0 → 1`, kèm cập nhật `edited_at`; khóa DB `CHECK (edit_count IN (0, 1))`).
+- Khách hàng được **xóa mềm đánh giá ở trạng thái `VISIBLE` hoặc `HIDDEN` (`status = DELETED`)** và **không được tạo lại đánh giá sau khi xóa** (bản ghi vẫn giữ trong `product_reviews` dưới ràng buộc `UNIQUE(customer_id, product_id)`).
 - Admin **chỉ được ẩn đánh giá kèm lý do** (`status = HIDDEN`, lưu `hidden_reason`, `hidden_by_id`, `hidden_at`), **tuyệt đối không được sửa số sao (`rating`) hoặc nội dung (`content`)** đánh giá của khách hàng.
 - Admin **chỉ được khôi phục đánh giá từ trạng thái `HIDDEN → VISIBLE`**, **tuyệt đối không được khôi phục đánh giá đã bị khách xóa mềm (`DELETED`)**.
 - **Chỉ đánh giá `VISIBLE`** được hiển thị công khai trên Storefront và sử dụng để tính điểm trung bình (`ProductReviewRepository.findAverageRatingByProductIdAndStatus(productId, ReviewStatus.VISIBLE)`).
 
 ### 3.2 Khiếu nại đơn hàng (FR-083)
 - Khách hàng chỉ được khiếu nại **dòng sản phẩm (`order_item`) thuộc đơn hàng `COMPLETED` của chính mình** (xác minh quyền sở hữu qua `order_item.order.user.id == customerId`).
+- **Không bổ sung `UNIQUE(order_item_id)`**: mỗi `order_item` chỉ được tồn tại **tối đa 1 khiếu nại đang xử lý (`OPEN` hoặc `IN_REVIEW`)**. Khách hàng được tạo khiếu nại mới nếu khiếu nại trước đó đã kết thúc (`RESOLVED` hoặc `REJECTED`) và vẫn còn trong thời hạn khiếu nại ban đầu.
 - **Thời hạn khiếu nại** tính từ `order_item.order.completed_at` dựa trên `order_item.delivery_group_snapshot`:
   - **`FRESH`:** tối đa **48 giờ** kể từ `completed_at`.
   - **`STANDARD`:** tối đa **7 ngày** kể từ `completed_at`.
 - Hệ thống **tự động liên kết khiếu nại với toàn bộ các allocation `ISSUED`** thuộc đúng `order_item` thông qua bảng `complaint_batches (complaint_id, allocation_id)` (hỗ trợ nhiều lô xuất kho trên cùng 1 dòng đơn, truy xuất lô qua `ComplaintBatchRepository.findByComplaintIdWithAllocationAndBatch`).
 - Mỗi khiếu nại được đính kèm **tối đa 3 ảnh** (`complaint_images.display_order` thuộc `1..3`, khóa `UNIQUE(complaint_id, display_order)` và `CHECK (display_order >= 1 AND display_order <= 3)`).
-- Admin xử lý khiếu nại theo đúng luồng trạng thái: **`OPEN → IN_REVIEW → RESOLVED`** hoặc **`REJECTED`** (kèm `admin_note`, `handled_by_id`, và `resolved_at` khi chốt).
-- Lưu **Cloudinary `public_id`** trong `complaint_images.public_id` để phục vụ quản lý/dọn ảnh sau này.
+- Admin xử lý khiếu nại theo đúng luồng nghiêm ngặt: **`OPEN → IN_REVIEW → RESOLVED`** hoặc **`REJECTED`** (không cho nhảy cóc, không cho mở lại khiếu nại đã kết thúc). Bắt buộc nhập phản hồi (`admin_note`) khi chuyển sang `RESOLVED` hoặc `REJECTED`.
+- Trường **`admin_note`** dùng để lưu phản hồi hiển thị cho khách hàng, không lưu thông tin nội bộ bí mật.
+- Lưu định danh ảnh thực tế trong `complaint_images.public_id` (Cloudinary `public_id` hoặc khóa tương đối thực tế của `LocalStorageGateway`).
