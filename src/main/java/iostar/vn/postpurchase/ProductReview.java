@@ -36,7 +36,6 @@ import java.time.LocalDateTime;
 		},
 		indexes = {
 				@Index(name = "idx_product_reviews_product_status_created", columnList = "product_id, status, created_at"),
-				@Index(name = "idx_product_reviews_customer", columnList = "customer_id"),
 				@Index(name = "idx_product_reviews_order_item", columnList = "order_item_id")
 		}
 )

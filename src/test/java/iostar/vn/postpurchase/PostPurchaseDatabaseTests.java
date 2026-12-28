@@ -333,6 +333,17 @@ class PostPurchaseDatabaseTests {
 				.build();
 		assertThatThrownBy(() -> complaintImageRepository.saveAndFlush(fourth))
 				.isInstanceOf(DataIntegrityViolationException.class);
+
+		// Null Cloudinary public_id rejected by NOT NULL constraint
+		ComplaintImage missingPublicId = ComplaintImage.builder()
+				.complaint(managed)
+				.imageUrl("https://res.cloudinary.com/demo/image/upload/v1/kn_missing.jpg")
+				.publicId(null)
+				.displayOrder(1)
+				.createdAt(now)
+				.build();
+		assertThatThrownBy(() -> complaintImageRepository.saveAndFlush(missingPublicId))
+				.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
 	private User saveUser(String email, String name, Role role, LocalDateTime now) {

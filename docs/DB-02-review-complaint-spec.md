@@ -59,7 +59,7 @@ erDiagram
         BIGINT id PK
         BIGINT complaint_id FK "NOT NULL, UK(complaint_id, display_order)"
         VARCHAR image_url "NOT NULL"
-        VARCHAR public_id "NULL (Cloudinary)"
+        VARCHAR public_id "NOT NULL (Cloudinary)"
         INT display_order "NOT NULL, CHECK 1..3"
         DATETIME created_at "NOT NULL"
     }
@@ -89,9 +89,8 @@ erDiagram
 | `updated_at` | `DATETIME` | `NOT NULL` | Thời điểm cập nhật gần nhất |
 
 **Indexes:**
-- `uk_product_reviews_customer_product (customer_id, product_id)`
+- `uk_product_reviews_customer_product (customer_id, product_id)` *(đã phủ luôn tra cứu theo `customer_id` nhờ leftmost prefix)*
 - `idx_product_reviews_product_status_created (product_id, status, created_at)`
-- `idx_product_reviews_customer (customer_id)`
 - `idx_product_reviews_order_item (order_item_id)`
 
 ---
@@ -143,13 +142,12 @@ erDiagram
 | `id` | `BIGINT` | `PK`, `AUTO_INCREMENT` | Định danh ảnh bằng chứng |
 | `complaint_id` | `BIGINT` | `NOT NULL`, `FK → order_complaints(id)`, `UK(complaint_id, display_order)` | Khiếu nại sở hữu ảnh |
 | `image_url` | `VARCHAR(500)` | `NOT NULL` | Đường dẫn ảnh hiển thị |
-| `public_id` | `VARCHAR(255)` | `NULL` | `public_id` Cloudinary phục vụ quản lý/dọn ảnh |
+| `public_id` | `VARCHAR(255)` | `NOT NULL` | `public_id` Cloudinary bắt buộc phục vụ quản lý/dọn ảnh |
 | `display_order` | `INT` | `NOT NULL`, `CHECK (display_order >= 1 AND display_order <= 3)` | Thứ tự hiển thị `1..3` (giới hạn tối đa 3 ảnh/khiếu nại) |
 | `created_at` | `DATETIME` | `NOT NULL` | Thời điểm tải ảnh |
 
 **Indexes:**
-- `uk_complaint_images_complaint_order (complaint_id, display_order)`
-- `idx_complaint_images_complaint (complaint_id)`
+- `uk_complaint_images_complaint_order (complaint_id, display_order)` *(đã phủ luôn tra cứu theo `complaint_id` nhờ leftmost prefix)*
 
 ---
 
@@ -159,10 +157,12 @@ erDiagram
 
 ### 3.1 Đánh giá sản phẩm (FR-044)
 - Khách hàng chỉ được đánh giá sản phẩm thuộc đơn hàng **`COMPLETED`** của chính mình (`order_item.order.orderStatus == COMPLETED` và `order_item.order.user.id == customerId`).
+- **`product_id` của đánh giá phải khớp chính xác với sản phẩm thuộc `order_item`** (`order_item.sku.product.id == product_id`), không cho phép gắn `order_item` của sản phẩm này để đánh giá sản phẩm khác.
 - Mỗi khách hàng chỉ được đánh giá **một lần cho mỗi sản phẩm, không phân biệt SKU** (đã khóa cứng ở tầng DB bằng `UNIQUE(customer_id, product_id)`).
 - Khách hàng chỉ được **chỉnh sửa đánh giá tối đa một lần** (`edit_count`: `0 → 1`, kèm cập nhật `edited_at`; khóa DB `CHECK (edit_count IN (0, 1))`).
 - Khách hàng được **xóa mềm đánh giá (`status = DELETED`)** và **không được tạo lại đánh giá sau khi xóa** (bản ghi vẫn giữ trong `product_reviews` dưới ràng buộc `UNIQUE(customer_id, product_id)`).
-- Admin **chỉ được ẩn đánh giá kèm lý do** (`status = HIDDEN`, lưu `hidden_reason`, `hidden_by_id`, `hidden_at`; hoặc khôi phục lại `VISIBLE`), **tuyệt đối không được sửa số sao (`rating`) hoặc nội dung (`content`)** đánh giá của khách hàng.
+- Admin **chỉ được ẩn đánh giá kèm lý do** (`status = HIDDEN`, lưu `hidden_reason`, `hidden_by_id`, `hidden_at`), **tuyệt đối không được sửa số sao (`rating`) hoặc nội dung (`content`)** đánh giá của khách hàng.
+- Admin **chỉ được khôi phục đánh giá từ trạng thái `HIDDEN → VISIBLE`**, **tuyệt đối không được khôi phục đánh giá đã bị khách xóa mềm (`DELETED`)**.
 - **Chỉ đánh giá `VISIBLE`** được hiển thị công khai trên Storefront và sử dụng để tính điểm trung bình (`ProductReviewRepository.findAverageRatingByProductIdAndStatus(productId, ReviewStatus.VISIBLE)`).
 
 ### 3.2 Khiếu nại đơn hàng (FR-083)

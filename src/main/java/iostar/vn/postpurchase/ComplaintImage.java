@@ -6,7 +6,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -28,9 +27,6 @@ import java.time.LocalDateTime;
 						name = "uk_complaint_images_complaint_order",
 						columnNames = { "complaint_id", "display_order" }
 				)
-		},
-		indexes = {
-				@Index(name = "idx_complaint_images_complaint", columnList = "complaint_id")
 		}
 )
 @Check(constraints = "display_order >= 1 AND display_order <= 3")
@@ -52,7 +48,7 @@ public class ComplaintImage {
 	@Column(name = "image_url", nullable = false, length = 500)
 	private String imageUrl;
 
-	@Column(name = "public_id", length = 255)
+	@Column(name = "public_id", nullable = false, length = 255)
 	private String publicId;
 
 	@Column(name = "display_order", nullable = false)
