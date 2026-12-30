@@ -160,13 +160,15 @@ public class DataSeeder {
 
 		private final DataSeeder dataSeeder;
 		private final SystemSettingsService systemSettingsService;
-		private final Environment environment;
+
+		@org.springframework.beans.factory.annotation.Value("${agritrace.seed.load-enabled:true}")
+		private boolean loadSeedEnabled;
 
 		@Override
 		public void run(ApplicationArguments args) {
 			systemSettingsService.ensureDefaults();
 			dataSeeder.seedIfEmpty();
-			if (environment.acceptsProfiles(Profiles.of("load-seed"))) {
+			if (loadSeedEnabled) {
 				dataSeeder.seedLoadDatasetIfNeeded();
 			}
 		}
