@@ -473,6 +473,195 @@
     setText('alert-payment-count', formatNumber(payCount));
   }
 
+  // ---- Geo-map Heatmap & Cross-filtering ----
+  var geoMapInstance = null;
+  var geoLayerGroup = null;
+  var geoHeatLayer = null;
+  var lastGeographyData = null;
+  var selectedGeoProvince = '';
+
+  var VIETNAM_PROVINCE_COORDS = {
+    'TP. Hồ Chí Minh': [10.7769, 106.7009],
+    'Hồ Chí Minh': [10.7769, 106.7009],
+    'Hà Nội': [21.0285, 105.8542],
+    'Đà Nẵng': [16.0544, 108.2022],
+    'Lâm Đồng': [11.9404, 108.4583],
+    'Đà Lạt': [11.9404, 108.4583],
+    'Cần Thơ': [10.0452, 105.7469],
+    'Đồng Nai': [10.9574, 106.8427],
+    'Bình Dương': [11.1604, 106.6524],
+    'Bình Thuận': [10.9289, 108.1021],
+    'Đồng Tháp': [10.4938, 105.6882],
+    'Thái Nguyên': [21.5672, 105.8252],
+    'Sóc Trăng': [9.6025, 105.9739],
+    'Long An': [10.5330, 106.4050],
+    'Tiền Giang': [10.3600, 106.3600],
+    'Khánh Hòa': [12.2388, 109.1967],
+    'Hải Phòng': [20.8449, 106.6881],
+    'Thừa Thiên Huế': [16.4637, 107.5909]
+  };
+
+  function resolveProvinceCoords(name) {
+    if (!name) return null;
+    if (VIETNAM_PROVINCE_COORDS[name]) return VIETNAM_PROVINCE_COORDS[name];
+    var keys = Object.keys(VIETNAM_PROVINCE_COORDS);
+    for (var i = 0; i < keys.length; i++) {
+      if (name.indexOf(keys[i]) !== -1 || keys[i].indexOf(name) !== -1) {
+        return VIETNAM_PROVINCE_COORDS[keys[i]];
+      }
+    }
+    return null;
+  }
+
+  function updateGeoFilterPill() {
+    var pill = document.getElementById('geo-active-filter');
+    var label = document.getElementById('geo-active-province');
+    if (!pill || !label) return;
+    if (selectedGeoProvince) {
+      label.textContent = selectedGeoProvince;
+      pill.hidden = false;
+      pill.style.display = 'inline-flex';
+    } else {
+      pill.hidden = true;
+      pill.style.display = 'none';
+    }
+  }
+
+  function toggleProvinceCrossFilter(provinceName) {
+    selectedGeoProvince = (selectedGeoProvince === provinceName) ? '' : provinceName;
+    updateGeoFilterPill();
+    loadDashboard();
+  }
+
+  function renderGeography(data) {
+    lastGeographyData = data || {};
+    var metricEl = document.getElementById('geo-metric-select');
+    var metric = metricEl ? metricEl.value : 'revenue';
+    var demand = data && data.demandByProvince ? data.demandByProvince : [];
+    var supply = data && data.supplyByFarmProvince ? data.supplyByFarmProvince : [];
+
+    // Render province table
+    var tbody = document.getElementById('geo-province-tbody');
+    if (tbody) {
+      if (metric === 'supply') {
+        if (!supply.length) {
+          tbody.innerHTML = '<tr><td colspan="3" class="empty-box">Không có dữ liệu vùng cung ứng.</td></tr>';
+        } else {
+          var maxBatches = Math.max.apply(null, supply.map(function (s) { return Number(s.batchCount || 0); }).concat([1]));
+          tbody.innerHTML = supply.map(function (s) {
+            var pct = Math.round((Number(s.batchCount || 0) / maxBatches) * 100);
+            return '<tr>' +
+              '<td><strong>' + escapeHtml(s.province || 'Khác') + '</strong>' +
+              '<div class="geo-bar-track"><div class="geo-bar-fill" style="width:' + pct + '%"></div></div></td>' +
+              '<td class="text-right">' + formatNumber(s.batchCount || 0) + ' lô</td>' +
+              '<td class="text-right">' + formatNumber(s.availableQty || 0) + ' gói F</td>' +
+              '</tr>';
+          }).join('');
+        }
+      } else {
+        if (!demand.length) {
+          tbody.innerHTML = '<tr><td colspan="3" class="empty-box">Chưa có đơn hàng theo khu vực trong kỳ.</td></tr>';
+        } else {
+          var maxRev = Math.max.apply(null, demand.map(function (d) {
+            return metric === 'orders' ? Number(d.orderCount || 0) : Number(d.netRevenueVnd || 0);
+          }).concat([1]));
+          tbody.innerHTML = demand.map(function (d) {
+            var val = metric === 'orders' ? Number(d.orderCount || 0) : Number(d.netRevenueVnd || 0);
+            var pct = Math.round((val / maxRev) * 100);
+            var isSel = selectedGeoProvince === d.provinceName;
+            return '<tr class="geo-row' + (isSel ? ' is-selected' : '') + '" data-province="' + escapeHtml(d.provinceName) + '">' +
+              '<td><strong>' + escapeHtml(d.provinceName) + '</strong>' +
+              '<div class="text-xs text-soft">' + formatNumber(d.completedCount || 0) + ' hoàn thành · ' + (d.revenueSharePercent || 0) + '%</div>' +
+              '<div class="geo-bar-track"><div class="geo-bar-fill" style="width:' + pct + '%"></div></div></td>' +
+              '<td class="text-right">' + formatNumber(d.orderCount || 0) + '</td>' +
+              '<td class="text-right">' + formatVnd(d.netRevenueVnd || 0) + '</td>' +
+              '</tr>';
+          }).join('');
+          tbody.querySelectorAll('.geo-row').forEach(function (tr) {
+            tr.addEventListener('click', function () {
+              toggleProvinceCrossFilter(tr.getAttribute('data-province'));
+            });
+          });
+        }
+      }
+    }
+
+    // Render Leaflet Heatmap + Interactive Markers
+    var mapEl = document.getElementById('dashboard-geo-map');
+    if (!mapEl || !window.L) return;
+    if (!geoMapInstance) {
+      geoMapInstance = window.L.map(mapEl, { scrollWheelZoom: false }).setView([15.8, 106.8], 5);
+      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(geoMapInstance);
+      geoLayerGroup = window.L.layerGroup().addTo(geoMapInstance);
+    }
+
+    geoLayerGroup.clearLayers();
+    if (geoHeatLayer) {
+      geoMapInstance.removeLayer(geoHeatLayer);
+      geoHeatLayer = null;
+    }
+
+    var heatPoints = [];
+    if (metric === 'supply') {
+      var maxS = Math.max.apply(null, supply.map(function (s) { return Number(s.batchCount || 0); }).concat([1]));
+      supply.forEach(function (s) {
+        var coords = resolveProvinceCoords(s.province);
+        if (!coords) return;
+        var intensity = Math.max(0.25, Number(s.batchCount || 0) / maxS);
+        heatPoints.push([coords[0], coords[1], intensity]);
+        window.L.circleMarker(coords, {
+          radius: 7 + intensity * 12,
+          color: '#15803d',
+          fillColor: '#22c55e',
+          fillOpacity: 0.65,
+          weight: 2
+        }).addTo(geoLayerGroup).bindTooltip(
+          '<strong>' + escapeHtml(s.province) + '</strong><br/>' +
+          'Lô hàng: ' + formatNumber(s.batchCount) + '<br/>' +
+          'Tồn khả dụng F: ' + formatNumber(s.availableQty) + ' gói'
+        );
+      });
+    } else {
+      var maxD = Math.max.apply(null, demand.map(function (d) {
+        return metric === 'orders' ? Number(d.orderCount || 0) : Number(d.netRevenueVnd || 0);
+      }).concat([1]));
+      demand.forEach(function (d) {
+        var coords = resolveProvinceCoords(d.provinceName);
+        if (!coords) return;
+        var rawVal = metric === 'orders' ? Number(d.orderCount || 0) : Number(d.netRevenueVnd || 0);
+        var intensity = Math.max(0.25, rawVal / maxD);
+        heatPoints.push([coords[0], coords[1], intensity]);
+        var isSel = selectedGeoProvince === d.provinceName;
+        var marker = window.L.circleMarker(coords, {
+          radius: 8 + intensity * 14,
+          color: isSel ? '#b91c1c' : '#174b3b',
+          fillColor: isSel ? '#ef4444' : '#16a34a',
+          fillOpacity: 0.7,
+          weight: isSel ? 3 : 2
+        }).addTo(geoLayerGroup);
+        marker.bindTooltip(
+          '<strong>' + escapeHtml(d.provinceName) + '</strong><br/>' +
+          'Tổng đơn: ' + formatNumber(d.orderCount) + ' (Hoàn thành: ' + formatNumber(d.completedCount) + ')<br/>' +
+          'Doanh thu thuần: ' + formatVnd(d.netRevenueVnd) + ' (' + (d.revenueSharePercent || 0) + '%)'
+        );
+        marker.on('click', function () {
+          toggleProvinceCrossFilter(d.provinceName);
+        });
+      });
+    }
+
+    if (window.L.heatLayer && heatPoints.length) {
+      geoHeatLayer = window.L.heatLayer(heatPoints, {
+        radius: 32,
+        blur: 22,
+        maxZoom: 10
+      }).addTo(geoMapInstance);
+    }
+    setTimeout(function () { geoMapInstance && geoMapInstance.invalidateSize(); }, 60);
+  }
+
   async function loadDashboard() {
     var root = document.getElementById('dashboard-app');
     if (!root) return;
@@ -487,18 +676,25 @@
     if (toEl && toEl.value) params.set('to', toEl.value);
     if (catEl && catEl.value) params.set('categoryId', catEl.value);
 
-    var chartParams = new URLSearchParams(params.toString());
+    var filteredParams = new URLSearchParams(params.toString());
+    if (selectedGeoProvince) {
+      filteredParams.set('provinceName', selectedGeoProvince);
+    }
+
+    var chartParams = new URLSearchParams(filteredParams.toString());
     chartParams.set('granularity', (granEl && granEl.value) ? granEl.value : 'DAY');
 
     try {
       var results = await Promise.all([
-        apiFetchJson('/api/admin/dashboard/summary?' + params.toString()),
+        apiFetchJson('/api/admin/dashboard/summary?' + filteredParams.toString()),
         apiFetchJson('/api/admin/dashboard/charts?' + chartParams.toString()),
-        apiFetchJson('/api/admin/dashboard/alerts')
+        apiFetchJson('/api/admin/dashboard/alerts'),
+        apiFetchJson('/api/admin/dashboard/geography?' + params.toString())
       ]);
       renderSummary(results[0] || {});
       renderCharts(results[1] || {});
       renderAlerts(results[2] || {});
+      renderGeography(results[3] || {});
     } catch (err) {
       showToast(err.message || 'Không thể tải dữ liệu Dashboard');
       renderComboFallback([], [], []);
@@ -515,6 +711,20 @@
     var refreshBtn = document.getElementById('dash-refresh-btn');
     if (refreshBtn) {
       refreshBtn.addEventListener('click', loadDashboard);
+    }
+    var geoMetric = document.getElementById('geo-metric-select');
+    if (geoMetric) {
+      geoMetric.addEventListener('change', function () {
+        if (lastGeographyData) renderGeography(lastGeographyData);
+      });
+    }
+    var geoClear = document.getElementById('geo-clear-filter');
+    if (geoClear) {
+      geoClear.addEventListener('click', function () {
+        selectedGeoProvince = '';
+        updateGeoFilterPill();
+        loadDashboard();
+      });
     }
     loadDashboard();
   }

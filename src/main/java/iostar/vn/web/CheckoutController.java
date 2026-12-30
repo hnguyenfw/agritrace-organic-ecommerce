@@ -13,6 +13,7 @@ import iostar.vn.order.OrderStatus;
 import iostar.vn.order.PaymentMethod;
 import iostar.vn.order.PaymentStatus;
 import iostar.vn.payment.VnpayService;
+import iostar.vn.shipping.GoogleMapsDistanceService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +38,7 @@ public class CheckoutController {
 	private final CartService cartService;
 	private final FefoOrderService fefoOrderService;
 	private final VnpayService vnpayService;
+	private final GoogleMapsDistanceService googleMapsDistanceService;
 	private final UserRepository userRepository;
 	private final ObjectMapper objectMapper;
 
@@ -67,6 +69,7 @@ public class CheckoutController {
 		model.addAttribute("selectedLines", selectedLines);
 		model.addAttribute("linesJson", objectMapper.writeValueAsString(linePayload));
 		model.addAttribute("user", user);
+		model.addAttribute("googleMapsKey", googleMapsDistanceService.getPublicJsKey());
 		return "storefront/checkout";
 	}
 

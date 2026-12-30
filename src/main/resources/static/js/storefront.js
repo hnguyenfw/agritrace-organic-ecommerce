@@ -760,15 +760,23 @@
     const form = document.getElementById('checkout-form');
     if (!form) return;
 
-    const provinceSel = document.getElementById('co-province');
-    const districtSel = document.getElementById('co-district');
-    const wardSel = document.getElementById('co-ward');
+    const addressInput = document.getElementById('co-address');
+    const nameInput = document.getElementById('co-name');
+    const phoneInput = document.getElementById('co-phone');
     const shipFeeEl = document.getElementById('co-shipping-fee');
     const totalEl = document.getElementById('co-total');
     const etaBox = document.getElementById('co-eta-box');
     const errBox = document.getElementById('co-error-box');
     const submitBtn = document.getElementById('co-submit-btn');
     const addressBlock = document.getElementById('co-address-fields');
+    const pickupInfo = document.getElementById('co-pickup-info');
+    const distanceTextEl = document.getElementById('co-distance-text');
+    const pinnedCoordsEl = document.getElementById('co-pinned-coords');
+    const resolvedRegionEl = document.getElementById('co-resolved-region');
+    const freshZonePill = document.getElementById('co-fresh-zone-pill');
+    const mapCanvas = document.getElementById('co-map-canvas');
+    const suggestionsBox = document.getElementById('co-address-suggestions');
+    const geolocateBtn = document.getElementById('co-geolocate-btn');
 
     const subtotal = Number(form.dataset.subtotal || 0);
     const weightGrams = Number(form.dataset.weight || 0);
@@ -780,58 +788,222 @@
       idemInput.value = (crypto.randomUUID ? crypto.randomUUID() : `idem-${Date.now()}-${Math.random().toString(16).slice(2)}`);
     }
 
+    let checkoutMap = null;
+    let mapLayers = null;
+    let pinnedLat = null;
+    let pinnedLng = null;
+    let searchDebounceTimer = null;
+    let resolvedLoc = {
+      provinceId: null,
+      provinceName: null,
+      districtId: null,
+      districtName: null,
+      wardCode: null,
+      wardName: null
+    };
+
+    function applyResolvedLocation(loc) {
+      resolvedLoc = {
+        provinceId: loc?.provinceId ?? null,
+        provinceName: loc?.provinceName ?? null,
+        districtId: loc?.districtId ?? null,
+        districtName: loc?.districtName ?? null,
+        wardCode: loc?.wardCode ?? null,
+        wardName: loc?.wardName ?? null
+      };
+      if (resolvedRegionEl) {
+        const parts = [resolvedLoc.wardName, resolvedLoc.districtName, resolvedLoc.provinceName].filter(Boolean);
+        if (parts.length) {
+          resolvedRegionEl.textContent = parts.join(' · ');
+          resolvedRegionEl.hidden = false;
+        } else {
+          resolvedRegionEl.hidden = true;
+        }
+      }
+    }
+
+    function updatePinnedCoordsText() {
+      if (!pinnedCoordsEl) return;
+      if (pinnedLat != null && pinnedLng != null) {
+        pinnedCoordsEl.textContent = `Ghim bản đồ: ${pinnedLat.toFixed(5)}, ${pinnedLng.toFixed(5)} (kéo ghim hoặc chấm điểm khác để chỉnh)`;
+        pinnedCoordsEl.hidden = false;
+      } else {
+        pinnedCoordsEl.hidden = true;
+      }
+    }
+
+    function hideSuggestions() {
+      if (suggestionsBox) {
+        suggestionsBox.hidden = true;
+        suggestionsBox.innerHTML = '';
+      }
+    }
+
+    async function handleMapPinAt(lat, lng, shouldReverseGeocode) {
+      pinnedLat = Number(lat);
+      pinnedLng = Number(lng);
+      updatePinnedCoordsText();
+      if (shouldReverseGeocode) {
+        try {
+          const res = await fetch(`/api/shipping/geocode/reverse?lat=${encodeURIComponent(pinnedLat)}&lng=${encodeURIComponent(pinnedLng)}`, { credentials: 'same-origin' });
+          const json = await res.json();
+          if (json?.data) {
+            applyResolvedLocation(json.data);
+            if (json.data.shortAddress && addressInput) {
+              addressInput.value = json.data.shortAddress;
+              addressInput.classList.remove('is-invalid');
+            }
+          }
+        } catch (err) {
+          console.warn('Reverse geocode failed:', err);
+        }
+      }
+      await refreshQuote();
+    }
+
+    function ensureLeafletLoaded() {
+      if (window.L) return Promise.resolve(window.L);
+      return new Promise((resolve) => {
+        if (!document.querySelector('link[data-leaflet-css]')) {
+          const link = document.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+          link.setAttribute('data-leaflet-css', '1');
+          document.head.appendChild(link);
+        }
+        const script = document.createElement('script');
+        script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+        script.onload = () => resolve(window.L || null);
+        script.onerror = () => resolve(null);
+        document.head.appendChild(script);
+      });
+    }
+
+    async function renderCheckoutMap(dist) {
+      if (!mapCanvas || !dist) return;
+      const L = await ensureLeafletLoaded();
+      if (!L) {
+        mapCanvas.innerHTML = `<div class="text-xs text-soft" style="padding:16px">Khoảng cách ước tính: <strong>${dist.distanceKm} km</strong> (~${dist.durationMinutes} phút).</div>`;
+        return;
+      }
+      if (!checkoutMap) {
+        checkoutMap = L.map(mapCanvas, { scrollWheelZoom: false }).setView([dist.originLat, dist.originLng], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(checkoutMap);
+        mapLayers = L.layerGroup().addTo(checkoutMap);
+        checkoutMap.on('click', (ev) => {
+          handleMapPinAt(ev.latlng.lat, ev.latlng.lng, true);
+        });
+      }
+      mapLayers.clearLayers();
+
+      const origin = [dist.originLat, dist.originLng];
+      const dest = [dist.destLat, dist.destLng];
+
+      L.circle(origin, {
+        radius: (dist.freshRadiusKm || 15) * 1000,
+        color: '#1f6f54',
+        fillColor: '#22c55e',
+        fillOpacity: 0.08,
+        weight: 1.5,
+        dashArray: '5,5'
+      }).addTo(mapLayers);
+
+      L.marker(origin).addTo(mapLayers).bindPopup(`<strong>${escapeHtml(dist.warehouseName || 'Kho trung tâm AgriTrace')}</strong>`);
+
+      if (Math.abs(dist.destLat - dist.originLat) > 0.0005 || Math.abs(dist.destLng - dist.originLng) > 0.0005) {
+        const destMarker = L.marker(dest, { draggable: true }).addTo(mapLayers)
+          .bindPopup(`<strong>Điểm giao (kéo để chỉnh):</strong><br/>${escapeHtml(dist.destinationLabel || 'Địa chỉ nhận hàng')}`);
+        destMarker.on('dragend', () => {
+          const pos = destMarker.getLatLng();
+          handleMapPinAt(pos.lat, pos.lng, true);
+        });
+        L.polyline([origin, dest], { color: '#174b3b', weight: 3, dashArray: '6,6' }).addTo(mapLayers);
+        checkoutMap.fitBounds([origin, dest], { padding: [26, 26], maxZoom: 15 });
+      } else {
+        checkoutMap.setView(origin, 12);
+      }
+      setTimeout(() => checkoutMap && checkoutMap.invalidateSize(), 60);
+    }
+
+    async function refreshDistance() {
+      const mode = selectedDeliveryMode();
+      if (mode === 'WAREHOUSE_PICKUP') return;
+      try {
+        const res = await apiFetch('/api/shipping/distance', {
+          method: 'POST',
+          body: JSON.stringify({
+            provinceId: resolvedLoc.provinceId,
+            provinceName: resolvedLoc.provinceName,
+            districtId: resolvedLoc.districtId,
+            districtName: resolvedLoc.districtName,
+            wardName: resolvedLoc.wardName,
+            addressLine: addressInput ? addressInput.value.trim() : null,
+            destLat: pinnedLat,
+            destLng: pinnedLng
+          })
+        });
+        const dist = res.data;
+        if (!dist) return;
+        const sourceLabel = dist.source === 'google_maps_api'
+          ? 'Google Maps API'
+          : (dist.source === 'map_pin' ? 'Ghim bản đồ chính xác' : 'Bản đồ vùng giao AgriTrace');
+        if (resolvedLoc.districtId || pinnedLat != null) {
+          distanceTextEl.innerHTML = `Khoảng cách: <strong>${dist.distanceKm} km</strong> · Thời gian dự kiến: <strong>~${dist.durationMinutes} phút</strong> <span class="text-soft">(${sourceLabel})</span>`;
+          if (freshZonePill) {
+            freshZonePill.hidden = false;
+            freshZonePill.className = `fresh-zone-pill ${dist.withinFreshZone ? 'is-in' : 'is-out'}`;
+            if (dist.withinFreshZone) {
+              freshZonePill.textContent = dist.distanceKm <= dist.freshRadiusKm
+                ? `Trong vùng tươi sống (≤ ${dist.freshRadiusKm} km)`
+                : 'Trong vùng tươi sống (Nội thành TP.HCM)';
+            } else {
+              freshZonePill.textContent = `Ngoài vùng tươi sống (> ${dist.freshRadiusKm} km)`;
+            }
+          }
+        } else {
+          distanceTextEl.textContent = 'Nhập địa chỉ hoặc chấm trên bản đồ để tính khoảng cách từ Kho trung tâm AgriTrace TP.HCM.';
+          if (freshZonePill) freshZonePill.hidden = true;
+        }
+        renderCheckoutMap(dist);
+      } catch (err) {
+        console.warn('Distance estimate failed:', err);
+      }
+    }
+
     function selectedDeliveryMode() {
       return form.querySelector('input[name="deliveryMode"]:checked')?.value || 'WAREHOUSE_PICKUP';
     }
 
-    function setOptions(sel, items, placeholder) {
-      sel.innerHTML = `<option value="">${placeholder}</option>` +
-        items.map((it) => `<option value="${escapeHtml(it.id)}" data-name="${escapeHtml(it.name)}">${escapeHtml(it.name)}</option>`).join('');
+    function selectedPaymentMethod() {
+      return form.querySelector('input[name="paymentMethod"]:checked')?.value || 'COD';
     }
 
-    async function loadProvinces() {
-      try {
-        const res = await fetch('/api/shipping/provinces', { credentials: 'same-origin' });
-        const json = await res.json();
-        setOptions(provinceSel, json.data || [], '— Chọn Tỉnh/Thành —');
-      } catch (err) {
-        console.warn('Could not load provinces:', err);
-      }
-    }
-
-    async function loadDistricts(provinceId) {
-      if (!provinceId) {
-        setOptions(districtSel, [], '— Chọn Quận/Huyện —');
-        setOptions(wardSel, [], '— Chọn Phường/Xã —');
-        return;
-      }
-      const res = await fetch(`/api/shipping/districts?provinceId=${encodeURIComponent(provinceId)}`, { credentials: 'same-origin' });
-      const json = await res.json();
-      setOptions(districtSel, json.data || [], '— Chọn Quận/Huyện —');
-      setOptions(wardSel, [], '— Chọn Phường/Xã —');
-    }
-
-    async function loadWards(districtId) {
-      if (!districtId) {
-        setOptions(wardSel, [], '— Chọn Phường/Xã —');
-        return;
-      }
-      const res = await fetch(`/api/shipping/wards?districtId=${encodeURIComponent(districtId)}`, { credentials: 'same-origin' });
-      const json = await res.json();
-      setOptions(wardSel, json.data || [], '— Chọn Phường/Xã —');
+    function updateSubmitButtonLabel() {
+      if (!submitBtn || submitBtn.disabled) return;
+      submitBtn.textContent = selectedPaymentMethod() === 'VNPAY'
+        ? 'Thanh toán qua VNPay'
+        : 'Đặt hàng ngay (COD)';
     }
 
     async function refreshQuote() {
       const mode = selectedDeliveryMode();
-      addressBlock.style.display = mode === 'WAREHOUSE_PICKUP' ? 'none' : 'block';
+      const isPickup = mode === 'WAREHOUSE_PICKUP';
+      addressBlock.style.display = isPickup ? 'none' : 'block';
+      if (pickupInfo) pickupInfo.hidden = !isPickup;
       errBox.hidden = true;
       etaBox.hidden = true;
 
-      const districtId = districtSel.value ? Number(districtSel.value) : 0;
-      const wardCode = wardSel.value || '';
+      const districtId = resolvedLoc.districtId ? Number(resolvedLoc.districtId) : 0;
+      const wardCode = resolvedLoc.wardCode || '';
 
-      if (mode !== 'WAREHOUSE_PICKUP' && !districtId) {
-        shipFeeEl.textContent = 'Chọn Quận/Huyện';
+      if (!isPickup) {
+        refreshDistance();
+      }
+
+      if (!isPickup && !districtId) {
+        shipFeeEl.textContent = 'Nhập địa chỉ / chấm bản đồ';
         totalEl.textContent = formatVnd(subtotal);
         return;
       }
@@ -851,7 +1023,7 @@
         const quote = res.data;
         shipFeeEl.textContent = quote.freeShipApplied ? '0đ (Miễn phí)' : formatVnd(quote.feeVnd);
         totalEl.textContent = formatVnd(subtotal + Number(quote.feeVnd || 0));
-        etaBox.innerHTML = `<strong>${escapeHtml(quote.carrierLabel)}</strong><br/>${escapeHtml(quote.note)} Dự kiến giao (UTC+7): <strong>${escapeHtml((quote.expectedDeliveryUtc7 || '').replace('T', ' ').slice(0, 16))}</strong>`;
+        etaBox.innerHTML = `<div><strong>${escapeHtml(quote.carrierLabel)}</strong><br/>${escapeHtml(quote.note)} Dự kiến giao (UTC+7): <strong>${escapeHtml((quote.expectedDeliveryUtc7 || '').replace('T', ' ').slice(0, 16))}</strong></div>`;
         etaBox.hidden = false;
       } catch (err) {
         shipFeeEl.textContent = 'Chưa hợp lệ';
@@ -861,20 +1033,117 @@
       }
     }
 
-    provinceSel.addEventListener('change', async () => {
-      await loadDistricts(provinceSel.value);
-      await refreshQuote();
-    });
-    districtSel.addEventListener('change', async () => {
-      await loadWards(districtSel.value);
-      await refreshQuote();
-    });
-    wardSel.addEventListener('change', refreshQuote);
+    function clearInvalidHighlights() {
+      [nameInput, phoneInput, addressInput].forEach((el) => {
+        if (el) el.classList.remove('is-invalid');
+      });
+    }
+
+    function validateCheckoutForm(mode) {
+      clearInvalidHighlights();
+      const name = nameInput ? nameInput.value.trim() : '';
+      const phone = phoneInput ? phoneInput.value.trim().replace(/\s+/g, '') : '';
+      if (name.length < 2) {
+        nameInput?.classList.add('is-invalid');
+        nameInput?.focus();
+        return 'Vui lòng nhập họ và tên người nhận (tối thiểu 2 ký tự).';
+      }
+      if (!/^0[35789]\d{8,9}$/.test(phone)) {
+        phoneInput?.classList.add('is-invalid');
+        phoneInput?.focus();
+        return 'Số điện thoại không hợp lệ (ví dụ: 0901234567).';
+      }
+      if (mode !== 'WAREHOUSE_PICKUP') {
+        if (!addressInput || addressInput.value.trim().length < 4) {
+          addressInput?.classList.add('is-invalid');
+          addressInput?.focus();
+          return 'Vui lòng nhập địa chỉ giao hàng hoặc chấm vị trí trên bản đồ.';
+        }
+        if (!resolvedLoc.districtId) {
+          addressInput?.classList.add('is-invalid');
+          addressInput?.focus();
+          return 'Vui lòng chọn một địa chỉ gợi ý hoặc chấm ghim trên bản đồ để xác định khu vực giao hàng.';
+        }
+      }
+      return null;
+    }
+
+    if (addressInput) {
+      addressInput.addEventListener('input', () => {
+        addressInput.classList.remove('is-invalid');
+        clearTimeout(searchDebounceTimer);
+        const raw = addressInput.value.trim();
+        if (raw.length < 3) {
+          hideSuggestions();
+          return;
+        }
+        searchDebounceTimer = setTimeout(async () => {
+          try {
+            const res = await fetch(`/api/shipping/geocode/search?q=${encodeURIComponent(raw)}`, { credentials: 'same-origin' });
+            const json = await res.json();
+            const items = json.data || [];
+            if (!items.length || !suggestionsBox) {
+              hideSuggestions();
+              return;
+            }
+            suggestionsBox.innerHTML = items.map((it, idx) => `
+              <button type="button" class="address-suggestion-item" role="option" data-idx="${idx}">
+                <span class="address-suggestion-title">${escapeHtml(it.shortAddress || it.displayName)}</span>
+                <span class="address-suggestion-sub">${escapeHtml(it.displayName)}</span>
+              </button>
+            `).join('');
+            suggestionsBox.hidden = false;
+            suggestionsBox.querySelectorAll('.address-suggestion-item').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                const chosen = items[Number(btn.dataset.idx)];
+                if (!chosen) return;
+                addressInput.value = chosen.shortAddress || chosen.displayName;
+                applyResolvedLocation(chosen);
+                hideSuggestions();
+                await handleMapPinAt(chosen.lat, chosen.lng, false);
+              });
+            });
+          } catch (err) {
+            hideSuggestions();
+          }
+        }, 320);
+      });
+      document.addEventListener('click', (ev) => {
+        if (suggestionsBox && !suggestionsBox.contains(ev.target) && ev.target !== addressInput) {
+          hideSuggestions();
+        }
+      });
+    }
+    if (geolocateBtn) {
+      geolocateBtn.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          errBox.textContent = 'Trình duyệt không hỗ trợ định vị GPS.';
+          errBox.hidden = false;
+          return;
+        }
+        geolocateBtn.textContent = '⏳ Đang định vị…';
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            geolocateBtn.textContent = '📍 Lấy vị trí hiện tại';
+            await handleMapPinAt(pos.coords.latitude, pos.coords.longitude, true);
+          },
+          () => {
+            geolocateBtn.textContent = '📍 Lấy vị trí hiện tại';
+            errBox.textContent = 'Không thể lấy vị trí hiện tại. Bạn có thể chấm trực tiếp lên bản đồ.';
+            errBox.hidden = false;
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      });
+    }
     form.querySelectorAll('input[name="deliveryMode"]').forEach((r) => {
       r.addEventListener('change', refreshQuote);
     });
+    form.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
+      r.addEventListener('change', updateSubmitButtonLabel);
+    });
 
-    await loadProvinces();
+    updateSubmitButtonLabel();
     await refreshQuote();
 
     let submitting = false;
@@ -884,7 +1153,30 @@
       errBox.hidden = true;
 
       const mode = selectedDeliveryMode();
-      const paymentMethod = form.querySelector('input[name="paymentMethod"]:checked')?.value || 'COD';
+      // Auto-resolve typed address if user did not click a suggestion yet
+      if (mode !== 'WAREHOUSE_PICKUP' && !resolvedLoc.districtId && addressInput && addressInput.value.trim().length >= 3) {
+        try {
+          const geoRes = await fetch(`/api/shipping/geocode/search?q=${encodeURIComponent(addressInput.value.trim())}`, { credentials: 'same-origin' });
+          const geoJson = await geoRes.json();
+          const first = geoJson?.data?.[0];
+          if (first) {
+            applyResolvedLocation(first);
+            await handleMapPinAt(first.lat, first.lng, false);
+          }
+        } catch (err) {
+          // handled by validateCheckoutForm below
+        }
+      }
+
+      const validationMsg = validateCheckoutForm(mode);
+      if (validationMsg) {
+        errBox.textContent = validationMsg;
+        errBox.hidden = false;
+        errBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        return;
+      }
+
+      const paymentMethod = selectedPaymentMethod();
       const linesRaw = JSON.parse(form.dataset.lines || '[]');
       if (!linesRaw.length) {
         errBox.textContent = 'Không có sản phẩm hợp lệ được chọn để đặt hàng.';
@@ -895,15 +1187,15 @@
       const payload = {
         idempotencyKey: idemInput.value,
         lines: linesRaw,
-        recipientName: form.recipientName.value.trim(),
-        recipientPhone: form.recipientPhone.value.trim(),
-        provinceId: provinceSel.value ? Number(provinceSel.value) : null,
-        provinceName: provinceSel.selectedOptions[0]?.dataset?.name || null,
-        districtId: districtSel.value ? Number(districtSel.value) : null,
-        districtName: districtSel.selectedOptions[0]?.dataset?.name || null,
-        wardCode: wardSel.value || null,
-        wardName: wardSel.selectedOptions[0]?.dataset?.name || null,
-        addressLine: form.addressLine.value.trim() || null,
+        recipientName: nameInput.value.trim(),
+        recipientPhone: phoneInput.value.trim().replace(/\s+/g, ''),
+        provinceId: resolvedLoc.provinceId,
+        provinceName: resolvedLoc.provinceName,
+        districtId: resolvedLoc.districtId,
+        districtName: resolvedLoc.districtName,
+        wardCode: resolvedLoc.wardCode,
+        wardName: resolvedLoc.wardName,
+        addressLine: addressInput ? (addressInput.value.trim() || null) : null,
         deliveryMode: mode,
         paymentMethod,
         note: form.note.value.trim() || null
@@ -912,7 +1204,9 @@
       submitting = true;
       submitBtn.disabled = true;
       const origLabel = submitBtn.textContent;
-      submitBtn.textContent = 'Đang xử lý đơn hàng…';
+      submitBtn.textContent = paymentMethod === 'VNPAY'
+        ? 'Đang tạo đơn & chuyển hướng VNPay…'
+        : 'Đang xử lý đơn hàng…';
 
       try {
         const res = await apiFetch('/api/checkout/orders', {

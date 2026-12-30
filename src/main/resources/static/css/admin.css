@@ -1854,3 +1854,53 @@ a[href] {
     min-height: 360px;
   }
 }
+
+/* Geo-map Heatmap Section */
+.geo-grid {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .geo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.geo-map-box {
+  width: 100%;
+  height: 360px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border-hairline, #e2e8f0);
+  background: #f1f5f9;
+  z-index: 1;
+}
+.geo-table-wrap {
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border-hairline, #e2e8f0);
+  border-radius: 12px;
+}
+.geo-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.geo-row:hover {
+  background: #f0fdf4;
+}
+.geo-row.is-selected {
+  background: #dcfce7;
+  font-weight: 700;
+}
+.geo-bar-track {
+  height: 5px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.geo-bar-fill {
+  height: 100%;
+  background: #174b3b;
+  border-radius: 999px;
+}

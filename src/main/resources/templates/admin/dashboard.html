@@ -131,6 +131,46 @@
     </div>
   </div>
 
+  <!-- ZONE 3.5: Geo-map Heatmap by Region -->
+  <div class="card card-pad">
+    <div class="row-between mb-3" style="flex-wrap:wrap;gap:12px">
+      <div>
+        <h2 class="card-title">Bản đồ nhiệt đơn hàng &amp; vùng cung ứng theo khu vực (Geo-map)</h2>
+        <p class="card-desc">Phân bố đơn hàng, doanh thu theo tỉnh/thành nhận hàng · Bấm vào tỉnh/thành để lọc chéo KPI &amp; biểu đồ</p>
+      </div>
+      <div class="row-wrap" style="gap:8px;align-items:center">
+        <span id="geo-active-filter" class="badge badge-info" hidden style="display:none;align-items:center;gap:6px">
+          <span>Lọc: <strong id="geo-active-province"></strong></span>
+          <button type="button" id="geo-clear-filter" style="border:0;background:transparent;cursor:pointer;font-weight:800;color:inherit">×</button>
+        </span>
+        <select id="geo-metric-select" class="select" style="min-width:190px" aria-label="Chỉ số bản đồ nhiệt">
+          <option value="revenue" selected>Nhiệt theo Doanh thu thuần</option>
+          <option value="orders">Nhiệt theo Số đơn hàng</option>
+          <option value="supply">Vùng cung ứng nông trại (Lô)</option>
+        </select>
+      </div>
+    </div>
+    <div class="geo-grid">
+      <div>
+        <div id="dashboard-geo-map" class="geo-map-box" aria-label="Bản đồ nhiệt đơn hàng Việt Nam"></div>
+      </div>
+      <div class="geo-table-wrap">
+        <table class="table" style="width:100%">
+          <thead>
+          <tr>
+            <th>Tỉnh / Thành</th>
+            <th class="text-right">Đơn hàng</th>
+            <th class="text-right">Doanh thu thuần</th>
+          </tr>
+          </thead>
+          <tbody id="geo-province-tbody">
+          <tr><td colspan="3" class="empty-box">Đang tải dữ liệu địa lý...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- ZONE 4: 2-Column Alert Queue -->
   <div class="alert-grid">
     <div class="card">
