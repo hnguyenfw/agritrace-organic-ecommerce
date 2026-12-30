@@ -44,6 +44,20 @@
           <h1 class="section-title" th:text="${product.name}">Tên sản phẩm</h1>
           <p class="section-subtitle" th:if="${product.shortDescription != null}" th:text="${product.shortDescription}"></p>
 
+          <!-- Inline Rating Summary (01) -->
+          <div class="pp-pdp-rating-bar" th:if="${reviewSummary != null}">
+            <span class="pp-stars" aria-hidden="true">
+              <span th:each="star : ${#numbers.sequence(1, 5)}"
+                    class="pp-star"
+                    th:classappend="${reviewSummary.totalReviews > 0 and star <= T(java.lang.Math).round(reviewSummary.averageRating)} ? ' is-filled' : ''">★</span>
+            </span>
+            <strong class="pp-rating-score"
+                    th:if="${reviewSummary.totalReviews > 0}"
+                    th:text="${#strings.replace(#numbers.formatDecimal(reviewSummary.averageRating, 1, 1), '.', ',')} + '/5'">5,0/5</strong>
+            <a href="#pdp-reviews-section" class="pp-rating-link"
+               th:text="${reviewSummary.totalReviews > 0 ? '(' + reviewSummary.totalReviews + ' đánh giá)' : 'Chưa có đánh giá'}">(0 đánh giá)</a>
+          </div>
+
           <div class="flex items-center gap-4 flex-wrap mt-3 text-sm text-muted">
             <span class="flex items-center gap-1" th:if="${product.farmName != null}">
               <svg th:replace="~{fragments/icons :: map(16)}"></svg>
@@ -94,6 +108,71 @@
           </div>
         </div>
       </div>
+
+      <!-- Product Reviews Section (01) -->
+      <section id="pdp-reviews-section"
+               class="pp-reviews-section"
+               th:attr="data-product-id=${product.id},data-total-reviews=${reviewSummary != null ? reviewSummary.totalReviews : 0}">
+        <h2 class="pp-reviews-heading">Đánh giá sản phẩm</h2>
+
+        <div class="pp-reviews-summary" id="pdp-reviews-summary">
+          <strong class="pp-reviews-avg"
+                  th:text="${reviewSummary != null and reviewSummary.totalReviews > 0 ? #strings.replace(#numbers.formatDecimal(reviewSummary.averageRating, 1, 1), '.', ',') + '/5' : '0/5'}">0/5</strong>
+          <span class="pp-stars pp-stars--lg" aria-hidden="true">
+            <span th:each="star : ${#numbers.sequence(1, 5)}"
+                  class="pp-star"
+                  th:classappend="${reviewSummary != null and reviewSummary.totalReviews > 0 and star <= T(java.lang.Math).round(reviewSummary.averageRating)} ? ' is-filled' : ''">★</span>
+          </span>
+          <span class="pp-reviews-sep" aria-hidden="true">|</span>
+          <span class="pp-reviews-count"
+                th:text="${reviewSummary != null ? reviewSummary.totalReviews + ' đánh giá' : '0 đánh giá'}">0 đánh giá</span>
+        </div>
+
+        <div id="pdp-reviews-list" class="pp-review-list">
+          <div class="pp-empty-box" th:if="${reviewSummary == null or #lists.isEmpty(reviewSummary.items)}">
+            <p class="pp-empty-title">Chưa có đánh giá nào cho sản phẩm này</p>
+            <p class="pp-empty-sub">Khách hàng đã mua và hoàn thành đơn hàng có thể chia sẻ trải nghiệm từ trang Đơn hàng của tôi.</p>
+          </div>
+
+          <article class="pp-review-item" th:each="rev : ${reviewSummary != null ? reviewSummary.items : #lists.of()}">
+            <div class="pp-review-avatar" aria-hidden="true"
+                 th:text="${rev.customerName != null and !#strings.isEmpty(rev.customerName) ? #strings.toUpperCase(#strings.substring(rev.customerName, 0, 1)) : 'K'}">K</div>
+            <div class="pp-review-body">
+              <div class="pp-review-meta">
+                <strong class="pp-review-author" th:text="${rev.customerName}">Khách hàng</strong>
+                <span class="pp-variant-tag" th:if="${rev.variantName != null and !#strings.isEmpty(rev.variantName)}"
+                      th:text="${rev.variantName}">Khay 1kg</span>
+              </div>
+              <div class="pp-review-date">
+                <span th:text="${#temporals.format(rev.createdAt, 'dd/MM/yyyy')}">01/01/2026</span>
+                <span th:if="${rev.editedAt != null}" class="pp-edited-note">· Đã chỉnh sửa</span>
+              </div>
+              <div class="pp-stars pp-stars--sm" th:attr="aria-label=${rev.rating + ' trên 5 sao'}">
+                <span th:each="star : ${#numbers.sequence(1, 5)}"
+                      class="pp-star"
+                      th:classappend="${star <= rev.rating} ? ' is-filled' : ''">★</span>
+              </div>
+              <p class="pp-review-content" th:if="${rev.content != null and !#strings.isEmpty(rev.content)}"
+                 th:text="${rev.content}"></p>
+            </div>
+          </article>
+        </div>
+
+        <nav id="pdp-reviews-pagination"
+             class="pp-pagination"
+             aria-label="Phân trang đánh giá"
+             th:if="${reviewSummary != null and reviewSummary.totalPages > 1}"
+             th:attr="data-current-page=${reviewSummary.page},data-total-pages=${reviewSummary.totalPages}">
+          <button type="button" class="pp-page-btn" data-page-prev="true" th:disabled="${!reviewSummary.hasPrevious}" aria-label="Trang trước">&lsaquo;</button>
+          <button type="button"
+                  class="pp-page-btn"
+                  th:each="p : ${#numbers.sequence(0, reviewSummary.totalPages - 1)}"
+                  th:classappend="${p == reviewSummary.page} ? ' is-active' : ''"
+                  th:attr="data-page=${p}"
+                  th:text="${p + 1}">1</button>
+          <button type="button" class="pp-page-btn" data-page-next="true" th:disabled="${!reviewSummary.hasNext}" aria-label="Trang sau">&rsaquo;</button>
+        </nav>
+      </section>
     </div>
   </section>
 </th:block>

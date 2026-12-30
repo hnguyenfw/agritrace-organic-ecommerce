@@ -1,69 +1,155 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
 <head>
-  <title>Đơn hàng của tôi</title>
+  <title>Tài khoản &amp; đơn hàng</title>
 </head>
 <body>
 <th:block th:fragment="content">
-  <section class="bg-mint-soft page-section">
-    <div class="container">
+  <section class="pp-account-page">
+    <div class="at-container">
       <nav class="breadcrumb" aria-label="Vị trí trang">
         <a th:href="@{/}">Trang chủ</a>
         <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
-        <span aria-current="page">Đơn hàng của tôi</span>
+        <span aria-current="page">Đơn hàng</span>
       </nav>
 
-      <div class="flex items-center justify-between gap-4 flex-wrap mb-4">
-        <h1 class="section-title">Tài khoản &amp; đơn hàng</h1>
-        <form th:action="@{/dang-xuat}" method="post">
-          <button type="submit" class="btn btn-outline btn-sm">Đăng xuất</button>
+      <div class="pp-account-head mt-2">
+        <h1 class="pp-account-title">Tài khoản &amp; đơn hàng</h1>
+        <form th:action="@{/dang-xuat}" method="post" style="margin:0">
+          <button type="submit" class="pp-btn pp-btn--outline">Đăng xuất</button>
         </form>
       </div>
 
-      <div class="account-tabs">
-        <a th:href="@{/tai-khoan/don-hang}" class="active">Đơn hàng của tôi</a>
+      <!-- 2 Account Tabs only: Đơn hàng | Hồ sơ & mật khẩu -->
+      <div class="pp-account-nav">
+        <a th:href="@{/tai-khoan/don-hang}" class="is-active" aria-current="page">Đơn hàng</a>
         <a th:href="@{/tai-khoan/ho-so}">Hồ sơ &amp; mật khẩu</a>
       </div>
 
-      <div class="empty-state" th:if="${#lists.isEmpty(orders)}">
-        <span class="empty-state-icon"><svg th:replace="~{fragments/icons :: bag(26)}"></svg></span>
-        <p class="fw-bold" style="margin:0">Bạn chưa có đơn hàng nào</p>
-        <p class="text-sm text-soft mt-2">Hãy đặt mua những nông sản tươi sạch đầu tiên cùng AgriTrace.</p>
-        <a th:href="@{/san-pham}" class="btn btn-primary btn-sm mt-3">Mua sắm ngay</a>
+      <!-- 5 Order Status Tabs mapped to real OrderStatus -->
+      <div class="pp-status-tabs" role="tablist" aria-label="Lọc đơn hàng theo trạng thái">
+        <a th:href="@{/tai-khoan/don-hang(tab='all',q=${q})}"
+           class="pp-status-tab" th:classappend="${activeTab == 'all'} ? ' is-active' : ''">Tất cả</a>
+        <a th:href="@{/tai-khoan/don-hang(tab='processing',q=${q})}"
+           class="pp-status-tab" th:classappend="${activeTab == 'processing'} ? ' is-active' : ''">Đang xử lý</a>
+        <a th:href="@{/tai-khoan/don-hang(tab='shipping',q=${q})}"
+           class="pp-status-tab" th:classappend="${activeTab == 'shipping'} ? ' is-active' : ''">Đang giao</a>
+        <a th:href="@{/tai-khoan/don-hang(tab='completed',q=${q})}"
+           class="pp-status-tab" th:classappend="${activeTab == 'completed'} ? ' is-active' : ''">Hoàn thành</a>
+        <a th:href="@{/tai-khoan/don-hang(tab='cancelled',q=${q})}"
+           class="pp-status-tab" th:classappend="${activeTab == 'cancelled'} ? ' is-active' : ''">Đã hủy/Thất bại</a>
       </div>
 
-      <div class="card" th:if="${!#lists.isEmpty(orders)}" style="padding:12px 16px">
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Mã đơn</th>
-                <th>Ngày đặt</th>
-                <th>Đơn hàng</th>
-                <th>Thanh toán</th>
-                <th>Vận chuyển</th>
-                <th style="text-align:right">Tổng tiền</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr th:each="o : ${orders}">
-                <td><strong class="code-mono" th:text="${o.orderCode}">AT-001</strong></td>
-                <td class="text-sm text-soft" th:text="${#temporals.format(o.createdAt, 'dd/MM/yyyy HH:mm')}">01/01/2027</td>
-                <td><span class="badge badge-info" th:text="${o.orderStatus.displayName}">PENDING</span></td>
-                <td><span class="badge badge-muted" th:text="${o.paymentMethod.name()} + ' · ' + ${o.paymentStatus.displayName}">COD</span></td>
-                <td><span class="badge badge-muted" th:text="${o.shipmentStatus.displayName}">NOT_CREATED</span></td>
-                <td style="text-align:right"><strong th:text="${#numbers.formatInteger(o.totalAmountVnd, 1, 'POINT')} + 'đ'">0đ</strong></td>
-                <td style="text-align:right">
-                  <a th:href="@{'/tai-khoan/don-hang/' + ${o.orderCode}}" class="btn btn-outline btn-sm">Chi tiết</a>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <!-- Search by Order Code or Product Name -->
+      <form th:action="@{/tai-khoan/don-hang}" method="get" class="pp-order-search" role="search">
+        <input type="hidden" name="tab" th:value="${activeTab}" />
+        <svg th:replace="~{fragments/icons :: search(18)}"></svg>
+        <input type="search"
+               name="q"
+               th:value="${q}"
+               placeholder="Tìm theo mã đơn hàng hoặc tên sản phẩm..."
+               aria-label="Tìm theo mã đơn hàng hoặc tên sản phẩm" />
+        <a th:if="${q != null and !#strings.isEmpty(q)}"
+           th:href="@{/tai-khoan/don-hang(tab=${activeTab})}"
+           class="pp-order-search-clear">Xóa</a>
+      </form>
+
+      <!-- Empty State -->
+      <div class="pp-empty-box" th:if="${#lists.isEmpty(orderCards)}">
+        <p class="pp-empty-title" th:text="${(q != null and !#strings.isEmpty(q)) or activeTab != 'all' ? 'Không tìm thấy đơn hàng phù hợp' : 'Bạn chưa có đơn hàng nào'}">
+          Bạn chưa có đơn hàng nào
+        </p>
+        <p class="pp-empty-sub" th:if="${(q == null or #strings.isEmpty(q)) and activeTab == 'all'}">
+          Hãy đặt mua những nông sản tươi sạch đầu tiên cùng AgriTrace.
+        </p>
+        <div class="mt-3">
+          <a th:if="${(q != null and !#strings.isEmpty(q)) or activeTab != 'all'}"
+             th:href="@{/tai-khoan/don-hang}" class="pp-btn pp-btn--outline">Xem tất cả đơn hàng</a>
+          <a th:if="${(q == null or #strings.isEmpty(q)) and activeTab == 'all'}"
+             th:href="@{/san-pham}" class="pp-btn pp-btn--primary">Mua sắm ngay</a>
         </div>
       </div>
+
+      <!-- Order Cards -->
+      <div class="pp-order-list" th:if="${!#lists.isEmpty(orderCards)}">
+        <article class="pp-order-card" th:each="card : ${orderCards}">
+          <header class="pp-order-card-head">
+            <div class="pp-order-head-left">
+              <span class="pp-order-code" th:text="'#' + ${card.order.orderCode}">#ORD-001</span>
+              <span class="pp-order-sep" aria-hidden="true">|</span>
+              <span class="pp-order-date" th:text="'Đặt hàng ngày ' + ${#temporals.format(card.order.createdAt, 'dd/MM/yyyy')}">Đặt hàng ngày 01/01/2026</span>
+            </div>
+            <div class="pp-order-head-right">
+              <span th:if="${card.paymentAlert != null}"
+                    class="pp-pay-alert"
+                    th:classappend="${card.paymentAlertDanger} ? ' pp-pay-alert--danger' : ''"
+                    th:text="${card.paymentAlert}">Chờ thanh toán</span>
+              <span class="pp-order-status"
+                    th:classappend="' pp-order-status--' + ${card.statusClass}"
+                    th:text="${card.statusLabel}">Giao hàng thành công</span>
+            </div>
+          </header>
+
+          <div class="pp-order-items">
+            <div class="pp-order-item-row" th:each="item : ${card.items}">
+              <div class="pp-item-main">
+                <img class="pp-item-thumb" th:src="${item.productImageUrl}" th:alt="${item.productName}" loading="lazy" />
+                <div class="pp-item-info">
+                  <a th:href="@{'/san-pham/' + ${item.productSlug}}" class="pp-item-name" th:text="${item.productName}">Sản phẩm</a>
+                  <div class="pp-item-variant" th:text="${item.variantName}">Khay 1kg</div>
+                </div>
+              </div>
+              <div class="pp-item-qty" th:text="'x' + ${item.quantity}">x1</div>
+              <div class="pp-item-price" th:text="${#numbers.formatInteger(item.lineTotalVnd, 1, 'POINT')} + 'đ'">0đ</div>
+            </div>
+          </div>
+
+          <footer class="pp-order-card-foot">
+            <div class="pp-order-total">
+              Thành tiền:
+              <strong th:text="${#numbers.formatInteger(card.order.totalAmountVnd, 1, 'POINT')} + 'đ'">0đ</strong>
+            </div>
+            <div class="pp-order-actions">
+              <a th:href="@{'/tai-khoan/don-hang/' + ${card.order.orderCode}}" class="pp-btn pp-btn--outline">Xem chi tiết</a>
+              <button th:if="${card.reviewBtnLabel != null}"
+                      type="button"
+                      class="pp-btn"
+                      th:classappend="${card.reviewBtnPrimary} ? ' pp-btn--primary' : ' pp-btn--outline'"
+                      data-pp-order-action="review"
+                      th:attr="data-order-code=${card.order.orderCode}"
+                      th:text="${card.reviewBtnLabel}">Đánh giá</button>
+              <button th:if="${card.complaintBtnLabel != null}"
+                      type="button"
+                      class="pp-btn pp-btn--outline"
+                      data-pp-order-action="complaint"
+                      th:attr="data-order-code=${card.order.orderCode}"
+                      th:text="${card.complaintBtnLabel}">Khiếu nại</button>
+            </div>
+          </footer>
+        </article>
+      </div>
+
+      <!-- Pagination -->
+      <nav class="pp-pagination" aria-label="Phân trang đơn hàng" th:if="${totalPages > 1}">
+        <a th:href="@{/tai-khoan/don-hang(tab=${activeTab},q=${q},page=${currentPage - 1})}"
+           class="pp-page-btn"
+           th:classappend="${currentPage <= 0} ? ' is-disabled' : ''"
+           aria-label="Trang trước">&lsaquo;</a>
+        <a th:each="p : ${#numbers.sequence(0, totalPages - 1)}"
+           th:href="@{/tai-khoan/don-hang(tab=${activeTab},q=${q},page=${p})}"
+           class="pp-page-btn"
+           th:classappend="${p == currentPage} ? ' is-active' : ''"
+           th:text="${p + 1}">1</a>
+        <a th:href="@{/tai-khoan/don-hang(tab=${activeTab},q=${q},page=${currentPage + 1})}"
+           class="pp-page-btn"
+           th:classappend="${currentPage + 1 >= totalPages} ? ' is-disabled' : ''"
+           aria-label="Trang sau">&rsaquo;</a>
+      </nav>
     </div>
   </section>
+
+  <script id="pp-order-items-data" type="application/json" th:utext="${orderItemsJson}">{}</script>
+  <th:block th:replace="~{fragments/post-purchase-modals :: modals}"></th:block>
 </th:block>
 </body>
 </html>

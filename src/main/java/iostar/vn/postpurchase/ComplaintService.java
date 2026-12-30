@@ -363,6 +363,7 @@ public class ComplaintService {
 				order.getOrderCode(),
 				item.getId(),
 				item.getProductNameSnapshot(),
+				item.getSku().getProduct().getPrimaryImageUrl(),
 				item.getVariantNameSnapshot(),
 				item.getDeliveryGroupSnapshot().name(),
 				customer.getId(),

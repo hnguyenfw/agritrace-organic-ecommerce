@@ -5,141 +5,211 @@
 </head>
 <body>
 <th:block th:fragment="content">
-  <section class="bg-mint-soft page-section">
-    <div class="container">
-      <nav class="breadcrumb" aria-label="Vị trí trang">
+  <section class="pp-account-page">
+    <div class="at-container">
+      <div class="pp-account-head">
+        <h1 class="pp-account-title">Tài khoản &amp; đơn hàng</h1>
+      </div>
+
+      <div class="pp-account-nav">
+        <a th:href="@{/tai-khoan/don-hang}" class="is-active" aria-current="page">Đơn hàng</a>
+        <a th:href="@{/tai-khoan/ho-so}">Hồ sơ &amp; mật khẩu</a>
+      </div>
+
+      <nav class="breadcrumb mb-2" aria-label="Vị trí trang">
         <a th:href="@{/}">Trang chủ</a>
         <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
-        <a th:href="@{/tai-khoan/don-hang}">Đơn hàng của tôi</a>
+        <a th:href="@{/tai-khoan/don-hang}">Đơn hàng</a>
         <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
-        <span aria-current="page" class="code-mono" th:text="${order.orderCode}">AT-001</span>
+        <span aria-current="page">Chi tiết đơn hàng</span>
       </nav>
+
+      <a th:href="@{/tai-khoan/don-hang}" class="pp-back-link">← Quay lại đơn hàng</a>
 
       <div class="alert alert-success mb-4" th:if="${successMessage != null}" th:text="${successMessage}"></div>
       <div class="alert alert-danger mb-4" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
       <div class="alert alert-info mb-4" th:if="${infoMessage != null}" th:text="${infoMessage}"></div>
 
-      <div class="card">
-        <div class="flex items-start justify-between gap-4 flex-wrap">
+      <!-- Order Header & Real Timeline Card -->
+      <div class="pp-card">
+        <div class="pp-timeline-head">
           <div>
-            <p class="eyebrow" style="margin-bottom:4px">Chi tiết đơn hàng</p>
-            <h1 class="code-mono" style="margin:0;font-size:clamp(1.3rem,4vw,1.9rem)" th:text="${order.orderCode}">AT-001</h1>
-            <p class="text-sm text-soft mt-1" style="margin-bottom:0">
-              Ngày đặt: <strong th:text="${#temporals.format(order.createdAt, 'dd/MM/yyyy HH:mm')}"></strong>
-              · Hình thức: <strong th:text="${order.deliveryMode.displayName}"></strong>
-            </p>
+            <h2 class="pp-order-code" style="margin:0;font-size:20px" th:text="'#' + ${order.orderCode}">#ORD-001</h2>
+            <p class="pp-order-date" style="margin:4px 0 0"
+               th:text="'Ngày đặt hàng: ' + ${#temporals.format(order.createdAt, 'dd/MM/yyyy')}">Ngày đặt hàng</p>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
+            <span class="pp-order-status"
+                  th:classappend="' pp-order-status--' + ${orderStatusClass}"
+                  th:text="${order.orderStatus.displayName}">Hoàn thành</span>
+          </div>
+        </div>
+
+        <!-- 4-step Horizontal Stepper (real Order timestamps only) -->
+        <div class="pp-stepper" th:if="${!timeline.terminated}">
+          <div class="pp-step is-done">
+            <span class="pp-step-dot" aria-hidden="true">✓</span>
+            <span class="pp-step-label">Đặt hàng</span>
+            <span class="pp-step-time" th:text="${#temporals.format(timeline.placedAt, 'dd/MM/yyyy · HH:mm')}"></span>
+          </div>
+          <div class="pp-step" th:classappend="${timeline.preparingDone} ? ' is-done' : ''">
+            <span class="pp-step-dot" aria-hidden="true" th:text="${timeline.preparingDone ? '✓' : '2'}">2</span>
+            <span class="pp-step-label">Chuẩn bị hàng</span>
+            <span class="pp-step-time" th:if="${timeline.preparingAt != null}"
+                  th:text="${#temporals.format(timeline.preparingAt, 'dd/MM/yyyy · HH:mm')}"></span>
+          </div>
+          <div class="pp-step" th:classappend="${timeline.shippingDone} ? ' is-done' : ''">
+            <span class="pp-step-dot" aria-hidden="true" th:text="${timeline.shippingDone ? '✓' : '3'}">3</span>
+            <span class="pp-step-label">Vận chuyển</span>
+            <span class="pp-step-time" th:if="${timeline.shippingAt != null}"
+                  th:text="${#temporals.format(timeline.shippingAt, 'dd/MM/yyyy · HH:mm')}"></span>
+          </div>
+          <div class="pp-step" th:classappend="${timeline.completedDone} ? ' is-done' : ''">
+            <span class="pp-step-dot" aria-hidden="true" th:text="${timeline.completedDone ? '✓' : '4'}">4</span>
+            <span class="pp-step-label">Hoàn thành</span>
+            <span class="pp-step-time" th:if="${timeline.completedAt != null}"
+                  th:text="${#temporals.format(timeline.completedAt, 'dd/MM/yyyy · HH:mm')}"></span>
+          </div>
+        </div>
+
+        <!-- Terminated Order Notice (Cancelled / Failed) -->
+        <div class="pp-error-msg" th:if="${timeline.terminated}">
+          <span th:text="${order.orderStatus.displayName}">Đã hủy</span>
+          <span th:if="${order.cancelledAt != null}"
+                th:text="' · ' + ${#temporals.format(order.cancelledAt, 'dd/MM/yyyy HH:mm')}"></span>
+          <span th:if="${order.failedAt != null}"
+                th:text="' · ' + ${#temporals.format(order.failedAt, 'dd/MM/yyyy HH:mm')}"></span>
+          <span th:if="${order.cancelReason != null}" th:text="' — ' + ${order.cancelReason}"></span>
+          <span th:if="${order.deliveryFailNote != null}" th:text="' — ' + ${order.deliveryFailNote}"></span>
+        </div>
+      </div>
+
+      <!-- Two Info Cards on Top -->
+      <div class="pp-detail-grid">
+        <div class="pp-card">
+          <h3 class="pp-card-title">Thông tin giao hàng</h3>
+          <p style="margin:0;font-weight:700;font-size:15px;color:#202820" th:text="${order.recipientName}">Người nhận</p>
+          <p style="margin:4px 0 0;font-size:14px;color:#4A5A4E" th:text="${order.recipientPhone}">0900000000</p>
+          <p style="margin:4px 0 0;font-size:14px;color:#4A5A4E;line-height:1.5"
+             th:if="${order.addressLine != null or order.districtName != null or order.provinceName != null}"
+             th:text="${(order.addressLine ?: '') + (order.wardName != null ? ', ' + order.wardName : '') + (order.districtName != null ? ', ' + order.districtName : '') + (order.provinceName != null ? ', ' + order.provinceName : '')}"></p>
+          <p style="margin:4px 0 0;font-size:13.5px;color:#6B7A6F"
+             th:if="${order.note != null and !#strings.isEmpty(order.note)}"
+             th:text="'Ghi chú: ' + ${order.note}"></p>
+
+          <div class="pp-shipping-status-line">
+            <svg th:replace="~{fragments/icons :: truck(20)}"></svg>
+            <div>
+              <div style="font-weight:700;font-size:14px;color:#174B3B"
+                   th:text="${order.shipmentStatus.displayName}">Giao hàng thành công</div>
+              <div style="font-size:12.5px;color:#6B7A6F"
+                   th:if="${order.deliveredAt != null}"
+                   th:text="${#temporals.format(order.deliveredAt, 'dd/MM/yyyy · HH:mm')}"></div>
+              <div style="font-size:12.5px;color:#6B7A6F"
+                   th:if="${order.deliveredAt == null and order.expectedDeliveryAt != null}"
+                   th:text="'Dự kiến: ' + ${#temporals.format(order.expectedDeliveryAt, 'dd/MM/yyyy · HH:mm')}"></div>
+              <div style="font-size:12.5px;color:#6B7A6F"
+                   th:if="${order.deliveredAt == null and order.expectedDeliveryAt == null}"
+                   th:text="${order.carrierLabel ?: order.deliveryMode.displayName}"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap mt-3">
             <button type="button"
-                    class="btn btn-outline btn-sm"
+                    class="pp-btn pp-btn--outline"
                     data-support-trigger="true"
                     data-support-context="ORDER"
                     th:attr="data-order-id=${order.id},data-order-code=${order.orderCode}">
               Hỗ trợ đơn hàng này
             </button>
-            <form th:if="${canSelfCancel}" th:action="@{'/tai-khoan/don-hang/' + ${order.orderCode} + '/cancel'}" method="post">
+            <form th:if="${canSelfCancel}" th:action="@{'/tai-khoan/don-hang/' + ${order.orderCode} + '/cancel'}" method="post" style="margin:0">
               <input type="hidden" name="reason" value="Khách hàng tự hủy đơn COD chưa thanh toán" />
-              <button type="submit" class="btn btn-danger-outline btn-sm">Hủy đơn hàng COD</button>
+              <button type="submit" class="btn btn-danger-outline btn-sm">Hủy đơn COD</button>
             </form>
           </div>
         </div>
 
-        <!-- 3 Independent Status Badges -->
-        <div class="status-triple mt-4">
-          <div class="status-box">
-            <div class="status-box-label">Trạng thái đơn hàng</div>
-            <span class="badge"
-                  th:classappend="${order.orderStatus.name() == 'COMPLETED'} ? 'badge-safe' : (${order.orderStatus.name() == 'CANCELLED' or order.orderStatus.name() == 'FAILED'} ? 'badge-danger' : 'badge-info')"
-                  th:text="${order.orderStatus.displayName}">PENDING</span>
+        <div class="pp-card">
+          <h3 class="pp-card-title">Thông tin đơn hàng</h3>
+          <div class="pp-info-row">
+            <span>Tiền hàng</span>
+            <span th:text="${#numbers.formatInteger(order.subtotalVnd, 1, 'POINT')} + 'đ'">0đ</span>
           </div>
-          <div class="status-box">
-            <div class="status-box-label">Trạng thái thanh toán (<span th:text="${order.paymentMethod.name()}"></span>)</div>
-            <span class="badge"
-                  th:classappend="${order.paymentStatus.name() == 'PAID'} ? 'badge-safe' : (${order.paymentStatus.name() == 'FAILED' or order.paymentStatus.name() == 'EXPIRED'} ? 'badge-danger' : 'badge-warn')"
-                  th:text="${order.paymentStatus.displayName}">UNPAID</span>
+          <div class="pp-info-row">
+            <span>Phí vận chuyển</span>
+            <span th:text="${#numbers.formatInteger(order.shippingFeeVnd, 1, 'POINT')} + 'đ'">0đ</span>
           </div>
-          <div class="status-box">
-            <div class="status-box-label">Trạng thái vận chuyển</div>
-            <span class="badge"
-                  th:classappend="${order.shipmentStatus.name() == 'DELIVERED'} ? 'badge-safe' : (${order.shipmentStatus.name() == 'DELIVERY_FAILED' or order.shipmentStatus.name() == 'CANCELLED'} ? 'badge-danger' : 'badge-muted')"
-                  th:text="${order.shipmentStatus.displayName}">NOT_CREATED</span>
+          <div class="pp-info-row pp-info-row--total">
+            <span>Tổng thanh toán</span>
+            <span th:text="${#numbers.formatInteger(order.totalAmountVnd, 1, 'POINT')} + 'đ'">0đ</span>
           </div>
-        </div>
-
-        <div class="divider"></div>
-
-        <div class="checkout-grid-2 text-sm">
-          <div>
-            <p class="fw-extra" style="margin:0 0 6px">Người nhận</p>
-            <p style="margin:0" th:text="${order.recipientName} + ' — ' + ${order.recipientPhone}"></p>
-            <p class="text-muted mt-1" style="margin-bottom:0" th:if="${order.addressLine != null or order.districtName != null}"
-               th:text="${(order.addressLine ?: '') + (order.wardName != null ? ', ' + order.wardName : '') + (order.districtName != null ? ', ' + order.districtName : '') + (order.provinceName != null ? ', ' + order.provinceName : '')}"></p>
-            <p class="text-muted mt-1" style="margin-bottom:0" th:if="${order.note != null}" th:text="'Ghi chú: ' + ${order.note}"></p>
-          </div>
-          <div>
-            <p class="fw-extra" style="margin:0 0 6px">Giao hàng dự kiến (UTC+7)</p>
-            <p style="margin:0" th:text="${order.carrierLabel ?: order.deliveryMode.displayName}"></p>
-            <p class="text-muted mt-1" style="margin-bottom:0" th:if="${order.expectedDeliveryAt != null}"
-               th:text="'ETA: ' + ${#temporals.format(order.expectedDeliveryAt, 'dd/MM/yyyy HH:mm')}"></p>
-            <p class="text-danger mt-1" style="margin-bottom:0" th:if="${order.cancelReason != null}"
-               th:text="'Lý do hủy: ' + ${order.cancelReason}"></p>
+          <div class="pp-info-pay">
+            <span style="color:#4A5A4E"
+                  th:text="${order.paymentMethod.name() == 'COD' ? 'Thanh toán khi nhận hàng (COD)' : 'Thanh toán trực tuyến (VNPay)'}">COD</span>
+            <strong th:style="'color:' + ${paymentStatusColor}"
+                    th:text="${order.paymentStatus.displayName}">Đã thanh toán</strong>
           </div>
         </div>
       </div>
 
-      <!-- Items & Allocated Batches -->
-      <div class="card mt-4">
-        <h2 style="margin:0 0 12px;font-size:18px;font-weight:800">Sản phẩm &amp; lô hàng phân bổ</h2>
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Sản phẩm</th>
-                <th>Loại</th>
-                <th>SL</th>
-                <th>Đơn giá</th>
-                <th>Lô FEFO (QR)</th>
-                <th style="text-align:right">Thành tiền</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr th:each="item : ${order.items}">
-                <td>
-                  <strong th:text="${item.productNameSnapshot}">Sản phẩm</strong>
-                  <div class="text-xs text-soft" th:text="${item.variantNameSnapshot} + ' · ' + ${item.unitSnapshot}"></div>
-                </td>
-                <td>
-                  <span class="badge" th:classappend="${item.saleType.name() == 'FLASH_SALE'} ? 'badge-flash' : 'badge-safe'"
-                        th:text="${item.saleType.name() == 'FLASH_SALE'} ? 'Flash Sale' : 'Thường'">Thường</span>
-                </td>
-                <td th:text="${item.quantity}">1</td>
-                <td th:text="${#numbers.formatInteger(item.unitPriceVnd, 1, 'POINT')} + 'đ'">0đ</td>
-                <td>
-                  <div th:each="alloc : ${item.allocations}" class="text-xs mb-2">
-                    <a th:href="@{'/truy-xuat/' + ${alloc.batch.qrToken}}" class="code-mono fw-bold" style="color:#276b54;text-decoration:underline"
-                       th:text="${alloc.batchCodeSnapshot}">LOT</a>
-                    ×<span th:text="${alloc.allocatedQty}">1</span>
-                    <span class="text-soft" th:text="'(' + ${alloc.status.name()} + ')'"></span>
-                  </div>
-                </td>
-                <td style="text-align:right"><strong th:text="${#numbers.formatInteger(item.lineTotalVnd, 1, 'POINT')} + 'đ'">0đ</strong></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <!-- Purchased Products Card Below -->
+      <div class="pp-card mt-4">
+        <h3 class="pp-card-title">Sản phẩm đã mua</h3>
+        <div class="pp-order-item-row" th:each="item : ${itemViews}">
+          <div class="pp-item-main">
+            <img class="pp-item-thumb" th:src="${item.productImageUrl}" th:alt="${item.productName}" loading="lazy" />
+            <div class="pp-item-info">
+              <a th:href="@{'/san-pham/' + ${item.productSlug}}" class="pp-item-name" th:text="${item.productName}">Sản phẩm</a>
+              <div class="pp-item-variant" th:text="${item.variantName}">Khay 1kg</div>
+              <div class="pp-batch-links"
+                   th:with="entity=${itemEntityById.get(item.orderItemId)}"
+                   th:if="${entity != null and !#lists.isEmpty(entity.allocations)}">
+                <a th:each="alloc : ${entity.allocations}"
+                   th:href="@{'/truy-xuat/' + ${alloc.batch.qrToken}}"
+                   class="pp-batch-chip"
+                   th:text="'Lô ' + ${alloc.batchCodeSnapshot} + ' ×' + ${alloc.allocatedQty}">Lô</a>
+              </div>
+            </div>
+          </div>
 
-        <div class="mt-4" style="max-width:340px;margin-left:auto">
-          <div class="summary-row"><span>Tạm tính</span><strong th:text="${#numbers.formatInteger(order.subtotalVnd, 1, 'POINT')} + 'đ'">0đ</strong></div>
-          <div class="summary-row"><span>Phí vận chuyển</span><strong th:text="${#numbers.formatInteger(order.shippingFeeVnd, 1, 'POINT')} + 'đ'">0đ</strong></div>
-          <div class="summary-row total"><span>Tổng cộng</span><span style="color:#174b3b" th:text="${#numbers.formatInteger(order.totalAmountVnd, 1, 'POINT')} + 'đ'">0đ</span></div>
-        </div>
-      </div>
+          <div class="pp-item-qty" th:text="'x' + ${item.quantity}">x1</div>
+          <div class="pp-item-price" th:text="${#numbers.formatInteger(item.lineTotalVnd, 1, 'POINT')} + 'đ'">0đ</div>
 
-      <div class="mt-4">
-        <a th:href="@{/tai-khoan/don-hang}" class="btn btn-outline btn-sm">← Quay lại danh sách đơn hàng</a>
+          <div class="pp-item-actions" th:if="${order.orderStatus.name() == 'COMPLETED'}">
+            <button th:if="${item.canCreateReview}"
+                    type="button"
+                    class="pp-btn pp-btn--outline"
+                    data-pp-item-action="review"
+                    th:attr="data-order-code=${order.orderCode},data-order-item-id=${item.orderItemId}">
+              Đánh giá
+            </button>
+            <button th:if="${item.canViewReview}"
+                    type="button"
+                    class="pp-btn pp-btn--outline"
+                    data-pp-item-action="review"
+                    th:attr="data-order-code=${order.orderCode},data-order-item-id=${item.orderItemId}">
+              Xem đánh giá
+            </button>
+            <span th:if="${item.reviewDeleted}"
+                  class="pp-btn pp-btn--muted"
+                  title="Bạn đã xóa đánh giá cho sản phẩm này và không thể đánh giá lại">Đã xóa đánh giá</span>
+
+            <button th:if="${item.canCreateComplaint or item.hasComplaints}"
+                    type="button"
+                    class="pp-btn pp-btn--outline"
+                    data-pp-item-action="complaint"
+                    th:attr="data-order-code=${order.orderCode},data-order-item-id=${item.orderItemId}"
+                    th:text="${item.activeComplaintId != null or (!item.canCreateComplaint and item.hasComplaints) ? 'Xem khiếu nại' : 'Khiếu nại'}">
+              Khiếu nại
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
+
+  <script id="pp-order-items-data" type="application/json" th:utext="${orderItemsJson}">{}</script>
+  <th:block th:replace="~{fragments/post-purchase-modals :: modals}"></th:block>
 </th:block>
 </body>
 </html>

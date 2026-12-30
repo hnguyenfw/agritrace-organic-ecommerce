@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/admin :: layout(~{::title}, ~{::content})}">
+<head>
+  <title>Hậu mãi</title>
+</head>
+<body>
+<th:block th:fragment="content">
+  <div id="admin-pp-root" class="admin-pp-shell" th:attr="data-initial-tab=${activeTab}">
+    <div class="admin-pp-header">
+      <h1 class="admin-pp-title">Hậu mãi</h1>
+    </div>
+
+    <!-- Underline Tabs: Đánh giá sản phẩm | Khiếu nại đơn hàng -->
+    <div class="admin-pp-tabs" role="tablist">
+      <button type="button"
+              class="admin-pp-tab"
+              th:classappend="${activeTab == 'reviews'} ? ' is-active' : ''"
+              data-admin-pp-tab="reviews"
+              role="tab"
+              th:attr="aria-selected=${activeTab == 'reviews'}">
+        Đánh giá sản phẩm
+      </button>
+      <button type="button"
+              class="admin-pp-tab"
+              th:classappend="${activeTab == 'complaints'} ? ' is-active' : ''"
+              data-admin-pp-tab="complaints"
+              role="tab"
+              th:attr="aria-selected=${activeTab == 'complaints'}">
+        Khiếu nại đơn hàng
+      </button>
+    </div>
+
+    <!-- TAB 1: Product Reviews Moderation (06) -->
+    <section id="admin-pp-panel-reviews" th:hidden="${activeTab != 'reviews'}">
+      <div class="admin-pp-toolbar">
+        <div class="admin-pp-pills" id="admin-rev-status-pills" role="group" aria-label="Lọc theo trạng thái đánh giá">
+          <button type="button" class="admin-pp-pill is-active" data-rev-status="">Tất cả</button>
+          <button type="button" class="admin-pp-pill" data-rev-status="VISIBLE">Đang hiển thị</button>
+          <button type="button" class="admin-pp-pill" data-rev-status="HIDDEN">Đã ẩn</button>
+          <button type="button" class="admin-pp-pill" data-rev-status="DELETED">Đã xóa</button>
+        </div>
+
+        <select id="admin-rev-product-filter" class="admin-pp-select" aria-label="Lọc theo sản phẩm">
+          <option value="">Tất cả sản phẩm</option>
+          <option th:each="p : ${products}" th:value="${p.id}" th:text="${p.name}">Sản phẩm</option>
+        </select>
+      </div>
+
+      <div id="admin-rev-feed" class="admin-pp-feed">
+        <p class="admin-pp-empty">Đang tải danh sách đánh giá…</p>
+      </div>
+
+      <nav id="admin-rev-pager" class="admin-pp-pager" aria-label="Phân trang đánh giá"></nav>
+    </section>
+
+    <!-- TAB 2: Order Complaints Split Workspace (07) -->
+    <section id="admin-pp-panel-complaints" th:hidden="${activeTab != 'complaints'}">
+      <div class="admin-pp-toolbar">
+        <div class="admin-pp-pills" id="admin-cmp-status-pills" role="group" aria-label="Lọc theo trạng thái khiếu nại">
+          <button type="button" class="admin-pp-pill is-active" data-cmp-status="">Tất cả</button>
+          <button type="button" class="admin-pp-pill" data-cmp-status="OPEN">Mới gửi</button>
+          <button type="button" class="admin-pp-pill" data-cmp-status="IN_REVIEW">Đang xử lý</button>
+          <button type="button" class="admin-pp-pill" data-cmp-status="RESOLVED">Đã giải quyết</button>
+          <button type="button" class="admin-pp-pill" data-cmp-status="REJECTED">Từ chối</button>
+        </div>
+      </div>
+
+      <div class="admin-pp-split">
+        <!-- Left Queue -->
+        <div class="admin-pp-queue-col">
+          <div id="admin-cmp-queue" class="admin-pp-queue">
+            <p class="admin-pp-empty">Đang tải danh sách khiếu nại…</p>
+          </div>
+          <nav id="admin-cmp-pager" class="admin-pp-pager" aria-label="Phân trang khiếu nại"></nav>
+        </div>
+
+        <!-- Right Detail -->
+        <div id="admin-cmp-detail" class="admin-pp-detail">
+          <p class="admin-pp-empty">Chọn một khiếu nại bên trái để xem hồ sơ chi tiết và xử lý.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Hide Review Reason Modal -->
+  <div id="admin-hide-review-modal" class="admin-pp-modal-backdrop" hidden>
+    <div class="admin-pp-modal" role="dialog" aria-modal="true" aria-labelledby="admin-hide-modal-title">
+      <div class="admin-pp-modal-head">
+        <h2 id="admin-hide-modal-title" style="margin:0;font-size:17px;color:#fff">Ẩn đánh giá sản phẩm</h2>
+        <button type="button" id="admin-hide-close" class="admin-pp-modal-close" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="admin-pp-modal-body">
+        <div id="admin-hide-error" class="admin-pp-error" hidden></div>
+        <p style="margin:0;font-size:13.5px;color:#4A5A4E">
+          Đánh giá sẽ bị ẩn khỏi Storefront và không tính vào điểm trung bình. Số sao và nội dung đánh giá của khách hàng được giữ nguyên.
+        </p>
+        <label for="admin-hide-reason" style="font-size:13.5px;font-weight:700;color:#202820">Lý do ẩn đánh giá (tối đa 500 ký tự) *</label>
+        <textarea id="admin-hide-reason" rows="3" maxlength="500" class="admin-pp-textarea"
+                  placeholder="Ví dụ: Nội dung không phù hợp / ngôn từ vi phạm quy định..."></textarea>
+      </div>
+      <div class="admin-pp-modal-foot">
+        <button type="button" id="admin-hide-cancel" class="btn btn-outline btn-sm">Hủy</button>
+        <button type="button" id="admin-hide-confirm" class="btn btn-primary btn-sm">Xác nhận ẩn</button>
+      </div>
+    </div>
+  </div>
+</th:block>
+</body>
+</html>

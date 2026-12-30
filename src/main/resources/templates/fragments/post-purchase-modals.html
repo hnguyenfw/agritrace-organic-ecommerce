@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<th:block th:fragment="modals">
+  <!-- Modal 04: Product Review (Create / View / Edit / Soft-Delete + Multi-item Picker) -->
+  <div id="pp-review-modal" class="pp-modal-backdrop" hidden>
+    <div class="pp-modal" role="dialog" aria-modal="true" aria-labelledby="pp-review-modal-title">
+      <div class="pp-modal-head">
+        <h2 id="pp-review-modal-title" class="pp-modal-title">Đánh giá sản phẩm</h2>
+        <button type="button" class="pp-modal-close" data-pp-close="review" aria-label="Đóng">&times;</button>
+      </div>
+      <div id="pp-review-modal-body" class="pp-modal-body"></div>
+      <div id="pp-review-modal-foot" class="pp-modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- Modal 05: Order Complaint (Create with 0..3 images / Detail with Progress & Admin Note + Multi-item Picker) -->
+  <div id="pp-complaint-modal" class="pp-modal-backdrop" hidden>
+    <div class="pp-modal" role="dialog" aria-modal="true" aria-labelledby="pp-complaint-modal-title">
+      <div class="pp-modal-head">
+        <h2 id="pp-complaint-modal-title" class="pp-modal-title">Gửi khiếu nại</h2>
+        <button type="button" class="pp-modal-close" data-pp-close="complaint" aria-label="Đóng">&times;</button>
+      </div>
+      <div id="pp-complaint-modal-body" class="pp-modal-body"></div>
+      <div id="pp-complaint-modal-foot" class="pp-modal-foot"></div>
+    </div>
+  </div>
+</th:block>
+</body>
+</html>

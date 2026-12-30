@@ -18,6 +18,7 @@ import iostar.vn.flashsale.FlashSaleCampaign;
 import iostar.vn.flashsale.FlashSaleService;
 import iostar.vn.inventory.InventoryService;
 import iostar.vn.order.FefoOrderService;
+import iostar.vn.postpurchase.ReviewService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,6 +49,7 @@ public class StorefrontCatalogController {
 	private final FlashSaleService flashSaleService;
 	private final FefoOrderService fefoOrderService;
 	private final BlogService blogService;
+	private final ReviewService reviewService;
 	private final Clock clock;
 
 	@GetMapping("/")
@@ -138,6 +140,7 @@ public class StorefrontCatalogController {
 		model.addAttribute("regularAvailableMap", regularAvailableMap);
 		model.addAttribute("flashSales", flashSales);
 		model.addAttribute("flashSaleService", flashSaleService);
+		model.addAttribute("reviewSummary", reviewService.listPublicProductReviews(product.getId(), 0, 5));
 		return "storefront/product-detail";
 	}
 

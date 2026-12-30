@@ -320,6 +320,7 @@ public class ReviewService {
 		return new PostPurchaseDtos.PublicReviewDto(
 				r.getId(),
 				shortenCustomerName(r.getCustomer().getFullName()),
+				r.getOrderItem().getVariantNameSnapshot(),
 				r.getRating(),
 				r.getContent(),
 				r.getCreatedAt(),
@@ -350,6 +351,8 @@ public class ReviewService {
 				r.getCustomer().getFullName(),
 				r.getProduct().getId(),
 				r.getProduct().getName(),
+				r.getProduct().getPrimaryImageUrl(),
+				r.getOrderItem().getVariantNameSnapshot(),
 				r.getOrderItem().getId(),
 				r.getOrderItem().getOrder().getOrderCode(),
 				r.getRating(),

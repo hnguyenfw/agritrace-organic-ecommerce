@@ -29,6 +29,7 @@ import iostar.vn.order.PaymentMethod;
 import iostar.vn.order.PaymentStatus;
 import iostar.vn.order.ShipmentStatus;
 import iostar.vn.shipping.DeliveryMode;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -87,6 +88,14 @@ class PostPurchaseServiceAndApiTests {
 	private ProductBatchRepository batchRepository;
 	@Autowired
 	private OrderRepository orderRepository;
+	@Autowired
+	private ProductReviewRepository reviewRepository;
+	@Autowired
+	private OrderComplaintRepository complaintRepository;
+	@Autowired
+	private ComplaintBatchRepository complaintBatchRepository;
+	@Autowired
+	private ComplaintImageRepository complaintImageRepository;
 	@Autowired
 	private AuditLogRepository auditLogRepository;
 	@Autowired
@@ -185,6 +194,14 @@ class PostPurchaseServiceAndApiTests {
 		batchA = saveBatch("LOT-A-" + suffix, farm, freshSku, now);
 		batchB = saveBatch("LOT-B-" + suffix, farm, freshSku, now);
 		batchStd = saveBatch("LOT-STD-" + suffix, farm, standardSku, now);
+	}
+
+	@AfterEach
+	void tearDown() {
+		complaintImageRepository.deleteAll();
+		complaintBatchRepository.deleteAll();
+		complaintRepository.deleteAll();
+		reviewRepository.deleteAll();
 	}
 
 	@Test
