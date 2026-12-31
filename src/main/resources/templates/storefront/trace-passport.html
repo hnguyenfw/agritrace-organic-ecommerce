@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout('Truy xuất lô ' + ${passport.batchCode}, ~{::content})}">
 <head>
   <title th:text="'Truy xuất lô ' + ${passport.batchCode}">Truy xuất QR</title>
 </head>

@@ -3,6 +3,7 @@ package iostar.vn.web;
 import iostar.vn.auth.CustomUserDetails;
 import iostar.vn.blog.BlogDtos;
 import iostar.vn.blog.BlogService;
+import iostar.vn.blog.TechnicalSeoService;
 import iostar.vn.catalog.CatalogService;
 import iostar.vn.catalog.Category;
 import iostar.vn.catalog.DeliveryGroup;
@@ -19,6 +20,7 @@ import iostar.vn.flashsale.FlashSaleService;
 import iostar.vn.inventory.InventoryService;
 import iostar.vn.inventory.ProductSupplyService;
 import iostar.vn.order.FefoOrderService;
+import iostar.vn.postpurchase.PostPurchaseDtos;
 import iostar.vn.postpurchase.ReviewService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -52,6 +54,7 @@ public class StorefrontCatalogController {
 	private final FlashSaleService flashSaleService;
 	private final FefoOrderService fefoOrderService;
 	private final BlogService blogService;
+	private final TechnicalSeoService technicalSeoService;
 	private final ReviewService reviewService;
 	private final ObjectMapper objectMapper;
 	private final Clock clock;
@@ -144,6 +147,19 @@ public class StorefrontCatalogController {
 				? List.of()
 				: supplyBySku.getOrDefault(skus.get(0).getId(), List.of());
 
+		PostPurchaseDtos.PublicReviewPageDto reviewSummary =
+				reviewService.listPublicProductReviews(product.getId(), 0, 5);
+		ProductSku defaultSku = skus.isEmpty() ? null : skus.get(0);
+		int defaultSkuAvailable = defaultSku == null
+				? 0
+				: regularAvailableMap.getOrDefault(defaultSku.getId(), 0);
+		BlogDtos.SeoMetadataDto productSeo = technicalSeoService.buildProductSeo(
+				product, images, defaultSku, defaultSkuAvailable, reviewSummary);
+		String jsonLdScript = serializeJsonLd(productSeo);
+
+		model.addAttribute("pageTitle", productSeo.title());
+		model.addAttribute("seo", productSeo);
+		model.addAttribute("jsonLdScript", jsonLdScript);
 		model.addAttribute("product", product);
 		model.addAttribute("images", images);
 		model.addAttribute("skus", skus);
@@ -152,7 +168,7 @@ public class StorefrontCatalogController {
 		model.addAttribute("flashSaleService", flashSaleService);
 		model.addAttribute("initialSupplyFarms", initialSupplyFarms);
 		model.addAttribute("supplyBySkuJson", toJson(supplyBySku));
-		model.addAttribute("reviewSummary", reviewService.listPublicProductReviews(product.getId(), 0, 5));
+		model.addAttribute("reviewSummary", reviewSummary);
 		return "storefront/product-detail";
 	}
 
@@ -308,6 +324,17 @@ public class StorefrontCatalogController {
 			}
 		}
 		return result;
+	}
+
+	private String serializeJsonLd(BlogDtos.SeoMetadataDto seo) {
+		if (seo == null || seo.jsonLd() == null || seo.jsonLd().isEmpty()) {
+			return null;
+		}
+		try {
+			return objectMapper.writeValueAsString(seo.jsonLd()).replace("</", "<\\/");
+		} catch (Exception ex) {
+			return null;
+		}
 	}
 
 	private String toJson(Object value) {

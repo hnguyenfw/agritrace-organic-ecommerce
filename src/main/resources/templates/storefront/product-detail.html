@@ -1,8 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(~{::title}, ~{::content})}">
-<head>
-  <title th:text="${product.name}">Chi tiết sản phẩm</title>
-</head>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout/storefront :: layout(${pageTitle ?: product.name}, ~{::content})}">
 <body>
 <th:block th:fragment="content">
   <section class="pdp-v2-section">
