@@ -206,10 +206,13 @@ class ProductTechnicalSeoTests {
 		assertThat(productNode.path("@type").asText()).isEqualTo("Product");
 		assertThat(productNode.path("name").asText()).isEqualTo(product.getName());
 		assertThat(productNode.path("sku").asText()).isEqualTo(defaultSku.getSkuCode());
+		assertThat(productNode.has("brand")).isFalse();
 		assertThat(productNode.path("offers").path("@type").asText()).isEqualTo("Offer");
 		assertThat(productNode.path("offers").path("priceCurrency").asText()).isEqualTo("VND");
 		assertThat(productNode.path("offers").path("price").asLong()).isEqualTo(59_000L);
 		assertThat(productNode.path("offers").path("availability").asText()).isEqualTo("https://schema.org/InStock");
+		assertThat(productNode.path("offers").path("seller").path("@type").asText()).isEqualTo("Organization");
+		assertThat(productNode.path("offers").path("seller").path("name").asText()).isEqualTo("AgriTrace");
 
 		// Only VISIBLE review is counted in AggregateRating (HIDDEN 1-star review excluded)
 		JsonNode aggRating = productNode.path("aggregateRating");

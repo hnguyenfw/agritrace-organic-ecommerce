@@ -126,7 +126,6 @@ public class TechnicalSeoService {
 		if (defaultSku != null && !isBlank(defaultSku.getSkuCode())) {
 			productNode.put("sku", defaultSku.getSkuCode());
 		}
-		productNode.put("brand", Map.of("@type", "Brand", "name", "AgriTrace"));
 		if (product.getCategory() != null && !isBlank(product.getCategory().getName())) {
 			productNode.put("category", product.getCategory().getName());
 		}
@@ -141,6 +140,7 @@ public class TechnicalSeoService {
 					? "https://schema.org/InStock"
 					: "https://schema.org/OutOfStock");
 			offer.put("itemCondition", "https://schema.org/NewCondition");
+			offer.put("seller", Map.of("@type", "Organization", "name", "AgriTrace"));
 			productNode.put("offers", offer);
 		}
 
