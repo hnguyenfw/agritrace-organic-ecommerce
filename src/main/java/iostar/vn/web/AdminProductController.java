@@ -85,8 +85,6 @@ public class AdminProductController {
 			@RequestParam(required = false) String shortDescription,
 			@RequestParam(required = false) String description,
 			@RequestParam(required = false) String origin,
-			@RequestParam(required = false) String farmName,
-			@RequestParam(required = false) String certifications,
 			@RequestParam DeliveryGroup deliveryGroup,
 			@RequestParam(defaultValue = "ACTIVE") ProductStatus status,
 			@RequestParam(required = false, defaultValue = "false") Boolean featured,
@@ -97,7 +95,7 @@ public class AdminProductController {
 			Product saved = catalogService.saveProductWithImages(
 					new CatalogService.ProductCommand(
 							id, categoryId, name, slug, shortDescription, description,
-							origin, farmName, certifications, deliveryGroup, status, featured
+							origin, deliveryGroup, status, featured
 					),
 					images,
 					AdminActor.id(),

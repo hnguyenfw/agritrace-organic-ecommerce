@@ -106,14 +106,14 @@ class CartServiceTests {
 		freshProduct = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, category.getId(), "Cà chua bi hữu cơ", null, "Ngọt thanh", "Mô tả",
-						"Đà Lạt", "Nông trại Xanh", null,
+						"Đà Lạt",
 						DeliveryGroup.FRESH, ProductStatus.ACTIVE, true),
 				List.of(), 1L, "admin@agritrace.vn");
 
 		standardProduct = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, category.getId(), "Gạo ST25", null, "Thơm dẻo", "Mô tả",
-						"Sóc Trăng", "HTX ST25", null,
+						"Sóc Trăng",
 						DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false),
 				List.of(), 1L, "admin@agritrace.vn");
 

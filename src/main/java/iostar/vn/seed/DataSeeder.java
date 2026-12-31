@@ -812,6 +812,7 @@ public class DataSeeder {
 		}
 
 		// 2. Top up products to 90 (70 realistic Vietnamese organic products, 14 per category, 2 SKUs each)
+		Map<Long, Farm> loadFarmByProductId = new LinkedHashMap<>();
 		if (existingProducts < LOAD_TARGET_PRODUCTS) {
 			List<LoadProductSpec> specs = buildLoadProductSpecs();
 			int toAdd = (int) (LOAD_TARGET_PRODUCTS - existingProducts);
@@ -849,8 +850,6 @@ public class DataSeeder {
 						.shortDescription(spec.name() + " canh tác sạch tại " + spec.origin() + ", chuẩn " + spec.certifications() + ".")
 						.description("Sản phẩm từ " + farm.getName() + " (" + spec.origin() + "), có mã lô và nhật ký canh tác minh bạch trên hệ thống AgriTrace.")
 						.origin(spec.origin())
-						.farmName(farm.getName())
-						.certifications(spec.certifications())
 						.deliveryGroup(spec.deliveryGroup())
 						.status(ProductStatus.ACTIVE)
 						.featured(i % 9 == 0)
@@ -858,6 +857,7 @@ public class DataSeeder {
 						.createdAt(prodCreatedAt)
 						.updatedAt(now)
 						.build());
+				loadFarmByProductId.put(prod.getId(), farm);
 				newProducts.add(prod);
 
 				String skuBase = String.format("LOAD-SKU-%03d", idx);
@@ -924,11 +924,9 @@ public class DataSeeder {
 					continue;
 				}
 				ProductSku sku = allSkus.get(i % allSkus.size());
-				final int farmFallbackIdx = i;
-				Farm farm = farms.stream()
-						.filter(f -> f.getName().equals(sku.getProduct().getFarmName()))
-						.findFirst()
-						.orElseGet(() -> farms.get(farmFallbackIdx % farms.size()));
+				Farm farm = loadFarmByProductId.getOrDefault(
+						sku.getProduct().getId(),
+						farms.get(i % farms.size()));
 				boolean isFresh = sku.getProduct().getDeliveryGroup() == DeliveryGroup.FRESH;
 
 				BatchStatus status;
@@ -1857,8 +1855,6 @@ public class DataSeeder {
 				.shortDescription(shortDesc)
 				.description(desc)
 				.origin(origin)
-				.farmName(farmName)
-				.certifications(certs)
 				.deliveryGroup(group)
 				.status(status)
 				.featured(featured)

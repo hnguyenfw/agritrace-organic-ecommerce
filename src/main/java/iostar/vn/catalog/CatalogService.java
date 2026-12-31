@@ -115,8 +115,6 @@ public class CatalogService {
 		product.setShortDescription(trimToNull(cmd.shortDescription()));
 		product.setDescription(trimToNull(cmd.description()));
 		product.setOrigin(trimToNull(cmd.origin()));
-		product.setFarmName(trimToNull(cmd.farmName()));
-		product.setCertifications(trimToNull(cmd.certifications()));
 		product.setDeliveryGroup(cmd.deliveryGroup());
 		product.setStatus(cmd.status() != null ? cmd.status() : (isNew ? ProductStatus.ACTIVE : product.getStatus()));
 		product.setFeatured(cmd.featured() != null ? cmd.featured() : (!isNew && product.isFeatured()));
@@ -249,6 +247,22 @@ public class CatalogService {
 			Boolean inStockOnly,
 			Map<Long, Integer> skuAvailableMap
 	) {
+		return searchStorefront(
+				query, categorySlug, group, minPrice, maxPrice,
+				inStockOnly, skuAvailableMap, Map.of());
+	}
+
+	@Transactional(readOnly = true)
+	public List<ProductCardView> searchStorefront(
+			String query,
+			String categorySlug,
+			DeliveryGroup group,
+			Long minPrice,
+			Long maxPrice,
+			Boolean inStockOnly,
+			Map<Long, Integer> skuAvailableMap,
+			Map<Long, String> supplyFarmLabelByProductId
+	) {
 		List<Product> activeProducts = productRepository.findByStatusWithCategory(ProductStatus.ACTIVE);
 		if (activeProducts.isEmpty()) {
 			return List.of();
@@ -314,6 +328,9 @@ public class CatalogService {
 			}
 
 			String stockLabel = outOfStock ? OUT_OF_STOCK_LABEL : IN_STOCK_LABEL;
+			String supplyFarmLabel = supplyFarmLabelByProductId != null
+					? supplyFarmLabelByProductId.get(product.getId())
+					: null;
 			ProductCardView card = new ProductCardView(
 					product.getId(),
 					product.getName(),
@@ -322,7 +339,7 @@ public class CatalogService {
 					product.getCategory().getName(),
 					product.getCategory().getSlug(),
 					product.getOrigin(),
-					product.getFarmName(),
+					supplyFarmLabel,
 					product.getDeliveryGroup(),
 					product.getStatus(),
 					product.isFeatured(),
@@ -408,7 +425,6 @@ public class CatalogService {
 				product.getName(),
 				product.getShortDescription(),
 				product.getOrigin(),
-				product.getFarmName(),
 				product.getCategory().getName()
 		};
 		for (String field : fields) {
@@ -456,8 +472,6 @@ public class CatalogService {
 			String shortDescription,
 			String description,
 			String origin,
-			String farmName,
-			String certifications,
 			DeliveryGroup deliveryGroup,
 			ProductStatus status,
 			Boolean featured

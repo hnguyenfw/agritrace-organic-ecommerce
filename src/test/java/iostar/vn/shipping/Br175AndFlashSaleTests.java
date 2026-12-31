@@ -91,7 +91,7 @@ class Br175AndFlashSaleTests {
 		freshProduct = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, category.getId(), "Cải bó xôi hữu cơ", null, "Tươi ngon", "Mô tả",
-						"Đà Lạt", "Nông trại Xanh", null,
+						"Đà Lạt",
 						DeliveryGroup.FRESH, ProductStatus.ACTIVE, true),
 				List.of(), 1L, "admin@agritrace.vn");
 

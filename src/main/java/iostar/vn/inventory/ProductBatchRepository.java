@@ -119,6 +119,23 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
 			JOIN FETCH b.farm f
 			JOIN FETCH b.sku s
 			JOIN FETCH s.product p
+			WHERE p.id IN :productIds
+			  AND s.active = true
+			  AND f.active = true
+			  AND b.status = :status
+			  AND b.onHandQty > b.reservedQty
+			ORDER BY b.expiryDate ASC, b.id ASC
+			""")
+	List<ProductBatch> findSellableRegularBatchesByProductIds(
+			@Param("productIds") Collection<Long> productIds,
+			@Param("status") BatchStatus status
+	);
+
+	@Query("""
+			SELECT b FROM ProductBatch b
+			JOIN FETCH b.farm f
+			JOIN FETCH b.sku s
+			JOIN FETCH s.product p
 			WHERE p.id = :productId
 			  AND b.status IN :statuses
 			  AND b.onHandQty > b.reservedQty

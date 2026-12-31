@@ -152,8 +152,8 @@ class StorefrontWebMvcTests {
 
 		activeProduct = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(null, activeCategory.getId(), "Xoài cát Cao Lãnh", "xoai-cat-cao-lanh",
-						"Xoài chín cây thơm ngọt", "Mô tả chi tiết xoài cát", "Đồng Tháp", "Vườn xoài Cao Lãnh",
-						"VietGAP", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, true),
+						"Xoài chín cây thơm ngọt", "Mô tả chi tiết xoài cát", "Đồng Tháp",
+						DeliveryGroup.STANDARD, ProductStatus.ACTIVE, true),
 				List.of(), null, "SYSTEM");
 		activeProduct.setPrimaryImageUrl("/images/products/agri_mango_caolanh_1797776544924.jpg");
 		activeProduct = productRepository.save(activeProduct);
@@ -165,8 +165,8 @@ class StorefrontWebMvcTests {
 
 		inactiveProduct = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(null, activeCategory.getId(), "Trà cổ thụ tạm ngưng", "tra-co-thu-tam-ngung",
-						"Ngừng bán", "Mô tả", "Thái Nguyên", "Đồi trà Tân Cương",
-						null, DeliveryGroup.STANDARD, ProductStatus.INACTIVE, false),
+						"Ngừng bán", "Mô tả", "Thái Nguyên",
+						DeliveryGroup.STANDARD, ProductStatus.INACTIVE, false),
 				List.of(), null, "SYSTEM");
 		ProductSku inactiveSku = catalogService.saveSku(
 				new CatalogService.SkuCommand(null, inactiveProduct.getId(), "TRA-200G", "Hộp 200g", "hộp",

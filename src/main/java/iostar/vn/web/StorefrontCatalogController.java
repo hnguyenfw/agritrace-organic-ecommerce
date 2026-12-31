@@ -17,6 +17,7 @@ import iostar.vn.common.BusinessException;
 import iostar.vn.flashsale.FlashSaleCampaign;
 import iostar.vn.flashsale.FlashSaleService;
 import iostar.vn.inventory.InventoryService;
+import iostar.vn.inventory.ProductSupplyService;
 import iostar.vn.order.FefoOrderService;
 import iostar.vn.postpurchase.ReviewService;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -46,10 +48,12 @@ public class StorefrontCatalogController {
 	private final ProductRepository productRepository;
 	private final ProductSkuRepository productSkuRepository;
 	private final InventoryService inventoryService;
+	private final ProductSupplyService productSupplyService;
 	private final FlashSaleService flashSaleService;
 	private final FefoOrderService fefoOrderService;
 	private final BlogService blogService;
 	private final ReviewService reviewService;
+	private final ObjectMapper objectMapper;
 	private final Clock clock;
 
 	@GetMapping("/")
@@ -134,12 +138,20 @@ public class StorefrontCatalogController {
 		Map<Long, Integer> regularAvailableMap = inventoryService.getRegularAvailableMapForSkus(skuIds);
 		List<FlashSaleCampaign> flashSales = flashSaleService.findActiveCampaignsForProduct(product.getId());
 
+		Map<Long, List<ProductSupplyService.SkuFarmSupplyView>> supplyBySku =
+				productSupplyService.getSupplyBySkuForProduct(product);
+		List<ProductSupplyService.SkuFarmSupplyView> initialSupplyFarms = skus.isEmpty()
+				? List.of()
+				: supplyBySku.getOrDefault(skus.get(0).getId(), List.of());
+
 		model.addAttribute("product", product);
 		model.addAttribute("images", images);
 		model.addAttribute("skus", skus);
 		model.addAttribute("regularAvailableMap", regularAvailableMap);
 		model.addAttribute("flashSales", flashSales);
 		model.addAttribute("flashSaleService", flashSaleService);
+		model.addAttribute("initialSupplyFarms", initialSupplyFarms);
+		model.addAttribute("supplyBySkuJson", toJson(supplyBySku));
 		model.addAttribute("reviewSummary", reviewService.listPublicProductReviews(product.getId(), 0, 5));
 		return "storefront/product-detail";
 	}
@@ -215,14 +227,24 @@ public class StorefrontCatalogController {
 			Long maxPrice,
 			boolean inStockOnly
 	) {
-		List<Long> allSkuIds = productSkuRepository.findAll().stream()
+		List<ProductSku> activeSkus = productSkuRepository.findAll().stream()
 				.filter(ProductSku::isActive)
+				.toList();
+		List<Long> allSkuIds = activeSkus.stream()
 				.map(ProductSku::getId)
+				.toList();
+		List<Long> allProductIds = activeSkus.stream()
+				.map(s -> s.getProduct().getId())
+				.distinct()
 				.toList();
 		Map<Long, Integer> availableMap = allSkuIds.isEmpty()
 				? Map.of()
 				: inventoryService.getRegularAvailableMapForSkus(allSkuIds);
-		return catalogService.searchStorefront(q, categorySlug, group, minPrice, maxPrice, inStockOnly, availableMap);
+		Map<Long, String> supplyFarmLabelMap = allProductIds.isEmpty()
+				? Map.of()
+				: productSupplyService.getSupplyFarmLabelMap(allProductIds);
+		return catalogService.searchStorefront(
+				q, categorySlug, group, minPrice, maxPrice, inStockOnly, availableMap, supplyFarmLabelMap);
 	}
 
 	private Map<Long, ProductCardSkuMeta> buildSkuMetaMap(List<CatalogService.ProductCardView> cards) {
@@ -286,6 +308,14 @@ public class StorefrontCatalogController {
 			}
 		}
 		return result;
+	}
+
+	private String toJson(Object value) {
+		try {
+			return objectMapper.writeValueAsString(value);
+		} catch (Exception ex) {
+			return "{}";
+		}
 	}
 
 	public record ProductCardSkuMeta(

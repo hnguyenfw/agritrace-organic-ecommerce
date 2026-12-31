@@ -435,26 +435,21 @@
       const unit = pill.dataset.unit || 'gói';
 
       let html = `
-        <div class="offer-card">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="badge badge-safe">Hàng thường (Tươi mới)</span>
-            <span class="text-xs fw-bold text-soft">SKU: ${escapeHtml(pill.dataset.skuCode || '')}</span>
+        <div class="pdp-v2-price-block">
+          <div class="pdp-v2-price-row">
+            <span class="pdp-v2-price-main">${formatVnd(regPrice)}</span>
+            ${comparePrice && comparePrice > regPrice ? `<span class="pdp-v2-price-old">${formatVnd(comparePrice)}</span>` : ''}
           </div>
-          <div class="mt-3 flex items-center gap-2 flex-wrap">
-            <span style="font-size:24px;font-weight:800;color:#174b3b">${formatVnd(regPrice)}</span>
-            ${comparePrice && comparePrice > regPrice ? `<span class="price-old">${formatVnd(comparePrice)}</span>` : ''}
-            <span class="text-sm text-soft">/ ${escapeHtml(unit)}</span>
-          </div>
-          <p class="text-sm mt-2" style="margin-bottom:12px;color:${regAvail > 0 ? '#276b54' : '#a13932'}">
+          <p class="pdp-v2-stock-line ${regAvail > 0 ? '' : 'is-out'}">
             ${regAvail > 0 ? `Còn có thể chọn thêm: <strong>${regAvail}</strong> ${escapeHtml(unit)}` : 'Tạm hết hàng'}
           </p>
-          <div class="flex items-center gap-3 flex-wrap">
-            <div class="qty-stepper">
+          <div class="pdp-v2-buy-row">
+            <div class="pdp-v2-qty">
               <button type="button" data-step="-1" aria-label="Giảm">−</button>
               <input type="number" id="reg-qty-input" value="1" min="1" max="${Math.max(1, regAvail)}" aria-label="Số lượng" />
               <button type="button" data-step="1" aria-label="Tăng">+</button>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-add-regular" ${regAvail <= 0 ? 'disabled' : ''}>
+            <button type="button" class="pdp-v2-add-btn" id="btn-add-regular" ${regAvail <= 0 ? 'disabled' : ''}>
               ${regAvail > 0 ? 'Thêm vào giỏ hàng' : 'Tạm hết hàng'}
             </button>
           </div>
@@ -463,25 +458,22 @@
       for (const fs of flashList) {
         const canSelectMore = Math.max(0, Number(fs.selectableMore ?? fs.saleAvailable ?? 0));
         html += `
-          <div class="offer-card flash">
+          <div class="pdp-v2-flash-box">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="badge badge-flash">Flash Sale cận hạn −${fs.discountPercent}%</span>
               <span class="text-xs fw-bold" style="color:#8f5611">Tối đa ${fs.maxQtyPerUser} / khách</span>
             </div>
             <p class="fw-bold mt-2" style="margin-bottom:4px">${escapeHtml(fs.title)}</p>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span style="font-size:24px;font-weight:800;color:#c9682e">${formatVnd(fs.salePriceVnd)}</span>
-              <span class="price-old">${formatVnd(regPrice)}</span>
-              <span class="text-sm text-soft">/ ${escapeHtml(unit)}</span>
+            <div class="pdp-v2-price-row">
+              <span class="pdp-v2-price-main" style="color:#c62828">${formatVnd(fs.salePriceVnd)}</span>
+              <span class="pdp-v2-price-old">${formatVnd(regPrice)}</span>
             </div>
-            <p class="text-sm mt-2" style="margin-bottom:6px;color:#8f5611">
-              Lô <strong class="code-mono">${escapeHtml(fs.batchCode)}</strong> · HSD: <strong>${escapeHtml(fs.expiryDate)}</strong>
-            </p>
-            <p class="text-sm" style="margin:0 0 12px;color:${canSelectMore > 0 ? '#8f5611' : '#a13932'}">
+            <p class="text-sm mt-1" style="margin-bottom:8px;color:${canSelectMore > 0 ? '#8f5611' : '#c62828'}">
+              HSD: <strong>${escapeHtml(fs.expiryDate)}</strong> ·
               ${canSelectMore > 0 ? `Còn có thể chọn thêm: <strong>${canSelectMore}</strong> ${escapeHtml(unit)}` : 'Đã hết suất hoặc đạt giới hạn mua'}
             </p>
-            <div class="flex items-center gap-3 flex-wrap">
-              <div class="qty-stepper">
+            <div class="pdp-v2-buy-row">
+              <div class="pdp-v2-qty">
                 <button type="button" data-fs-step="-1" data-fs-id="${fs.campaignId}" aria-label="Giảm">−</button>
                 <input type="number" id="fs-qty-${fs.campaignId}" value="1" min="1" max="${Math.max(1, canSelectMore)}" aria-label="Số lượng Flash Sale" />
                 <button type="button" data-fs-step="1" data-fs-id="${fs.campaignId}" aria-label="Tăng">+</button>
@@ -494,6 +486,7 @@
       }
 
       offerContainer.innerHTML = html;
+      document.dispatchEvent(new CustomEvent('pdp:sku-changed', { detail: { skuId: pill.dataset.skuId } }));
 
       // Wire regular qty stepper
       const regInput = document.getElementById('reg-qty-input');

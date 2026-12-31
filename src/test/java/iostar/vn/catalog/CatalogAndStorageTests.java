@@ -147,7 +147,7 @@ class CatalogAndStorageTests {
 		Product outOfStockProduct = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, veg.getId(), "Cải bó xôi Đà Lạt", null, "Tươi giòn", "Mô tả dài",
-						"Đà Lạt", "Nông trại Xanh", "VietGAP",
+						"Đà Lạt",
 						DeliveryGroup.FRESH, ProductStatus.ACTIVE, true),
 				List.of(), 1L, "admin@agritrace.vn");
 		ProductSku outSku = catalogService.saveSku(
@@ -157,7 +157,7 @@ class CatalogAndStorageTests {
 		Product inStockProduct = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, veg.getId(), "Cà chua bi hữu cơ", null, "Ngọt thanh", "Mô tả dài",
-						"Đà Lạt", "Nông trại Nắng", "GlobalGAP",
+						"Đà Lạt",
 						DeliveryGroup.FRESH, ProductStatus.ACTIVE, false),
 				List.of(), 1L, "admin@agritrace.vn");
 		ProductSku inSku = catalogService.saveSku(
@@ -167,7 +167,7 @@ class CatalogAndStorageTests {
 		Product inactiveProduct = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, veg.getId(), "Dưa leo ngừng bán", null, "Ngừng kinh doanh", "Mô tả",
-						"Củ Chi", "Nông trại A", null,
+						"Củ Chi",
 						DeliveryGroup.FRESH, ProductStatus.INACTIVE, true),
 				List.of(), 1L, "admin@agritrace.vn");
 		ProductSku inactiveSku = catalogService.saveSku(
@@ -217,13 +217,13 @@ class CatalogAndStorageTests {
 		Product p1 = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, c1.getId(), "Dâu tây Nhật Đà Lạt", null, "Thơm ngọt", "Mô tả",
-						"Đà Lạt", "Vườn Dâu Xanh", "VietGAP",
+						"Đà Lạt",
 						DeliveryGroup.FRESH, ProductStatus.ACTIVE, true),
 				List.of(image), 1L, "admin@agritrace.vn");
 		Product p2 = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, c1.getId(), "Dâu tây Nhật Đà Lạt", null, "Thơm ngọt", "Mô tả",
-						"Đà Lạt", "Vườn Dâu Đỏ", "VietGAP",
+						"Đà Lạt",
 						DeliveryGroup.FRESH, ProductStatus.ACTIVE, false),
 				List.of(), 1L, "admin@agritrace.vn");
 

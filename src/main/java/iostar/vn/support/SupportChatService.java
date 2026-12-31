@@ -16,6 +16,7 @@ import iostar.vn.inventory.BatchStatus;
 import iostar.vn.inventory.BatchStatusResolver;
 import iostar.vn.inventory.ProductBatch;
 import iostar.vn.inventory.ProductBatchRepository;
+import iostar.vn.inventory.ProductSupplyService;
 import iostar.vn.order.Order;
 import iostar.vn.order.OrderBatchAllocation;
 import iostar.vn.order.OrderItem;
@@ -113,6 +114,7 @@ public class SupportChatService {
 	private final OrderLifecycleService orderLifecycleService;
 	private final ProductRepository productRepository;
 	private final ProductBatchRepository productBatchRepository;
+	private final ProductSupplyService productSupplyService;
 	private final BatchStatusResolver batchStatusResolver;
 	private final StorageGateway storageGateway;
 	private final HybridProperties hybridProperties;
@@ -131,6 +133,7 @@ public class SupportChatService {
 			OrderLifecycleService orderLifecycleService,
 			ProductRepository productRepository,
 			ProductBatchRepository productBatchRepository,
+			ProductSupplyService productSupplyService,
 			BatchStatusResolver batchStatusResolver,
 			StorageGateway storageGateway,
 			HybridProperties hybridProperties,
@@ -147,6 +150,7 @@ public class SupportChatService {
 		this.orderLifecycleService = orderLifecycleService;
 		this.productRepository = productRepository;
 		this.productBatchRepository = productBatchRepository;
+		this.productSupplyService = productSupplyService;
 		this.batchStatusResolver = batchStatusResolver;
 		this.storageGateway = storageGateway;
 		this.hybridProperties = hybridProperties;
@@ -906,6 +910,7 @@ public class SupportChatService {
 	}
 
 	private SupportDtos.ProductContextDto buildProductContext(Product product) {
+		String supplyFarmName = productSupplyService.getSupplyFarmLabel(product.getId());
 		return new SupportDtos.ProductContextDto(
 				product.getId(),
 				product.getName(),
@@ -915,7 +920,7 @@ public class SupportChatService {
 				product.getDeliveryGroup().getDisplayName(),
 				product.getStatus(),
 				product.getOrigin(),
-				product.getFarmName(),
+				supplyFarmName,
 				product.getPrimaryImageUrl(),
 				"/san-pham/" + product.getSlug()
 		);

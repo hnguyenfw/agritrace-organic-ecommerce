@@ -5,8 +5,8 @@
 </head>
 <body>
 <th:block th:fragment="content">
-  <section class="page-section">
-    <div class="container">
+  <section class="pdp-v2-section">
+    <div class="at-container">
       <nav class="breadcrumb" aria-label="Vị trí trang">
         <a th:href="@{/}">Trang chủ</a>
         <svg th:replace="~{fragments/icons :: chevron(14)}"></svg>
@@ -15,12 +15,13 @@
         <span aria-current="page" th:text="${product.name}">Sản phẩm</span>
       </nav>
 
-      <div id="pdp-root" class="pdp-grid mt-3"
+      <!-- Two-column Hero: Image Left | Purchase Info Right (Option B) -->
+      <div id="pdp-root" class="pdp-v2-hero"
            th:attr="data-product-id=${product.id},data-product-name=${product.name},data-product-slug=${product.slug},data-product-image=${product.primaryImageUrl ?: '/images/products/agri_rice_st25_1797776546878.jpg'},data-delivery-group=${product.deliveryGroup.name()}">
 
-        <!-- Gallery -->
-        <div>
-          <div class="pdp-gallery-main">
+        <!-- Left Column: Product Gallery -->
+        <div class="pdp-v2-gallery">
+          <div class="pdp-v2-main-img">
             <img id="pdp-main-image"
                  th:src="${product.primaryImageUrl ?: (!#lists.isEmpty(images) ? images[0].imageUrl : '/images/products/agri_rice_st25_1797776546878.jpg')}"
                  th:alt="${product.name}" />
@@ -34,17 +35,17 @@
           </div>
         </div>
 
-        <!-- Product info & SKU switcher -->
-        <div>
-          <div class="flex items-center gap-2 flex-wrap mb-2">
-            <span class="badge badge-safe" th:text="${product.category.name}">Danh mục</span>
-            <span class="badge" th:classappend="${product.deliveryGroup.name() == 'FRESH'} ? 'badge-info' : 'badge-muted'"
-                  th:text="${product.deliveryGroup.displayName}">Nhóm giao hàng</span>
+        <!-- Right Column: Product Info & Flat Purchase Controls -->
+        <div class="pdp-v2-info">
+          <div class="pdp-v2-badges">
+            <span class="pdp-v2-badge pdp-v2-badge--cat" th:text="${product.category.name}">Danh mục</span>
+            <span class="pdp-v2-badge pdp-v2-badge--group" th:text="${product.deliveryGroup.displayName}">Nhóm giao hàng</span>
           </div>
-          <h1 class="section-title" th:text="${product.name}">Tên sản phẩm</h1>
-          <p class="section-subtitle" th:if="${product.shortDescription != null}" th:text="${product.shortDescription}"></p>
 
-          <!-- Inline Rating Summary (01) -->
+          <h1 class="pdp-v2-title" th:text="${product.name}">Tên sản phẩm</h1>
+          <p class="pdp-v2-subtitle" th:if="${product.shortDescription != null}" th:text="${product.shortDescription}"></p>
+
+          <!-- Rating Bar -> clicking switches & scrolls to Tab Đánh giá -->
           <div class="pp-pdp-rating-bar" th:if="${reviewSummary != null}">
             <span class="pp-stars" aria-hidden="true">
               <span th:each="star : ${#numbers.sequence(1, 5)}"
@@ -54,127 +55,212 @@
             <strong class="pp-rating-score"
                     th:if="${reviewSummary.totalReviews > 0}"
                     th:text="${#strings.replace(#numbers.formatDecimal(reviewSummary.averageRating, 1, 1), '.', ',')} + '/5'">5,0/5</strong>
-            <a href="#pdp-reviews-section" class="pp-rating-link"
-               th:text="${reviewSummary.totalReviews > 0 ? '(' + reviewSummary.totalReviews + ' đánh giá)' : 'Chưa có đánh giá'}">(0 đánh giá)</a>
+            <a href="#pdp-tabs-anchor"
+               id="pdp-jump-reviews"
+               class="pp-rating-link"
+               th:text="${reviewSummary.totalReviews > 0 ? '(' + reviewSummary.totalReviews + ' đánh giá)' : 'Chưa có đánh giá'}">Chưa có đánh giá</a>
           </div>
 
-          <div class="flex items-center gap-4 flex-wrap mt-3 text-sm text-muted">
-            <span class="flex items-center gap-1" th:if="${product.farmName != null}">
-              <svg th:replace="~{fragments/icons :: map(16)}"></svg>
-              <strong th:text="${product.farmName}">Nông trại</strong>
-            </span>
-            <span th:if="${product.origin != null}">Xuất xứ: <strong th:text="${product.origin}">Việt Nam</strong></span>
-          </div>
+          <p class="pdp-v2-origin" th:if="${product.origin != null}">
+            <strong>Xuất xứ sản phẩm:</strong> <span th:text="${product.origin}">Việt Nam</span>
+          </p>
 
-          <div class="mt-4" th:if="${!#lists.isEmpty(skus)}">
-            <p class="field-label" style="margin:0">Chọn quy cách (SKU)</p>
-            <div class="sku-pills">
-              <button type="button" class="sku-pill" th:each="sku, st : ${skus}"
+          <!-- SKU Selector -->
+          <div class="pdp-v2-sku-block" th:if="${!#lists.isEmpty(skus)}">
+            <p class="pdp-v2-sku-label">Chọn quy cách (SKU)</p>
+            <div class="pdp-v2-sku-list">
+              <button type="button" class="sku-pill pdp-v2-sku-btn" th:each="sku, st : ${skus}"
                       th:classappend="${st.first} ? ' active' : ''"
                       th:attr="data-sku-id=${sku.id},data-sku-code=${sku.skuCode},data-variant-name=${sku.variantName},data-unit=${sku.unit},data-price-vnd=${sku.priceVnd},data-compare-price=${sku.compareAtPriceVnd},data-weight-grams=${sku.weightGrams},data-regular-available=${regularAvailableMap.get(sku.id) ?: 0}">
-                <span th:text="${sku.variantName}">500g</span>
-                <span class="text-xs text-soft" style="display:block;font-weight:600" th:text="${#numbers.formatInteger(sku.priceVnd, 1, 'POINT')} + 'đ'">0đ</span>
+                <span class="pdp-v2-sku-name" th:text="${sku.variantName}">500g</span>
+                <span class="pdp-v2-sku-price" th:text="${#numbers.formatInteger(sku.priceVnd, 1, 'POINT')} + 'đ'">0đ</span>
               </button>
             </div>
           </div>
 
-          <!-- Regular vs Flash Sale Offer Cards populated dynamically by storefront.js -->
-          <div id="pdp-offer-container" class="offer-grid">
-            <div class="offer-card" th:if="${#lists.isEmpty(skus)}">
-              <p class="fw-bold" style="margin:0;color:#a13932">Sản phẩm hiện chưa có quy cách đang mở bán.</p>
-            </div>
+          <!-- Flat Price & Add-to-cart Block (populated by storefront.js) -->
+          <div id="pdp-offer-container" class="pdp-v2-offer-wrap">
+            <p class="fw-bold" style="margin:0;color:#C62828" th:if="${#lists.isEmpty(skus)}">
+              Sản phẩm hiện chưa có quy cách đang mở bán.
+            </p>
           </div>
 
-          <div class="alert alert-info mt-4 text-sm" th:if="${product.deliveryGroup.name() == 'FRESH'}">
-            <svg th:replace="~{fragments/icons :: truck(18)}"></svg>
-            <div>
-              <strong>Lưu ý bảo quản &amp; giao hàng tươi (FRESH):</strong> Hỗ trợ Giao nhanh nội thành TP.HCM hoặc Nhận tại kho trung tâm.
-            </div>
-          </div>
-
-          <div class="mt-4">
+          <!-- Support & Delivery Trust Bar -->
+          <div class="pdp-v2-trust-row">
             <button type="button"
-                    class="btn btn-outline btn-sm"
+                    class="pdp-v2-support-btn"
                     data-support-trigger="true"
                     data-support-context="PRODUCT"
                     th:attr="data-product-id=${product.id},data-product-slug=${product.slug},data-product-name=${product.name}">
               Tư vấn sản phẩm này
             </button>
+            <span class="pdp-v2-trust-sep" aria-hidden="true">|</span>
+            <span class="pdp-v2-trust-item">
+              <svg th:replace="~{fragments/icons :: truck(16)}"></svg>
+              <span th:text="${product.deliveryGroup.name() == 'FRESH' ? 'Giao nhanh TP.HCM / Nhận tại kho' : 'Giao hàng toàn quốc'}">Giao hàng toàn quốc</span>
+            </span>
+            <span class="pdp-v2-trust-sep" aria-hidden="true">|</span>
+            <button type="button"
+                    class="pdp-v2-trust-link"
+                    data-support-trigger="true"
+                    data-support-context="PRODUCT"
+                    th:attr="data-product-id=${product.id},data-product-slug=${product.slug},data-product-name=${product.name}">
+              Hỗ trợ nhanh
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-Width 3-Tab Strip (Green Underline, 0px Border-Radius) -->
+    <div id="pdp-tabs-anchor" class="pdp-v2-tabs-bar">
+      <div class="at-container">
+        <div class="pdp-v2-tabs" role="tablist" aria-label="Thông tin chi tiết sản phẩm">
+          <button type="button"
+                  id="pdp-tab-btn-desc"
+                  class="pdp-v2-tab is-active"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="pdp-tab-panel-desc"
+                  data-pdp-tab="desc">
+            Mô tả sản phẩm
+          </button>
+          <button type="button"
+                  id="pdp-tab-btn-origin"
+                  class="pdp-v2-tab"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="pdp-tab-panel-origin"
+                  data-pdp-tab="origin">
+            Nguồn gốc &amp; chứng nhận
+          </button>
+          <button type="button"
+                  id="pdp-tab-btn-reviews"
+                  class="pdp-v2-tab"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="pdp-tab-panel-reviews"
+                  data-pdp-tab="reviews"
+                  th:text="'Đánh giá (' + ${reviewSummary != null ? reviewSummary.totalReviews : 0} + ')'">
+            Đánh giá (0)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 Tab Panels -->
+    <div class="at-container pdp-v2-panels">
+      <!-- Tab 1: Mô tả sản phẩm (Default Active) -->
+      <div id="pdp-tab-panel-desc" class="pdp-v2-panel" role="tabpanel" aria-labelledby="pdp-tab-btn-desc">
+        <h2 class="pdp-v2-panel-title">Mô tả sản phẩm</h2>
+        <p class="pdp-v2-desc-text"
+           th:if="${product.description != null and !#strings.isEmpty(product.description)}"
+           th:text="${product.description}"></p>
+        <p class="pdp-v2-desc-text"
+           th:if="${product.description == null or #strings.isEmpty(product.description)}"
+           th:text="${product.shortDescription ?: 'Thông tin mô tả chi tiết đang được cập nhật.'}"></p>
+
+        <div class="pdp-v2-fresh-note" th:if="${product.deliveryGroup.name() == 'FRESH'}">
+          <strong>Lưu ý bảo quản &amp; giao hàng tươi (FRESH):</strong>
+          Sản phẩm được bảo quản mát theo lô FEFO, hỗ trợ Giao nhanh nội thành TP.HCM hoặc Nhận trực tiếp tại kho trung tâm.
+        </div>
+      </div>
+
+      <!-- Tab 2: Nguồn gốc & chứng nhận (Synced per selected SKU, no duplicate farms, no batch codes) -->
+      <div id="pdp-tab-panel-origin" class="pdp-v2-panel" role="tabpanel" aria-labelledby="pdp-tab-btn-origin" hidden>
+        <h2 class="pdp-v2-panel-title">Nguồn cung hiện tại</h2>
+        <p class="pdp-v2-panel-sub">Chứng nhận áp dụng theo lô đủ điều kiện.</p>
+
+        <div id="pdp-supply-list" class="pdp-v2-supply-list">
+          <div class="pdp-v2-supply-empty" th:if="${initialSupplyFarms == null or #lists.isEmpty(initialSupplyFarms)}">
+            Quy cách này hiện chưa có lô hàng đang mở bán.
           </div>
 
-          <div class="card mt-6" th:if="${product.description != null}">
-            <h2 style="margin:0 0 10px;font-size:17px;font-weight:800">Mô tả chi tiết</h2>
-            <p class="text-sm text-muted" style="margin:0;white-space:pre-line;line-height:1.7" th:text="${product.description}"></p>
+          <div class="pdp-v2-supply-row" th:each="sf : ${initialSupplyFarms}">
+            <div class="pdp-v2-supply-farm" th:text="${sf.farmName}">Nông trại</div>
+            <div class="pdp-v2-supply-certs">
+              <span class="pdp-v2-cert-pill"
+                    th:each="cert : ${sf.certificationLabels}"
+                    th:text="${cert}">VietGAP</span>
+              <span class="pdp-v2-cert-none"
+                    th:if="${sf.certificationLabels == null or #lists.isEmpty(sf.certificationLabels)}">
+                Chưa có chứng nhận hiển thị
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- Product Reviews Section (01) -->
-      <section id="pdp-reviews-section"
-               class="pp-reviews-section"
-               th:attr="data-product-id=${product.id},data-total-reviews=${reviewSummary != null ? reviewSummary.totalReviews : 0}">
-        <h2 class="pp-reviews-heading">Đánh giá sản phẩm</h2>
+      <!-- Tab 3: Đánh giá -->
+      <div id="pdp-tab-panel-reviews" class="pdp-v2-panel" role="tabpanel" aria-labelledby="pdp-tab-btn-reviews" hidden>
+        <section id="pdp-reviews-section"
+                 class="pp-reviews-section pdp-v2-reviews-inner"
+                 th:attr="data-product-id=${product.id},data-total-reviews=${reviewSummary != null ? reviewSummary.totalReviews : 0}">
+          <h2 class="pdp-v2-panel-title">Đánh giá sản phẩm</h2>
 
-        <div class="pp-reviews-summary" id="pdp-reviews-summary">
-          <strong class="pp-reviews-avg"
-                  th:text="${reviewSummary != null and reviewSummary.totalReviews > 0 ? #strings.replace(#numbers.formatDecimal(reviewSummary.averageRating, 1, 1), '.', ',') + '/5' : '0/5'}">0/5</strong>
-          <span class="pp-stars pp-stars--lg" aria-hidden="true">
-            <span th:each="star : ${#numbers.sequence(1, 5)}"
-                  class="pp-star"
-                  th:classappend="${reviewSummary != null and reviewSummary.totalReviews > 0 and star <= T(java.lang.Math).round(reviewSummary.averageRating)} ? ' is-filled' : ''">★</span>
-          </span>
-          <span class="pp-reviews-sep" aria-hidden="true">|</span>
-          <span class="pp-reviews-count"
-                th:text="${reviewSummary != null ? reviewSummary.totalReviews + ' đánh giá' : '0 đánh giá'}">0 đánh giá</span>
-        </div>
-
-        <div id="pdp-reviews-list" class="pp-review-list">
-          <div class="pp-empty-box" th:if="${reviewSummary == null or #lists.isEmpty(reviewSummary.items)}">
-            <p class="pp-empty-title">Chưa có đánh giá nào cho sản phẩm này</p>
-            <p class="pp-empty-sub">Khách hàng đã mua và hoàn thành đơn hàng có thể chia sẻ trải nghiệm từ trang Đơn hàng của tôi.</p>
+          <div class="pp-reviews-summary" id="pdp-reviews-summary">
+            <strong class="pp-reviews-avg"
+                    th:text="${reviewSummary != null and reviewSummary.totalReviews > 0 ? #strings.replace(#numbers.formatDecimal(reviewSummary.averageRating, 1, 1), '.', ',') + '/5' : '0/5'}">0/5</strong>
+            <span class="pp-stars pp-stars--lg" aria-hidden="true">
+              <span th:each="star : ${#numbers.sequence(1, 5)}"
+                    class="pp-star"
+                    th:classappend="${reviewSummary != null and reviewSummary.totalReviews > 0 and star <= T(java.lang.Math).round(reviewSummary.averageRating)} ? ' is-filled' : ''">★</span>
+            </span>
+            <span class="pp-reviews-sep" aria-hidden="true">|</span>
+            <span class="pp-reviews-count"
+                  th:text="${reviewSummary != null ? reviewSummary.totalReviews + ' đánh giá' : '0 đánh giá'}">0 đánh giá</span>
           </div>
 
-          <article class="pp-review-item" th:each="rev : ${reviewSummary != null ? reviewSummary.items : #lists.of()}">
-            <div class="pp-review-avatar" aria-hidden="true"
-                 th:text="${rev.customerName != null and !#strings.isEmpty(rev.customerName) ? #strings.toUpperCase(#strings.substring(rev.customerName, 0, 1)) : 'K'}">K</div>
-            <div class="pp-review-body">
-              <div class="pp-review-meta">
-                <strong class="pp-review-author" th:text="${rev.customerName}">Khách hàng</strong>
-                <span class="pp-variant-tag" th:if="${rev.variantName != null and !#strings.isEmpty(rev.variantName)}"
-                      th:text="${rev.variantName}">Khay 1kg</span>
-              </div>
-              <div class="pp-review-date">
-                <span th:text="${#temporals.format(rev.createdAt, 'dd/MM/yyyy')}">01/01/2026</span>
-                <span th:if="${rev.editedAt != null}" class="pp-edited-note">· Đã chỉnh sửa</span>
-              </div>
-              <div class="pp-stars pp-stars--sm" th:attr="aria-label=${rev.rating + ' trên 5 sao'}">
-                <span th:each="star : ${#numbers.sequence(1, 5)}"
-                      class="pp-star"
-                      th:classappend="${star <= rev.rating} ? ' is-filled' : ''">★</span>
-              </div>
-              <p class="pp-review-content" th:if="${rev.content != null and !#strings.isEmpty(rev.content)}"
-                 th:text="${rev.content}"></p>
+          <div id="pdp-reviews-list" class="pp-review-list">
+            <div class="pp-empty-box" th:if="${reviewSummary == null or #lists.isEmpty(reviewSummary.items)}">
+              <p class="pp-empty-title">Chưa có đánh giá nào cho sản phẩm này</p>
+              <p class="pp-empty-sub">Khách hàng đã mua và hoàn thành đơn hàng có thể chia sẻ trải nghiệm từ trang Đơn hàng của tôi.</p>
             </div>
-          </article>
-        </div>
 
-        <nav id="pdp-reviews-pagination"
-             class="pp-pagination"
-             aria-label="Phân trang đánh giá"
-             th:if="${reviewSummary != null and reviewSummary.totalPages > 1}"
-             th:attr="data-current-page=${reviewSummary.page},data-total-pages=${reviewSummary.totalPages}">
-          <button type="button" class="pp-page-btn" data-page-prev="true" th:disabled="${!reviewSummary.hasPrevious}" aria-label="Trang trước">&lsaquo;</button>
-          <button type="button"
-                  class="pp-page-btn"
-                  th:each="p : ${#numbers.sequence(0, reviewSummary.totalPages - 1)}"
-                  th:classappend="${p == reviewSummary.page} ? ' is-active' : ''"
-                  th:attr="data-page=${p}"
-                  th:text="${p + 1}">1</button>
-          <button type="button" class="pp-page-btn" data-page-next="true" th:disabled="${!reviewSummary.hasNext}" aria-label="Trang sau">&rsaquo;</button>
-        </nav>
-      </section>
+            <article class="pp-review-item" th:each="rev : ${reviewSummary != null ? reviewSummary.items : #lists.of()}">
+              <div class="pp-review-avatar" aria-hidden="true"
+                   th:text="${rev.customerName != null and !#strings.isEmpty(rev.customerName) ? #strings.toUpperCase(#strings.substring(rev.customerName, 0, 1)) : 'K'}">K</div>
+              <div class="pp-review-body">
+                <div class="pp-review-meta">
+                  <strong class="pp-review-author" th:text="${rev.customerName}">Khách hàng</strong>
+                  <span class="pp-variant-tag" th:if="${rev.variantName != null and !#strings.isEmpty(rev.variantName)}"
+                        th:text="${rev.variantName}">Khay 1kg</span>
+                </div>
+                <div class="pp-review-date">
+                  <span th:text="${#temporals.format(rev.createdAt, 'dd/MM/yyyy')}">01/01/2026</span>
+                  <span th:if="${rev.editedAt != null}" class="pp-edited-note">· Đã chỉnh sửa</span>
+                </div>
+                <div class="pp-stars pp-stars--sm" th:attr="aria-label=${rev.rating + ' trên 5 sao'}">
+                  <span th:each="star : ${#numbers.sequence(1, 5)}"
+                        class="pp-star"
+                        th:classappend="${star <= rev.rating} ? ' is-filled' : ''">★</span>
+                </div>
+                <p class="pp-review-content" th:if="${rev.content != null and !#strings.isEmpty(rev.content)}"
+                   th:text="${rev.content}"></p>
+              </div>
+            </article>
+          </div>
+
+          <nav id="pdp-reviews-pagination"
+               class="pp-pagination"
+               aria-label="Phân trang đánh giá"
+               th:if="${reviewSummary != null and reviewSummary.totalPages > 1}"
+               th:attr="data-current-page=${reviewSummary.page},data-total-pages=${reviewSummary.totalPages}">
+            <button type="button" class="pp-page-btn" data-page-prev="true" th:disabled="${!reviewSummary.hasPrevious}" aria-label="Trang trước">&lsaquo;</button>
+            <button type="button"
+                    class="pp-page-btn"
+                    th:each="p : ${#numbers.sequence(0, reviewSummary.totalPages - 1)}"
+                    th:classappend="${p == reviewSummary.page} ? ' is-active' : ''"
+                    th:attr="data-page=${p}"
+                    th:text="${p + 1}">1</button>
+            <button type="button" class="pp-page-btn" data-page-next="true" th:disabled="${!reviewSummary.hasNext}" aria-label="Trang sau">&rsaquo;</button>
+          </nav>
+        </section>
+      </div>
     </div>
   </section>
+
+  <script id="pdp-supply-by-sku-data" type="application/json" th:utext="${supplyBySkuJson}">{}</script>
 </th:block>
 </body>
 </html>

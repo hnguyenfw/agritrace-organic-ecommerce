@@ -49,16 +49,6 @@
                th:value="${editingProduct != null ? editingProduct.origin : ''}" placeholder="Đà Lạt, Lâm Đồng" />
       </div>
       <div class="field">
-        <label for="prod-farm">Tên nông trại / HTX</label>
-        <input id="prod-farm" name="farmName" class="input"
-               th:value="${editingProduct != null ? editingProduct.farmName : ''}" />
-      </div>
-      <div class="field">
-        <label for="prod-certs">Chứng nhận hiển thị</label>
-        <input id="prod-certs" name="certifications" class="input"
-               th:value="${editingProduct != null ? editingProduct.certifications : ''}" placeholder="VietGAP, GlobalGAP" />
-      </div>
-      <div class="field">
         <label for="prod-status">Trạng thái</label>
         <select id="prod-status" name="status" class="select">
           <option th:each="st : ${productStatuses}" th:value="${st}" th:text="${st}"

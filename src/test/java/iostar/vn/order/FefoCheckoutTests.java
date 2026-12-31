@@ -599,7 +599,7 @@ class FefoCheckoutTests {
 		Product product = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, cat.getId(), "Gạo ST25 " + s, null, "Thơm", "Mô tả",
-						"Sóc Trăng", "HTX", null, DeliveryGroup.STANDARD, ProductStatus.ACTIVE, true),
+						"Sóc Trăng", DeliveryGroup.STANDARD, ProductStatus.ACTIVE, true),
 				List.of(), 1L, "admin@agritrace.vn");
 		ProductSku sku = catalogService.saveSku(
 				new CatalogService.SkuCommand(null, product.getId(), "SKU-" + s, "5kg", "túi", 150_000L, null, 1_000, true),

@@ -71,52 +71,51 @@
     }, 3200);
   }
 
-  function getCsrf() {
+  async function getCsrf() {
     if (!csrfPromise) {
-      csrfPromise = fetch('/api/csrf', { credentials: 'same-origin' })
-        .then(function (r) { return r.json(); })
-        .then(function (data) {
-          var payload = data && data.data ? data.data : data;
+      csrfPromise = (async () => {
+        try {
+          const res = await fetch('/api/csrf', { credentials: 'same-origin' });
+          const data = await res.json();
+          const payload = data && data.data ? data.data : data;
           return {
             headerName: payload.headerName || 'X-CSRF-TOKEN',
             token: payload.token || ''
           };
-        })
-        .catch(function () {
+        } catch {
           return { headerName: 'X-CSRF-TOKEN', token: '' };
-        });
+        }
+      })();
     }
     return csrfPromise;
   }
 
-  function apiRequest(url, options) {
-    var opts = options || {};
-    var method = (opts.method || 'GET').toUpperCase();
-    var needsCsrf = method !== 'GET' && method !== 'HEAD';
+  async function apiRequest(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    const needsCsrf = method !== 'GET' && method !== 'HEAD';
+    const headers = Object.assign({}, options.headers || {});
 
-    var start = needsCsrf ? getCsrf() : Promise.resolve(null);
-    return start.then(function (csrf) {
-      var headers = Object.assign({}, opts.headers || {});
+    if (needsCsrf) {
+      const csrf = await getCsrf();
       if (csrf && csrf.token) {
         headers[csrf.headerName] = csrf.token;
       }
-      return fetch(url, {
-        method: method,
-        headers: headers,
-        body: opts.body,
-        credentials: 'same-origin'
-      });
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (json) {
-        if (!res.ok || json.success === false) {
-          var err = new Error(json.message || 'Không thể thực hiện yêu cầu.');
-          err.code = json.code || 'ERROR';
-          err.status = res.status;
-          throw err;
-        }
-        return json.data;
-      });
+    }
+
+    const res = await fetch(url, {
+      method,
+      headers,
+      body: options.body,
+      credentials: 'same-origin'
     });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.success === false) {
+      const err = new Error(json.message || 'Không thể thực hiện yêu cầu.');
+      err.code = json.code || 'ERROR';
+      err.status = res.status;
+      throw err;
+    }
+    return json.data;
   }
 
   /* ========================================================================
@@ -858,7 +857,83 @@
     }
   }
 
+  /* ========================================================================
+     PDP Option B: 3-Tab Switcher, Jump to Reviews, and Per-SKU Supply Sync
+     ======================================================================== */
+  function initPdpTabsAndSupply() {
+    const tabButtons = document.querySelectorAll('[data-pdp-tab]');
+    if (!tabButtons.length) return;
+
+    function activateTab(tabName) {
+      tabButtons.forEach((btn) => {
+        const isMatch = btn.dataset.pdpTab === tabName;
+        btn.classList.toggle('is-active', isMatch);
+        btn.setAttribute('aria-selected', String(isMatch));
+      });
+      ['desc', 'origin', 'reviews'].forEach((name) => {
+        const panel = document.getElementById(`pdp-tab-panel-${name}`);
+        if (panel) panel.hidden = name !== tabName;
+      });
+    }
+
+    tabButtons.forEach((btn) => {
+      btn.addEventListener('click', () => activateTab(btn.dataset.pdpTab));
+    });
+
+    const jumpReviews = document.getElementById('pdp-jump-reviews');
+    const tabsAnchor = document.getElementById('pdp-tabs-anchor');
+    if (jumpReviews) {
+      jumpReviews.addEventListener('click', (e) => {
+        e.preventDefault();
+        activateTab('reviews');
+        if (tabsAnchor) {
+          tabsAnchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
+
+    // Per-SKU farm & certification rendering in Tab 2
+    const supplyDataEl = document.getElementById('pdp-supply-by-sku-data');
+    const supplyListEl = document.getElementById('pdp-supply-list');
+    if (!supplyDataEl || !supplyListEl) return;
+
+    let supplyBySku = {};
+    try {
+      supplyBySku = JSON.parse(supplyDataEl.textContent || '{}');
+    } catch {
+      supplyBySku = {};
+    }
+
+    function renderSupplyForSku(skuId) {
+      const farms = supplyBySku[String(skuId)] || [];
+      if (farms.length === 0) {
+        supplyListEl.innerHTML =
+          '<div class="pdp-v2-supply-empty">Quy cách này hiện chưa có lô hàng đang mở bán.</div>';
+        return;
+      }
+
+      supplyListEl.innerHTML = farms.map((sf) => {
+        const certs = sf.certificationLabels || [];
+        const certsHtml = certs.length > 0
+          ? certs.map((c) => `<span class="pdp-v2-cert-pill">${escapeHtml(c)}</span>`).join('')
+          : '<span class="pdp-v2-cert-none">Chưa có chứng nhận hiển thị</span>';
+        return `
+          <div class="pdp-v2-supply-row">
+            <div class="pdp-v2-supply-farm">${escapeHtml(sf.farmName)}</div>
+            <div class="pdp-v2-supply-certs">${certsHtml}</div>
+          </div>`;
+      }).join('');
+    }
+
+    document.addEventListener('pdp:sku-changed', (e) => {
+      if (e.detail && e.detail.skuId) {
+        renderSupplyForSku(e.detail.skuId);
+      }
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
+    initPdpTabsAndSupply();
     initProductReviews();
     initOrderModals();
   });

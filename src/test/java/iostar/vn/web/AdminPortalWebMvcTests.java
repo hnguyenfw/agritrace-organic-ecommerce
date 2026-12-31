@@ -143,8 +143,8 @@ class AdminPortalWebMvcTests {
 		Product product = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, category.getId(), "Dâu tây " + suffix, null,
-						"Dâu Đà Lạt", "Mô tả chi tiết", "Đà Lạt", "Nông trại Xanh",
-						"VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, true
+						"Dâu Đà Lạt", "Mô tả chi tiết", "Đà Lạt",
+						DeliveryGroup.FRESH, ProductStatus.ACTIVE, true
 				),
 				List.of(), adminUser.getId(), adminUser.getEmail()
 		);

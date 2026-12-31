@@ -90,7 +90,7 @@ class QrTrustAndInventoryTests {
 		tomato = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, tomatoCategory.getId(), "Cà chua hữu cơ Đà Lạt", null, "Ngọt thanh", "Mô tả",
-						"Đà Lạt", "Nông trại Đồi Xanh", null,
+						"Đà Lạt",
 						DeliveryGroup.FRESH, ProductStatus.ACTIVE, true),
 				List.of(), 1L, "admin@agritrace.vn");
 		tomatoSku = catalogService.saveSku(
@@ -100,14 +100,14 @@ class QrTrustAndInventoryTests {
 		morningGlory = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, leafyCategory.getId(), "Rau muống hữu cơ", null, "Tươi giòn", "Mô tả",
-						"Củ Chi", "Nông trại Đồi Xanh", null,
+						"Củ Chi",
 						DeliveryGroup.FRESH, ProductStatus.ACTIVE, false),
 				List.of(), 1L, "admin@agritrace.vn");
 
 		dryRice = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, grainCategory.getId(), "Gạo ST25", null, "Thơm dẻo", "Mô tả",
-						"Sóc Trăng", "Nông trại Miền Tây", null,
+						"Sóc Trăng",
 						DeliveryGroup.STANDARD, ProductStatus.ACTIVE, false),
 				List.of(), 1L, "admin@agritrace.vn");
 		dryRiceSku = catalogService.saveSku(

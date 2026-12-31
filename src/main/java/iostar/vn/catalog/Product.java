@@ -55,12 +55,6 @@ public class Product {
 	@Column(name = "origin", length = 180)
 	private String origin;
 
-	@Column(name = "farm_name", length = 180)
-	private String farmName;
-
-	@Column(name = "certifications", length = 250)
-	private String certifications;
-
 	@Enumerated(EnumType.STRING)
 	@Column(name = "delivery_group", nullable = false, length = 20)
 	private DeliveryGroup deliveryGroup;

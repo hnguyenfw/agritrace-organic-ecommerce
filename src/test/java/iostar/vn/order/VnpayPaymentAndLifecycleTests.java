@@ -799,7 +799,7 @@ class VnpayPaymentAndLifecycleTests {
 		Product product = catalogService.saveProductWithImages(
 				new CatalogService.ProductCommand(
 						null, category.getId(), "SP " + suffix, null, "Mô tả ngắn", "Mô tả chi tiết",
-						"Lâm Đồng", "HTX", null, group, ProductStatus.ACTIVE, true),
+						"Lâm Đồng", group, ProductStatus.ACTIVE, true),
 				List.of(), 1L, "admin@agritrace.vn");
 		return catalogService.saveSku(
 				new CatalogService.SkuCommand(
