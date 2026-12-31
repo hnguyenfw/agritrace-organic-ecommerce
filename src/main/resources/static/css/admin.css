@@ -2463,6 +2463,14 @@ a[href] {
   gap: 20px;
   margin-top: 10px;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.dash-v2-alert-tabs::-webkit-scrollbar {
+  display: none;
+}
+.dash-v2-alert-card .alert-list[hidden] {
+  display: none !important;
 }
 .dash-v2-alert-tab {
   background: none;
