@@ -41,9 +41,10 @@ public class AdminDashboardApiController {
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
 			@RequestParam(defaultValue = "DAY") String granularity,
-			@RequestParam(required = false) Long categoryId
+			@RequestParam(required = false) Long categoryId,
+			@RequestParam(required = false) String provinceName
 	) {
-		return ApiResponse.ok(adminDashboardService.getCharts(from, to, granularity, categoryId));
+		return ApiResponse.ok(adminDashboardService.getCharts(from, to, granularity, categoryId, provinceName));
 	}
 
 	@GetMapping("/alerts")

@@ -200,13 +200,15 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			WHERE o.orderStatus = :completedStatus
 			  AND o.completedAt >= :start
 			  AND o.completedAt < :endExclusive
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(o.provinceName, 'Khác')) = LOWER(:provinceName))
 			GROUP BY YEAR(o.completedAt), MONTH(o.completedAt), DAY(o.completedAt)
 			ORDER BY YEAR(o.completedAt), MONTH(o.completedAt), DAY(o.completedAt)
 			""")
 	List<Object[]> sumCompletedRevenueByDay(
 			@Param("completedStatus") OrderStatus completedStatus,
 			@Param("start") LocalDateTime start,
-			@Param("endExclusive") LocalDateTime endExclusive
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("provinceName") String provinceName
 	);
 
 	@Query("""
@@ -217,6 +219,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  AND oi.order.completedAt >= :start
 			  AND oi.order.completedAt < :endExclusive
 			  AND oi.sku.product.category.id = :categoryId
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(oi.order.provinceName, 'Khác')) = LOWER(:provinceName))
 			GROUP BY YEAR(oi.order.completedAt), MONTH(oi.order.completedAt), DAY(oi.order.completedAt)
 			ORDER BY YEAR(oi.order.completedAt), MONTH(oi.order.completedAt), DAY(oi.order.completedAt)
 			""")
@@ -224,7 +227,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			@Param("completedStatus") OrderStatus completedStatus,
 			@Param("start") LocalDateTime start,
 			@Param("endExclusive") LocalDateTime endExclusive,
-			@Param("categoryId") Long categoryId
+			@Param("categoryId") Long categoryId,
+			@Param("provinceName") String provinceName
 	);
 
 	@Query("""
@@ -234,13 +238,15 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			WHERE o.orderStatus = :completedStatus
 			  AND o.completedAt >= :start
 			  AND o.completedAt < :endExclusive
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(o.provinceName, 'Khác')) = LOWER(:provinceName))
 			GROUP BY YEAR(o.completedAt), MONTH(o.completedAt)
 			ORDER BY YEAR(o.completedAt), MONTH(o.completedAt)
 			""")
 	List<Object[]> sumCompletedRevenueByMonth(
 			@Param("completedStatus") OrderStatus completedStatus,
 			@Param("start") LocalDateTime start,
-			@Param("endExclusive") LocalDateTime endExclusive
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("provinceName") String provinceName
 	);
 
 	@Query("""
@@ -251,6 +257,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  AND oi.order.completedAt >= :start
 			  AND oi.order.completedAt < :endExclusive
 			  AND oi.sku.product.category.id = :categoryId
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(oi.order.provinceName, 'Khác')) = LOWER(:provinceName))
 			GROUP BY YEAR(oi.order.completedAt), MONTH(oi.order.completedAt)
 			ORDER BY YEAR(oi.order.completedAt), MONTH(oi.order.completedAt)
 			""")
@@ -258,7 +265,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			@Param("completedStatus") OrderStatus completedStatus,
 			@Param("start") LocalDateTime start,
 			@Param("endExclusive") LocalDateTime endExclusive,
-			@Param("categoryId") Long categoryId
+			@Param("categoryId") Long categoryId,
+			@Param("provinceName") String provinceName
 	);
 
 	@Query("""
@@ -266,12 +274,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			FROM Order o
 			WHERE o.createdAt >= :start
 			  AND o.createdAt < :endExclusive
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(o.provinceName, 'Khác')) = LOWER(:provinceName))
 			GROUP BY YEAR(o.createdAt), MONTH(o.createdAt), DAY(o.createdAt)
 			ORDER BY YEAR(o.createdAt), MONTH(o.createdAt), DAY(o.createdAt)
 			""")
 	List<Object[]> countOrdersCreatedByDay(
 			@Param("start") LocalDateTime start,
-			@Param("endExclusive") LocalDateTime endExclusive
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("provinceName") String provinceName
 	);
 
 	@Query("""
@@ -281,13 +291,15 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			WHERE oi.order.createdAt >= :start
 			  AND oi.order.createdAt < :endExclusive
 			  AND oi.sku.product.category.id = :categoryId
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(oi.order.provinceName, 'Khác')) = LOWER(:provinceName))
 			GROUP BY YEAR(oi.order.createdAt), MONTH(oi.order.createdAt), DAY(oi.order.createdAt)
 			ORDER BY YEAR(oi.order.createdAt), MONTH(oi.order.createdAt), DAY(oi.order.createdAt)
 			""")
 	List<Object[]> countOrdersCreatedByDayAndCategory(
 			@Param("start") LocalDateTime start,
 			@Param("endExclusive") LocalDateTime endExclusive,
-			@Param("categoryId") Long categoryId
+			@Param("categoryId") Long categoryId,
+			@Param("provinceName") String provinceName
 	);
 
 	@Query("""
@@ -295,12 +307,14 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			FROM Order o
 			WHERE o.createdAt >= :start
 			  AND o.createdAt < :endExclusive
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(o.provinceName, 'Khác')) = LOWER(:provinceName))
 			GROUP BY YEAR(o.createdAt), MONTH(o.createdAt)
 			ORDER BY YEAR(o.createdAt), MONTH(o.createdAt)
 			""")
 	List<Object[]> countOrdersCreatedByMonth(
 			@Param("start") LocalDateTime start,
-			@Param("endExclusive") LocalDateTime endExclusive
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("provinceName") String provinceName
 	);
 
 	@Query("""
@@ -310,13 +324,15 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			WHERE oi.order.createdAt >= :start
 			  AND oi.order.createdAt < :endExclusive
 			  AND oi.sku.product.category.id = :categoryId
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(oi.order.provinceName, 'Khác')) = LOWER(:provinceName))
 			GROUP BY YEAR(oi.order.createdAt), MONTH(oi.order.createdAt)
 			ORDER BY YEAR(oi.order.createdAt), MONTH(oi.order.createdAt)
 			""")
 	List<Object[]> countOrdersCreatedByMonthAndCategory(
 			@Param("start") LocalDateTime start,
 			@Param("endExclusive") LocalDateTime endExclusive,
-			@Param("categoryId") Long categoryId
+			@Param("categoryId") Long categoryId,
+			@Param("provinceName") String provinceName
 	);
 
 	// --- BI-01 Extended Filter, Lifecycle, Geography & Funnel Aggregate Queries ---
@@ -329,7 +345,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  AND o.completedAt < :endExclusive
 			  AND (:paymentMethod IS NULL OR o.paymentMethod = :paymentMethod)
 			  AND (:deliveryMode IS NULL OR o.deliveryMode = :deliveryMode)
-			  AND (:provinceName IS NULL OR LOWER(o.provinceName) = LOWER(:provinceName))
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(o.provinceName, 'Khác')) = LOWER(:provinceName))
 			""")
 	long sumCompletedNetRevenueFiltered(
 			@Param("completedStatus") OrderStatus completedStatus,
@@ -349,7 +365,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  AND oi.sku.product.category.id = :categoryId
 			  AND (:paymentMethod IS NULL OR oi.order.paymentMethod = :paymentMethod)
 			  AND (:deliveryMode IS NULL OR oi.order.deliveryMode = :deliveryMode)
-			  AND (:provinceName IS NULL OR LOWER(oi.order.provinceName) = LOWER(:provinceName))
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(oi.order.provinceName, 'Khác')) = LOWER(:provinceName))
 			""")
 	long sumCompletedNetRevenueByCategoryFiltered(
 			@Param("completedStatus") OrderStatus completedStatus,
@@ -369,7 +385,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  AND o.createdAt < :endExclusive
 			  AND (:paymentMethod IS NULL OR o.paymentMethod = :paymentMethod)
 			  AND (:deliveryMode IS NULL OR o.deliveryMode = :deliveryMode)
-			  AND (:provinceName IS NULL OR LOWER(o.provinceName) = LOWER(:provinceName))
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(o.provinceName, 'Khác')) = LOWER(:provinceName))
 			""")
 	List<Object[]> countOrdersAndCancelledFiltered(
 			@Param("cancelledStatus") OrderStatus cancelledStatus,
@@ -389,7 +405,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  AND oi.sku.product.category.id = :categoryId
 			  AND (:paymentMethod IS NULL OR oi.order.paymentMethod = :paymentMethod)
 			  AND (:deliveryMode IS NULL OR oi.order.deliveryMode = :deliveryMode)
-			  AND (:provinceName IS NULL OR LOWER(oi.order.provinceName) = LOWER(:provinceName))
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(oi.order.provinceName, 'Khác')) = LOWER(:provinceName))
 			""")
 	List<Object[]> countOrdersAndCancelledByCategoryFiltered(
 			@Param("cancelledStatus") OrderStatus cancelledStatus,
@@ -409,7 +425,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  AND o.completedAt < :endExclusive
 			  AND (:paymentMethod IS NULL OR o.paymentMethod = :paymentMethod)
 			  AND (:deliveryMode IS NULL OR o.deliveryMode = :deliveryMode)
-			  AND (:provinceName IS NULL OR LOWER(o.provinceName) = LOWER(:provinceName))
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(o.provinceName, 'Khác')) = LOWER(:provinceName))
 			""")
 	long countOrdersCompletedFiltered(
 			@Param("completedStatus") OrderStatus completedStatus,
@@ -429,7 +445,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  AND oi.sku.product.category.id = :categoryId
 			  AND (:paymentMethod IS NULL OR oi.order.paymentMethod = :paymentMethod)
 			  AND (:deliveryMode IS NULL OR oi.order.deliveryMode = :deliveryMode)
-			  AND (:provinceName IS NULL OR LOWER(oi.order.provinceName) = LOWER(:provinceName))
+			  AND (:provinceName IS NULL OR LOWER(COALESCE(oi.order.provinceName, 'Khác')) = LOWER(:provinceName))
 			""")
 	long countOrdersCompletedByCategoryFiltered(
 			@Param("completedStatus") OrderStatus completedStatus,
@@ -516,6 +532,60 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			  ))
 			""")
 	List<Object[]> findCompletedOrderTimestamps(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT COALESCE(o.provinceName, 'Khác'),
+			       COUNT(o.id),
+			       COALESCE(SUM(CASE WHEN o.orderStatus = :cancelledStatus THEN 1 ELSE 0 END), 0)
+			FROM Order o
+			WHERE o.createdAt >= :start
+			  AND o.createdAt < :endExclusive
+			  AND (:categoryId IS NULL OR EXISTS (
+			      SELECT oi.id FROM OrderItem oi
+			      WHERE oi.order = o AND oi.sku.product.category.id = :categoryId
+			  ))
+			GROUP BY COALESCE(o.provinceName, 'Khác')
+			""")
+	List<Object[]> aggregateCreatedAndCancelledByProvince(
+			@Param("cancelledStatus") OrderStatus cancelledStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive,
+			@Param("categoryId") Long categoryId
+	);
+
+	@Query("""
+			SELECT COALESCE(o.provinceName, 'Khác'),
+			       COUNT(o.id),
+			       COALESCE(SUM(o.subtotalVnd), 0)
+			FROM Order o
+			WHERE o.orderStatus = :completedStatus
+			  AND o.completedAt >= :start
+			  AND o.completedAt < :endExclusive
+			GROUP BY COALESCE(o.provinceName, 'Khác')
+			""")
+	List<Object[]> aggregateCompletedRevenueByProvince(
+			@Param("completedStatus") OrderStatus completedStatus,
+			@Param("start") LocalDateTime start,
+			@Param("endExclusive") LocalDateTime endExclusive
+	);
+
+	@Query("""
+			SELECT COALESCE(oi.order.provinceName, 'Khác'),
+			       COUNT(DISTINCT oi.order.id),
+			       COALESCE(SUM(oi.lineTotalVnd), 0)
+			FROM OrderItem oi
+			WHERE oi.order.orderStatus = :completedStatus
+			  AND oi.order.completedAt >= :start
+			  AND oi.order.completedAt < :endExclusive
+			  AND oi.sku.product.category.id = :categoryId
+			GROUP BY COALESCE(oi.order.provinceName, 'Khác')
+			""")
+	List<Object[]> aggregateCompletedRevenueByProvinceAndCategory(
 			@Param("completedStatus") OrderStatus completedStatus,
 			@Param("start") LocalDateTime start,
 			@Param("endExclusive") LocalDateTime endExclusive,

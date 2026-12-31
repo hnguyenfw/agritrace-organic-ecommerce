@@ -26,6 +26,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -64,6 +65,8 @@ public class SecurityConfig {
 					} else {
 						headers.frameOptions(frame -> frame.deny());
 					}
+					headers.referrerPolicy(ref -> ref.policy(
+							ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN));
 				})
 				.authorizeHttpRequests(auth -> {
 					if (allowH2Console) {

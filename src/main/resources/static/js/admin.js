@@ -185,7 +185,7 @@
 
   function renderSummary(data) {
     setText('kpi-001-value', formatVnd(data.kpi001NetRevenueVnd));
-    setText('kpi-002-value', formatNumber(data.kpi002TotalOrders) + ' đơn');
+    setText('kpi-002-value', formatNumber(data.kpi002TotalOrders));
     setText('kpi-002-meta',
       'Hoàn thành: ' + formatNumber(data.kpi002CompletedOrders) +
       ' · Tỷ lệ hủy: ' + formatPercent(data.kpi002CancelRatePercent));
@@ -195,12 +195,12 @@
     } else {
       setText('kpi-003-value', formatVnd(data.kpi003AovVnd));
     }
-    setText('kpi-003-meta', data.kpi003Label || 'Giá trị trung bình đơn hoàn thành');
+    setText('kpi-003-meta', 'Trung bình đơn hoàn thành trong kỳ');
 
     setText('kpi-004-value', formatNumber(data.kpi004FreeQty) + ' / ' + formatNumber(data.kpi004OnHandQty));
     setText('kpi-004-meta',
-      'Cận hạn: ' + formatNumber(data.kpi004NearExpiryBatches) +
-      ' lô · Hết hạn chưa hủy: ' + formatNumber(data.kpi004ExpiredUndisposedBatches) + ' lô');
+      'Còn khả dụng: ' + formatNumber(data.kpi004FreeQty) +
+      ' · Tổng: ' + formatNumber(data.kpi004OnHandQty));
 
     setText('kpi-005-value', formatPercent(data.kpi005FlashSaleSellThroughPercent));
     setText('kpi-005-meta', 'Đã bán Flash Sale: ' + formatNumber(data.kpi005FlashSaleSoldKg, 2) + ' kg');
@@ -382,6 +382,8 @@
     }
   }
 
+  var MAX_ALERT_ITEMS_PER_TAB = 5;
+
   function renderBatchAlerts(containerId, items, emptyText, isExpired) {
     var box = document.getElementById(containerId);
     if (!box) return;
@@ -389,7 +391,8 @@
       box.innerHTML = '<div class="empty-box">' + escapeHtml(emptyText) + '</div>';
       return;
     }
-    box.innerHTML = items.map(function (b) {
+    var visibleItems = items.slice(0, MAX_ALERT_ITEMS_PER_TAB);
+    box.innerHTML = visibleItems.map(function (b) {
       var daysLabel = isExpired
         ? 'Quá hạn ' + Math.abs(Number(b.daysRemaining || 0)) + ' ngày'
         : 'Còn ' + Number(b.daysRemaining || 0) + ' ngày';
@@ -403,8 +406,7 @@
             '<span class="font-mono">' + escapeHtml(b.batchCode) + '</span> · ' + escapeHtml(b.productName) +
           '</div>' +
           '<div class="alert-item-sub">' +
-            escapeHtml(b.skuCode + ' (' + b.variantName + ')') + ' · HSD: ' + escapeHtml(b.expiryDate) +
-            ' · <strong>' + escapeHtml(daysLabel) + '</strong> · F=' + formatNumber(b.freeQty) + '/H=' + formatNumber(b.onHandQty) +
+            '<strong>' + escapeHtml(daysLabel) + '</strong> · HSD: ' + escapeHtml(b.expiryDate) +
           '</div>' +
         '</div>' +
         '<a href="' + escapeHtml(actionHref) + '" class="btn ' + (isExpired ? 'btn-danger-outline' : 'btn-warn') + ' btn-xs">' +
@@ -414,24 +416,23 @@
     }).join('');
   }
 
-  function renderPaymentAlerts(containerId, items, emptyText, badgeClass) {
+  function renderPaymentAlerts(containerId, items, emptyText) {
     var box = document.getElementById(containerId);
     if (!box) return;
     if (!items || items.length === 0) {
       box.innerHTML = '<div class="empty-box">' + escapeHtml(emptyText) + '</div>';
       return;
     }
-    box.innerHTML = items.map(function (p) {
+    var visibleItems = items.slice(0, MAX_ALERT_ITEMS_PER_TAB);
+    box.innerHTML = visibleItems.map(function (p) {
       return '<div class="alert-item">' +
         '<div>' +
           '<div class="alert-item-title">' +
             '<span class="font-mono">' + escapeHtml(p.txnRef) + '</span> · Đơn ' + escapeHtml(p.orderCode) +
-            ' <span class="badge ' + escapeHtml(badgeClass) + '">' + escapeHtml(p.status) + '</span>' +
           '</div>' +
           '<div class="alert-item-sub">' +
             'Số tiền: <strong class="font-mono">' + escapeHtml(formatVnd(p.amountVnd)) + '</strong>' +
             ' · Lần QueryDR: ' + formatNumber(p.querydrAttempts) +
-            (p.note ? ' · ' + escapeHtml(p.note) : '') +
           '</div>' +
         '</div>' +
         '<a href="/admin/doi-soat" class="btn btn-outline btn-xs">Xử lý</a>' +
@@ -440,37 +441,38 @@
   }
 
   function renderAlerts(data) {
+    var nearList = data.nearExpiryWithoutFlashSale || [];
+    var expiredList = data.expiredUndisposed || [];
+    var vnpayList = data.vnpayNeedsReconciliation || [];
+    var refundList = data.refundPending || [];
+
     renderBatchAlerts(
       'alert-near-expiry',
-      data.nearExpiryWithoutFlashSale,
+      nearList,
       'Không có lô cận hạn nào thiếu chiến dịch Flash Sale.',
       false
     );
     renderBatchAlerts(
       'alert-expired',
-      data.expiredUndisposed,
+      expiredList,
       'Không có lô hết hạn chưa tiêu hủy.',
       true
     );
     renderPaymentAlerts(
       'alert-vnpay-reconcile',
-      data.vnpayNeedsReconciliation,
-      'Không có giao dịch VNPay cần đối soát.',
-      'badge-danger'
+      vnpayList,
+      'Không có giao dịch VNPay cần đối soát.'
     );
     renderPaymentAlerts(
       'alert-refund-pending',
-      data.refundPending,
-      'Không có yêu cầu hoàn tiền đang chờ.',
-      'badge-warn'
+      refundList,
+      'Không có yêu cầu hoàn tiền đang chờ.'
     );
 
-    var batchCount = (data.nearExpiryWithoutFlashSale ? data.nearExpiryWithoutFlashSale.length : 0) +
-      (data.expiredUndisposed ? data.expiredUndisposed.length : 0);
-    var payCount = (data.vnpayNeedsReconciliation ? data.vnpayNeedsReconciliation.length : 0) +
-      (data.refundPending ? data.refundPending.length : 0);
-    setText('alert-batch-count', formatNumber(batchCount));
-    setText('alert-payment-count', formatNumber(payCount));
+    setText('alert-expired-count', formatNumber(expiredList.length));
+    setText('alert-near-count', formatNumber(nearList.length));
+    setText('alert-vnpay-count', formatNumber(vnpayList.length));
+    setText('alert-refund-count', formatNumber(refundList.length));
   }
 
   // ---- Geo-map Heatmap & Cross-filtering ----
@@ -485,8 +487,10 @@
     'Hồ Chí Minh': [10.7769, 106.7009],
     'Hà Nội': [21.0285, 105.8542],
     'Đà Nẵng': [16.0544, 108.2022],
+    'Bà Rịa - Vũng Tàu': [10.4114, 107.1362],
     'Lâm Đồng': [11.9404, 108.4583],
     'Đà Lạt': [11.9404, 108.4583],
+    'Đắk Lắk': [12.6667, 108.0500],
     'Cần Thơ': [10.0452, 105.7469],
     'Đồng Nai': [10.9574, 106.8427],
     'Bình Dương': [11.1604, 106.6524],
@@ -496,9 +500,16 @@
     'Sóc Trăng': [9.6025, 105.9739],
     'Long An': [10.5330, 106.4050],
     'Tiền Giang': [10.3600, 106.3600],
+    'Kiên Giang': [10.0125, 105.0809],
+    'Bến Tre': [10.2433, 106.3756],
+    'An Giang': [10.5216, 105.1259],
     'Khánh Hòa': [12.2388, 109.1967],
     'Hải Phòng': [20.8449, 106.6881],
-    'Thừa Thiên Huế': [16.4637, 107.5909]
+    'Thừa Thiên Huế': [16.4637, 107.5909],
+    'Quảng Nam': [15.5394, 108.0191],
+    'Nghệ An': [18.6796, 105.6813],
+    'Bắc Ninh': [21.1861, 106.0763],
+    'Gia Lai': [13.9833, 108.0000]
   };
 
   function resolveProvinceCoords(name) {
@@ -540,6 +551,10 @@
     var demand = data && data.demandByProvince ? data.demandByProvince : [];
     var supply = data && data.supplyByFarmProvince ? data.supplyByFarmProvince : [];
 
+    // Update table headers for Demand vs Supply
+    setText('geo-col-1', metric === 'supply' ? 'Lô đang mở' : 'Đơn hàng');
+    setText('geo-col-2', metric === 'supply' ? 'Tồn khả dụng' : 'Doanh thu thuần');
+
     // Render province table
     var tbody = document.getElementById('geo-province-tbody');
     if (tbody) {
@@ -547,14 +562,14 @@
         if (!supply.length) {
           tbody.innerHTML = '<tr><td colspan="3" class="empty-box">Không có dữ liệu vùng cung ứng.</td></tr>';
         } else {
-          var maxBatches = Math.max.apply(null, supply.map(function (s) { return Number(s.batchCount || 0); }).concat([1]));
+          var maxBatches = Math.max.apply(null, supply.map(function (s) { return Number(s.activeBatchCount || 0); }).concat([1]));
           tbody.innerHTML = supply.map(function (s) {
-            var pct = Math.round((Number(s.batchCount || 0) / maxBatches) * 100);
+            var pct = Math.round((Number(s.activeBatchCount || 0) / maxBatches) * 100);
             return '<tr>' +
               '<td><strong>' + escapeHtml(s.province || 'Khác') + '</strong>' +
               '<div class="geo-bar-track"><div class="geo-bar-fill" style="width:' + pct + '%"></div></div></td>' +
-              '<td class="text-right">' + formatNumber(s.batchCount || 0) + ' lô</td>' +
-              '<td class="text-right">' + formatNumber(s.availableQty || 0) + ' gói F</td>' +
+              '<td class="text-right">' + formatNumber(s.activeBatchCount || 0) + ' lô</td>' +
+              '<td class="text-right">' + formatNumber(s.freeQty || 0) + ' đv</td>' +
               '</tr>';
           }).join('');
         }
@@ -563,17 +578,17 @@
           tbody.innerHTML = '<tr><td colspan="3" class="empty-box">Chưa có đơn hàng theo khu vực trong kỳ.</td></tr>';
         } else {
           var maxRev = Math.max.apply(null, demand.map(function (d) {
-            return metric === 'orders' ? Number(d.orderCount || 0) : Number(d.netRevenueVnd || 0);
+            return metric === 'orders' ? Number(d.totalOrders || 0) : Number(d.netRevenueVnd || 0);
           }).concat([1]));
           tbody.innerHTML = demand.map(function (d) {
-            var val = metric === 'orders' ? Number(d.orderCount || 0) : Number(d.netRevenueVnd || 0);
+            var val = metric === 'orders' ? Number(d.totalOrders || 0) : Number(d.netRevenueVnd || 0);
             var pct = Math.round((val / maxRev) * 100);
             var isSel = selectedGeoProvince === d.provinceName;
             return '<tr class="geo-row' + (isSel ? ' is-selected' : '') + '" data-province="' + escapeHtml(d.provinceName) + '">' +
               '<td><strong>' + escapeHtml(d.provinceName) + '</strong>' +
-              '<div class="text-xs text-soft">' + formatNumber(d.completedCount || 0) + ' hoàn thành · ' + (d.revenueSharePercent || 0) + '%</div>' +
+              '<div class="text-xs text-soft">' + formatNumber(d.completedOrders || 0) + ' hoàn thành · ' + (d.revenueSharePercent || 0) + '%</div>' +
               '<div class="geo-bar-track"><div class="geo-bar-fill" style="width:' + pct + '%"></div></div></td>' +
-              '<td class="text-right">' + formatNumber(d.orderCount || 0) + '</td>' +
+              '<td class="text-right">' + formatNumber(d.totalOrders || 0) + '</td>' +
               '<td class="text-right">' + formatVnd(d.netRevenueVnd || 0) + '</td>' +
               '</tr>';
           }).join('');
@@ -586,14 +601,32 @@
       }
     }
 
-    // Render Leaflet Heatmap + Interactive Markers
+    // Render Leaflet Heatmap + Interactive Markers (Esri World Street Map — free, no API key)
     var mapEl = document.getElementById('dashboard-geo-map');
     if (!mapEl || !window.L) return;
     if (!geoMapInstance) {
       geoMapInstance = window.L.map(mapEl, { scrollWheelZoom: false }).setView([15.8, 106.8], 5);
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap'
-      }).addTo(geoMapInstance);
+      var primaryLayer = window.L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        {
+          maxZoom: 18,
+          attribution: '&copy; Esri &mdash; OpenStreetMap contributors'
+        }
+      );
+      var fallbackUsed = false;
+      primaryLayer.on('tileerror', function () {
+        if (fallbackUsed) return;
+        fallbackUsed = true;
+        geoMapInstance.removeLayer(primaryLayer);
+        window.L.tileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+          {
+            maxZoom: 18,
+            attribution: '&copy; Esri'
+          }
+        ).addTo(geoMapInstance);
+      });
+      primaryLayer.addTo(geoMapInstance);
       geoLayerGroup = window.L.layerGroup().addTo(geoMapInstance);
     }
 
@@ -605,11 +638,11 @@
 
     var heatPoints = [];
     if (metric === 'supply') {
-      var maxS = Math.max.apply(null, supply.map(function (s) { return Number(s.batchCount || 0); }).concat([1]));
+      var maxS = Math.max.apply(null, supply.map(function (s) { return Number(s.activeBatchCount || 0); }).concat([1]));
       supply.forEach(function (s) {
         var coords = resolveProvinceCoords(s.province);
         if (!coords) return;
-        var intensity = Math.max(0.25, Number(s.batchCount || 0) / maxS);
+        var intensity = Math.max(0.25, Number(s.activeBatchCount || 0) / maxS);
         heatPoints.push([coords[0], coords[1], intensity]);
         window.L.circleMarker(coords, {
           radius: 7 + intensity * 12,
@@ -619,18 +652,18 @@
           weight: 2
         }).addTo(geoLayerGroup).bindTooltip(
           '<strong>' + escapeHtml(s.province) + '</strong><br/>' +
-          'Lô hàng: ' + formatNumber(s.batchCount) + '<br/>' +
-          'Tồn khả dụng F: ' + formatNumber(s.availableQty) + ' gói'
+          'Lô hàng: ' + formatNumber(s.activeBatchCount) + '<br/>' +
+          'Tồn khả dụng: ' + formatNumber(s.freeQty) + ' đv'
         );
       });
     } else {
       var maxD = Math.max.apply(null, demand.map(function (d) {
-        return metric === 'orders' ? Number(d.orderCount || 0) : Number(d.netRevenueVnd || 0);
+        return metric === 'orders' ? Number(d.totalOrders || 0) : Number(d.netRevenueVnd || 0);
       }).concat([1]));
       demand.forEach(function (d) {
         var coords = resolveProvinceCoords(d.provinceName);
         if (!coords) return;
-        var rawVal = metric === 'orders' ? Number(d.orderCount || 0) : Number(d.netRevenueVnd || 0);
+        var rawVal = metric === 'orders' ? Number(d.totalOrders || 0) : Number(d.netRevenueVnd || 0);
         var intensity = Math.max(0.25, rawVal / maxD);
         heatPoints.push([coords[0], coords[1], intensity]);
         var isSel = selectedGeoProvince === d.provinceName;
@@ -643,7 +676,7 @@
         }).addTo(geoLayerGroup);
         marker.bindTooltip(
           '<strong>' + escapeHtml(d.provinceName) + '</strong><br/>' +
-          'Tổng đơn: ' + formatNumber(d.orderCount) + ' (Hoàn thành: ' + formatNumber(d.completedCount) + ')<br/>' +
+          'Tổng đơn: ' + formatNumber(d.totalOrders) + ' (Hoàn thành: ' + formatNumber(d.completedOrders) + ')<br/>' +
           'Doanh thu thuần: ' + formatVnd(d.netRevenueVnd) + ' (' + (d.revenueSharePercent || 0) + '%)'
         );
         marker.on('click', function () {
@@ -726,6 +759,21 @@
         loadDashboard();
       });
     }
+    document.querySelectorAll('[data-alert-tab], [data-alert-group]').forEach(function (btn) {
+      if (!btn.hasAttribute('data-alert-target')) return;
+      btn.addEventListener('click', function () {
+        var group = btn.getAttribute('data-alert-group');
+        var targetId = btn.getAttribute('data-alert-target');
+        document.querySelectorAll('[data-alert-group="' + group + '"]').forEach(function (b) {
+          var active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        document.querySelectorAll('[data-alert-panel="' + group + '"]').forEach(function (panel) {
+          panel.hidden = panel.id !== targetId;
+        });
+      });
+    });
     loadDashboard();
   }
 
