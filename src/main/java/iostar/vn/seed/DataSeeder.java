@@ -159,6 +159,7 @@ public class DataSeeder {
 	static class StartupRunner implements ApplicationRunner {
 
 		private final DataSeeder dataSeeder;
+		private final BlogAndPostPurchaseSeeder blogAndPostPurchaseSeeder;
 		private final SystemSettingsService systemSettingsService;
 
 		@org.springframework.beans.factory.annotation.Value("${agritrace.seed.load-enabled:true}")
@@ -171,6 +172,7 @@ public class DataSeeder {
 			if (loadSeedEnabled) {
 				dataSeeder.seedLoadDatasetIfNeeded();
 			}
+			blogAndPostPurchaseSeeder.seedIfEmpty();
 		}
 	}
 
