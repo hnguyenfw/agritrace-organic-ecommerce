@@ -12,6 +12,11 @@ import iostar.vn.catalog.ProductRepository;
 import iostar.vn.catalog.ProductSku;
 import iostar.vn.catalog.ProductSkuRepository;
 import iostar.vn.catalog.ProductStatus;
+import iostar.vn.farm.Farm;
+import iostar.vn.farm.FarmRepository;
+import iostar.vn.inventory.BatchStatus;
+import iostar.vn.inventory.ProductBatch;
+import iostar.vn.inventory.ProductBatchRepository;
 import iostar.vn.order.Order;
 import iostar.vn.order.OrderItem;
 import iostar.vn.order.OrderRepository;
@@ -50,6 +55,10 @@ class DashboardGeoConsistencyTests {
 	private ProductSkuRepository skuRepository;
 	@Autowired
 	private OrderRepository orderRepository;
+	@Autowired
+	private FarmRepository farmRepository;
+	@Autowired
+	private ProductBatchRepository batchRepository;
 	@Autowired
 	private Clock clock;
 
@@ -165,6 +174,50 @@ class DashboardGeoConsistencyTests {
 
 		// Geo-map still returns all provinces (both HCM and HN) for comparison
 		assertThat(fruitGeo.demandByProvince()).hasSize(2);
+	}
+
+	@Test
+	void alertsTotalsReflectFullCountsEvenWhenExceedingDisplayLimit() {
+		String s = UUID.randomUUID().toString().substring(0, 8);
+		LocalDateTime now = LocalDateTime.now(clock);
+		LocalDate today = now.toLocalDate();
+
+		long baselineExpired = dashboardService.getAlerts().expiredUndisposedTotal();
+
+		Category cat = categoryRepository.save(Category.builder()
+				.name("Rau " + s).slug("rau-alert-" + s).active(true).sortOrder(1)
+				.createdAt(now).updatedAt(now).build());
+		Product prod = productRepository.save(Product.builder()
+				.category(cat).name("Cải " + s).slug("cai-alert-" + s)
+				.origin("Đà Lạt").deliveryGroup(DeliveryGroup.FRESH)
+				.status(ProductStatus.ACTIVE).createdAt(now).updatedAt(now).build());
+		ProductSku sku = skuRepository.save(ProductSku.builder()
+				.product(prod).skuCode("CAI-" + s).variantName("500g").unit("gói")
+				.priceVnd(30_000L).weightGrams(500).active(true).createdAt(now).updatedAt(now).build());
+		Farm farm = farmRepository.save(Farm.builder()
+				.code("FRM-AL-" + s).name("Nông trại " + s).province("Lâm Đồng")
+				.active(true).createdAt(now).updatedAt(now).build());
+
+		for (int i = 0; i < 12; i++) {
+			batchRepository.save(ProductBatch.builder()
+					.batchCode("EXP-" + s + "-" + i)
+					.qrToken("QR-" + s + "-" + i)
+					.farm(farm)
+					.sku(sku)
+					.harvestDate(today.minusDays(10))
+					.expiryDate(today.minusDays(2))
+					.receivedQty(10)
+					.onHandQty(5)
+					.status(BatchStatus.EXPIRED)
+					.createdAt(now)
+					.updatedAt(now)
+					.build());
+		}
+		batchRepository.flush();
+
+		DashboardDtos.AlertsDto alerts = dashboardService.getAlerts();
+		assertThat(alerts.expiredUndisposed()).hasSize(10);
+		assertThat(alerts.expiredUndisposedTotal()).isEqualTo(baselineExpired + 12);
 	}
 
 	private Order buildOrder(

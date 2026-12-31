@@ -288,6 +288,46 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
 			Pageable pageable
 	);
 
+	@Query("""
+			SELECT COUNT(b.id)
+			FROM ProductBatch b
+			JOIN b.sku s
+			JOIN s.product p
+			WHERE b.status NOT IN (:disposed, :recalled)
+			  AND b.onHandQty > 0
+			  AND b.expiryDate >= :today
+			  AND ((p.deliveryGroup = :fresh AND b.expiryDate <= :freshCutoff)
+			    OR (p.deliveryGroup <> :fresh AND b.expiryDate <= :standardCutoff))
+			  AND NOT EXISTS (
+			      SELECT c.id FROM FlashSaleCampaign c
+			      WHERE c.batch = b
+			        AND c.active = true
+			        AND c.endAt >= :now
+			  )
+			""")
+	long countNearExpiryWithoutActiveFlashSale(
+			@Param("disposed") BatchStatus disposed,
+			@Param("recalled") BatchStatus recalled,
+			@Param("fresh") DeliveryGroup fresh,
+			@Param("today") LocalDate today,
+			@Param("freshCutoff") LocalDate freshCutoff,
+			@Param("standardCutoff") LocalDate standardCutoff,
+			@Param("now") LocalDateTime now
+	);
+
+	@Query("""
+			SELECT COUNT(b.id)
+			FROM ProductBatch b
+			WHERE b.status NOT IN (:disposed, :recalled)
+			  AND b.onHandQty > 0
+			  AND b.expiryDate < :today
+			""")
+	long countExpiredUndisposed(
+			@Param("disposed") BatchStatus disposed,
+			@Param("recalled") BatchStatus recalled,
+			@Param("today") LocalDate today
+	);
+
 	long countByStatus(BatchStatus status);
 
 	@Query("""

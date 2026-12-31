@@ -469,10 +469,15 @@
       'Không có yêu cầu hoàn tiền đang chờ.'
     );
 
-    setText('alert-expired-count', formatNumber(expiredList.length));
-    setText('alert-near-count', formatNumber(nearList.length));
-    setText('alert-vnpay-count', formatNumber(vnpayList.length));
-    setText('alert-refund-count', formatNumber(refundList.length));
+    var expiredTotal = typeof data.expiredUndisposedTotal === 'number' ? data.expiredUndisposedTotal : expiredList.length;
+    var nearTotal = typeof data.nearExpiryWithoutFlashSaleTotal === 'number' ? data.nearExpiryWithoutFlashSaleTotal : nearList.length;
+    var vnpayTotal = typeof data.vnpayNeedsReconciliationTotal === 'number' ? data.vnpayNeedsReconciliationTotal : vnpayList.length;
+    var refundTotal = typeof data.refundPendingTotal === 'number' ? data.refundPendingTotal : refundList.length;
+
+    setText('alert-expired-count', formatNumber(expiredTotal));
+    setText('alert-near-count', formatNumber(nearTotal));
+    setText('alert-vnpay-count', formatNumber(vnpayTotal));
+    setText('alert-refund-count', formatNumber(refundTotal));
   }
 
   // ---- Geo-map Heatmap & Cross-filtering ----
@@ -642,13 +647,17 @@
       supply.forEach(function (s) {
         var coords = resolveProvinceCoords(s.province);
         if (!coords) return;
-        var intensity = Math.max(0.25, Number(s.activeBatchCount || 0) / maxS);
-        heatPoints.push([coords[0], coords[1], intensity]);
+        var batchVal = Number(s.activeBatchCount || 0);
+        var hasValue = batchVal > 0;
+        var intensity = hasValue ? Math.max(0.25, batchVal / maxS) : 0;
+        if (hasValue) {
+          heatPoints.push([coords[0], coords[1], intensity]);
+        }
         window.L.circleMarker(coords, {
-          radius: 7 + intensity * 12,
-          color: '#15803d',
-          fillColor: '#22c55e',
-          fillOpacity: 0.65,
+          radius: hasValue ? (7 + intensity * 12) : 6,
+          color: hasValue ? '#15803d' : '#94a3b8',
+          fillColor: hasValue ? '#22c55e' : '#cbd5e1',
+          fillOpacity: hasValue ? 0.65 : 0.45,
           weight: 2
         }).addTo(geoLayerGroup).bindTooltip(
           '<strong>' + escapeHtml(s.province) + '</strong><br/>' +
@@ -664,14 +673,17 @@
         var coords = resolveProvinceCoords(d.provinceName);
         if (!coords) return;
         var rawVal = metric === 'orders' ? Number(d.totalOrders || 0) : Number(d.netRevenueVnd || 0);
-        var intensity = Math.max(0.25, rawVal / maxD);
-        heatPoints.push([coords[0], coords[1], intensity]);
+        var hasValue = rawVal > 0;
+        var intensity = hasValue ? Math.max(0.25, rawVal / maxD) : 0;
+        if (hasValue) {
+          heatPoints.push([coords[0], coords[1], intensity]);
+        }
         var isSel = selectedGeoProvince === d.provinceName;
         var marker = window.L.circleMarker(coords, {
-          radius: 8 + intensity * 14,
-          color: isSel ? '#b91c1c' : '#174b3b',
-          fillColor: isSel ? '#ef4444' : '#16a34a',
-          fillOpacity: 0.7,
+          radius: hasValue ? (8 + intensity * 14) : 6,
+          color: isSel ? '#b91c1c' : (hasValue ? '#174b3b' : '#94a3b8'),
+          fillColor: isSel ? '#ef4444' : (hasValue ? '#16a34a' : '#cbd5e1'),
+          fillOpacity: hasValue ? 0.7 : 0.45,
           weight: isSel ? 3 : 2
         }).addTo(geoLayerGroup);
         marker.bindTooltip(

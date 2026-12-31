@@ -43,8 +43,29 @@ public final class DashboardDtos {
 			List<BatchAlertItem> nearExpiryWithoutFlashSale,
 			List<BatchAlertItem> expiredUndisposed,
 			List<PaymentAlertItem> vnpayNeedsReconciliation,
-			List<PaymentAlertItem> refundPending
+			List<PaymentAlertItem> refundPending,
+			long nearExpiryWithoutFlashSaleTotal,
+			long expiredUndisposedTotal,
+			long vnpayNeedsReconciliationTotal,
+			long refundPendingTotal
 	) {
+		public AlertsDto(
+				List<BatchAlertItem> nearExpiryWithoutFlashSale,
+				List<BatchAlertItem> expiredUndisposed,
+				List<PaymentAlertItem> vnpayNeedsReconciliation,
+				List<PaymentAlertItem> refundPending
+		) {
+			this(
+					nearExpiryWithoutFlashSale,
+					expiredUndisposed,
+					vnpayNeedsReconciliation,
+					refundPending,
+					nearExpiryWithoutFlashSale == null ? 0 : nearExpiryWithoutFlashSale.size(),
+					expiredUndisposed == null ? 0 : expiredUndisposed.size(),
+					vnpayNeedsReconciliation == null ? 0 : vnpayNeedsReconciliation.size(),
+					refundPending == null ? 0 : refundPending.size()
+			);
+		}
 	}
 
 	public record BatchAlertItem(

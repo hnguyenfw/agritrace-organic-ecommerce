@@ -338,11 +338,32 @@ public class AdminDashboardService {
 				.map(AdminDashboardService::toPaymentAlertItem)
 				.toList();
 
+		long nearExpiryTotal = productBatchRepository.countNearExpiryWithoutActiveFlashSale(
+				BatchStatus.DISPOSED,
+				BatchStatus.RECALLED,
+				DeliveryGroup.FRESH,
+				today,
+				cutoffs.freshCutoff(),
+				cutoffs.standardCutoff(),
+				now);
+
+		long expiredTotal = productBatchRepository.countExpiredUndisposed(
+				BatchStatus.DISPOSED,
+				BatchStatus.RECALLED,
+				today);
+
+		long vnpayTotal = paymentTransactionRepository.countByStatus(PaymentTransactionStatus.NEEDS_RECONCILIATION);
+		long refundTotal = paymentTransactionRepository.countByStatus(PaymentTransactionStatus.REFUND_PENDING);
+
 		return new DashboardDtos.AlertsDto(
 				nearExpiryWithoutFs,
 				expiredUndisposed,
 				needsReconciliation,
-				refundPending);
+				refundPending,
+				nearExpiryTotal,
+				expiredTotal,
+				vnpayTotal,
+				refundTotal);
 	}
 
 	@Transactional(readOnly = true)
