@@ -3,6 +3,9 @@ package iostar.vn.seed;
 import iostar.vn.analytics.AnalyticsEvent;
 import iostar.vn.analytics.AnalyticsEventRepository;
 import iostar.vn.analytics.AnalyticsEventType;
+import iostar.vn.blog.BlogPost;
+import iostar.vn.blog.BlogPostRepository;
+import iostar.vn.blog.BlogPostStatus;
 import iostar.vn.catalog.Product;
 import iostar.vn.catalog.ProductRepository;
 import iostar.vn.order.Order;
@@ -41,6 +44,7 @@ public class AnalyticsDataSeeder {
 	private final AnalyticsEventRepository eventRepository;
 	private final OrderRepository orderRepository;
 	private final ProductRepository productRepository;
+	private final BlogPostRepository blogPostRepository;
 
 	@Transactional
 	public void seedIfEmpty() {
@@ -56,6 +60,10 @@ public class AnalyticsDataSeeder {
 		}
 
 		List<Product> products = productRepository.findAll();
+		List<String> blogPaths = blogPostRepository.findAll().stream()
+				.filter(p -> p.getStatus() == BlogPostStatus.PUBLISHED && p.getSlug() != null && !p.getSlug().isBlank())
+				.map(p -> "/blog/" + p.getSlug())
+				.toList();
 		Random rng = new Random(20261231L);
 		List<AnalyticsEvent> batch = new ArrayList<>(simulatedOrders.size() * 8);
 
@@ -67,8 +75,15 @@ public class AnalyticsDataSeeder {
 			Long productId = products.isEmpty() ? null : products.get(rng.nextInt(products.size())).getId();
 
 			LocalDateTime baseTime = order.getCreatedAt();
+			String entryPath = ("blog".equals(ch[0]) && !blogPaths.isEmpty())
+					? pickWeightedBlogPath(blogPaths, rng)
+					: "/";
 			batch.add(buildEvent(AnalyticsEventType.PAGE_VIEW, sessionId, userId, null, null,
-					"/", ch, device, baseTime.minusMinutes(25)));
+					entryPath, ch, device, baseTime.minusMinutes(25)));
+			if (!"blog".equals(ch[0]) && !blogPaths.isEmpty() && rng.nextInt(100) < 12) {
+				batch.add(buildEvent(AnalyticsEventType.PAGE_VIEW, sessionId, userId, null, null,
+						pickWeightedBlogPath(blogPaths, rng), ch, device, baseTime.minusMinutes(21)));
+			}
 			batch.add(buildEvent(AnalyticsEventType.PRODUCT_VIEW, sessionId, userId, productId, null,
 					"/san-pham", ch, device, baseTime.minusMinutes(18)));
 			batch.add(buildEvent(AnalyticsEventType.ADD_TO_CART, sessionId, userId, productId, null,
@@ -91,7 +106,10 @@ public class AnalyticsDataSeeder {
 				LocalDateTime t = baseTime.minusHours(1L + k * 2L);
 				Long bProdId = products.isEmpty() ? null : products.get(rng.nextInt(products.size())).getId();
 
-				batch.add(buildEvent(AnalyticsEventType.PAGE_VIEW, bSid, null, null, null, "/", bCh, bDev, t));
+				String bEntryPath = ("blog".equals(bCh[0]) && !blogPaths.isEmpty())
+						? pickWeightedBlogPath(blogPaths, rng)
+						: "/";
+				batch.add(buildEvent(AnalyticsEventType.PAGE_VIEW, bSid, null, null, null, bEntryPath, bCh, bDev, t));
 				int depth = rng.nextInt(100);
 				if (depth < 65) {
 					batch.add(buildEvent(AnalyticsEventType.PRODUCT_VIEW, bSid, null, bProdId, null,
@@ -136,6 +154,23 @@ public class AnalyticsDataSeeder {
 			return CHANNELS[3]; // zalo / social
 		}
 		return CHANNELS[4]; // blog / referral
+	}
+
+	private static String pickWeightedBlogPath(List<String> blogPaths, Random rng) {
+		if (blogPaths.size() == 1) {
+			return blogPaths.get(0);
+		}
+		int roll = rng.nextInt(100);
+		if (roll < 35) {
+			return blogPaths.get(0);
+		}
+		if (roll < 62 && blogPaths.size() > 1) {
+			return blogPaths.get(1);
+		}
+		if (roll < 80 && blogPaths.size() > 2) {
+			return blogPaths.get(2);
+		}
+		return blogPaths.get(rng.nextInt(blogPaths.size()));
 	}
 
 	private static AnalyticsEvent buildEvent(

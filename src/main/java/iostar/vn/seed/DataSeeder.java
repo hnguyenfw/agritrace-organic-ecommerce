@@ -1541,7 +1541,7 @@ public class DataSeeder {
 	}
 
 	private void seedLoadAuditLogs(User admin, LocalDateTime now) {
-		List<AuditLog> entries = List.of(
+		List<AuditLog> entries = new ArrayList<>(List.of(
 				AuditLog.builder().actorUserId(admin.getId()).actorEmail(admin.getEmail())
 						.module("INVENTORY").action("BATCH_RECALL_ACTIVATED").targetRef("AT-CC-REC-001")
 						.severity(AuditSeverity.CRITICAL).details("Kích hoạt thu hồi lô cà chua bi do lệch độ ẩm kho mát")
@@ -1582,7 +1582,36 @@ public class DataSeeder {
 						.module("CATALOG").action("BULK_IMPORT_VALIDATED").targetRef("LOAD-88-PRODUCTS")
 						.severity(AuditSeverity.INFO).details("Đồng bộ 88 sản phẩm nông sản sạch cùng 220 lô truy xuất")
 						.createdAt(now.minusDays(2)).build()
-		);
+		));
+
+		String[][] extraTemplates = {
+				{"PAYMENT", "VNPAY_SIGNATURE_INVALID", "CRITICAL", "Từ chối callback VNPay do sai chữ ký HMAC-SHA512"},
+				{"PAYMENT", "PAYMENT_AMOUNT_MISMATCH", "CRITICAL", "Số tiền callback VNPay không khớp tổng đơn hàng đã chốt"},
+				{"SECURITY", "FAILED_LOGIN_THRESHOLD", "WARNING", "Phát hiện 5 lần đăng nhập thất bại trong 5 phút"},
+				{"QR", "ABNORMAL_QR_ACCESS", "WARNING", "Cảnh báo truy cập bất thường 20+ lượt cùng mã QR trong 1 phút"},
+				{"ORDER", "ORDER_CANCEL_SPIKE", "WARNING", "Tài khoản khách hàng hủy từ 3 đơn trong 24 giờ"},
+				{"ORDER", "FEFO_HANDOVER_VERIFIED", "INFO", "Kiểm tra hạn giao BR-175 và xuất kho FEFO thành công"},
+				{"INVENTORY", "NEAR_EXPIRY_ALERT_TRIGGERED", "INFO", "Ghi nhận lô cận hạn đủ điều kiện mở Flash Sale cuối ngày"},
+				{"AUTH", "PASSWORD_RESET_REQUESTED", "INFO", "Gửi liên kết đặt lại mật khẩu dùng một lần (15 phút)"},
+				{"SECURITY", "ACCESS_DENIED_ADMIN_API", "WARNING", "Từ chối truy cập trái phép API quản trị từ tài khoản thường"},
+				{"PAYMENT", "VNPAY_QUERYDR_VERIFIED", "INFO", "Đối soát QueryDR VNPay thành công và cập nhật trạng thái đơn"}
+		};
+		Random rng = new Random(20270101L);
+		for (int i = 1; i <= 35; i++) {
+			String[] tpl = extraTemplates[i % extraTemplates.length];
+			int daysAgo = (i <= 24) ? rng.nextInt(28) + 1 : (30 + rng.nextInt(120));
+			entries.add(AuditLog.builder()
+					.actorUserId(admin.getId())
+					.actorEmail(admin.getEmail())
+					.module(tpl[0])
+					.action(tpl[1])
+					.targetRef(tpl[0] + "-EVT-" + String.format("%03d", i))
+					.severity(AuditSeverity.valueOf(tpl[2]))
+					.details(tpl[3])
+					.createdAt(now.minusDays(daysAgo).minusHours(rng.nextInt(12)))
+					.build());
+		}
+
 		auditLogRepository.saveAll(entries);
 	}
 

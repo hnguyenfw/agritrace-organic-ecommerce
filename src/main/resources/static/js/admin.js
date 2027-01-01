@@ -1058,6 +1058,192 @@
     }
   }
 
+  var lifecycleGaugeChart = null;
+  var monitoringBarChart = null;
+
+  function renderLifecycle(data) {
+    var d = data || {};
+    var batches = d.batchLifecycle || [];
+    var safeQty = 0;
+    var nearQty = 0;
+    var expQty = 0;
+    batches.forEach(function (b) {
+      if (b.status === 'SAFE') safeQty += Number(b.onHandQty || 0);
+      else if (b.status === 'NEAR_EXPIRY') nearQty += Number(b.onHandQty || 0);
+      else if (b.status === 'EXPIRED') expQty += Number(b.onHandQty || 0);
+    });
+    var totalQty = safeQty + nearQty + expQty;
+    var safePct = totalQty > 0 ? Math.round((safeQty / totalQty) * 100) : 0;
+
+    setText('lifecycle-gauge-pct', totalQty > 0 ? (safePct + '%') : '—');
+    setText('lifecycle-safe-badge', totalQty > 0 ? (safePct + '% SAFE') : 'Không đủ dữ liệu');
+    setText(
+      'lifecycle-gauge-meta',
+      'SAFE: ' + formatNumber(safeQty) + ' gói · Cận hạn: ' + formatNumber(nearQty) +
+      ' gói · Hết hạn: ' + formatNumber(expQty) + ' gói'
+    );
+
+    var gaugeCanvas = document.getElementById('dashboard-lifecycle-gauge');
+    if (gaugeCanvas && window.Chart) {
+      if (lifecycleGaugeChart) lifecycleGaugeChart.destroy();
+      lifecycleGaugeChart = new window.Chart(gaugeCanvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: ['An toàn (SAFE)', 'Cận hạn (NEAR_EXPIRY)', 'Hết hạn (EXPIRED)'],
+          datasets: [{
+            data: totalQty > 0 ? [safeQty, nearQty, expQty] : [1, 0, 0],
+            backgroundColor: totalQty > 0 ? ['#16a34a', '#f59e0b', '#dc2626'] : ['#e2e8f0', '#e2e8f0', '#e2e8f0'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          rotation: -90,
+          circumference: 180,
+          cutout: '74%',
+          plugins: {
+            legend: { display: false },
+            tooltip: { enabled: totalQty > 0 }
+          }
+        }
+      });
+    }
+
+    var aging = d.expiryAgingBuckets || {};
+    var bulletList = document.getElementById('lifecycle-bullet-list');
+    if (bulletList) {
+      var rows = [
+        { key: 'EXPIRED_LE_0', label: '≤ 0 ngày (Đã hết hạn)', color: '#dc2626', targetPct: 5 },
+        { key: 'DAYS_1_2', label: '1–2 ngày (Cận hạn khẩn)', color: '#ea580c', targetPct: 15 },
+        { key: 'DAYS_3_7', label: '3–7 ngày (Cận hạn theo dõi)', color: '#f59e0b', targetPct: 30 },
+        { key: 'DAYS_GT_7', label: '> 7 ngày (An toàn)', color: '#16a34a', targetPct: 75 }
+      ];
+      var totalBatches = rows.reduce(function (acc, r) { return acc + Number(aging[r.key] || 0); }, 0);
+      if (totalBatches <= 0) {
+        bulletList.innerHTML = '<div class="empty-box">Chưa có lô hàng đang tồn kho.</div>';
+      } else {
+        bulletList.innerHTML = rows.map(function (r) {
+          var val = Number(aging[r.key] || 0);
+          var pct = Math.round((val / totalBatches) * 100);
+          return '<div class="dash-v2-bullet-item">' +
+            '<div class="dash-v2-bullet-head"><span>' + escapeHtml(r.label) + '</span><span>' +
+            formatNumber(val) + ' lô (' + pct + '%)</span></div>' +
+            '<div class="dash-v2-bullet-track" title="Mục tiêu ngưỡng: ' + r.targetPct + '%">' +
+            '<div class="dash-v2-bullet-range" style="width:100%"></div>' +
+            '<div class="dash-v2-bullet-bar" style="width:' + pct + '%;background:' + r.color + '"></div>' +
+            '<div class="dash-v2-bullet-target" style="left:' + r.targetPct + '%"></div>' +
+            '</div>' +
+            '</div>';
+        }).join('');
+      }
+    }
+  }
+
+  function renderBlogAnalytics(data) {
+    var d = data || {};
+    setText('blog-kpi-posts', formatNumber(d.publishedPosts || 0) + '/' + formatNumber(d.totalPosts || 0));
+    setText('blog-kpi-views', formatNumber(d.totalViews || 0));
+    setText('blog-kpi-orders', formatNumber(d.attributedOrders || 0));
+    setText('blog-kpi-rev', formatVnd(d.attributedRevenueVnd || 0));
+
+    var tbody = document.getElementById('blog-top-posts-tbody');
+    if (!tbody) return;
+    var posts = d.topPosts || [];
+    if (!posts.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-box">Chưa có dữ liệu bài viết Blog SEO trong kỳ.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = posts.map(function (p) {
+      var views = Number(p.views || 0);
+      var orders = Number(p.attributedOrders || 0);
+      var cr = views > 0 ? ((orders / views) * 100).toFixed(1) + '%' : '0.0%';
+      return '<tr>' +
+        '<td><a href="/blog/' + escapeHtml(p.slug || '') + '" target="_blank" style="font-weight:700;color:#174b3b;text-decoration:none">' +
+        escapeHtml(p.title || 'Bài viết') + '</a></td>' +
+        '<td class="text-right">' + formatNumber(views) + '</td>' +
+        '<td class="text-right">' + formatNumber(orders) + '</td>' +
+        '<td class="text-right">' + cr + '</td>' +
+        '<td class="text-right"><strong>' + formatVnd(p.attributedRevenueVnd || 0) + '</strong></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function renderMonitoring(data) {
+    var d = data || {};
+    setText('mon-total-events', formatNumber(d.totalAuditEvents || 0));
+    setText('mon-critical-count', formatNumber(d.criticalCount || 0));
+    setText('mon-warn-count', formatNumber(d.warnCount || 0));
+    var queues = Number(d.reconciliationQueueCount || 0) + Number(d.refundPendingCount || 0) + Number(d.recalledBatchCount || 0);
+    setText('mon-queue-count', formatNumber(queues));
+
+    var canvas = document.getElementById('dashboard-monitoring-chart');
+    var modMap = d.eventsByModule || {};
+    var modLabels = Object.keys(modMap);
+    var modValues = modLabels.map(function (k) { return Number(modMap[k] || 0); });
+
+    if (canvas && window.Chart) {
+      if (monitoringBarChart) monitoringBarChart.destroy();
+      monitoringBarChart = new window.Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: modLabels.length ? modLabels : ['Chưa có dữ liệu'],
+          datasets: [{
+            label: 'Số sự kiện',
+            data: modValues.length ? modValues : [0],
+            backgroundColor: '#1f6f54',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+    }
+
+    var tbody = document.getElementById('mon-logs-tbody');
+    if (!tbody) return;
+    var logs = d.recentLogs || [];
+    if (!logs.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty-box">Không có sự kiện bảo mật phù hợp bộ lọc.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = logs.slice(0, 12).map(function (log) {
+      var sevClass = log.severity === 'CRITICAL'
+        ? 'badge-danger'
+        : (log.severity === 'WARNING' ? 'badge-warn' : 'badge-neutral');
+      var timeStr = (log.createdAt || '').replace('T', ' ').slice(5, 16);
+      return '<tr>' +
+        '<td class="font-mono text-xs">' + escapeHtml(timeStr) + '</td>' +
+        '<td><span class="badge ' + sevClass + '">' + escapeHtml(log.severity || 'INFO') + '</span></td>' +
+        '<td class="text-xs"><strong>' + escapeHtml(log.module || '') + '</strong> · ' + escapeHtml(log.action || '') + '</td>' +
+        '<td class="text-xs text-soft">' + escapeHtml(log.details || log.targetRef || '—') + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  async function loadMonitoring() {
+    var root = document.getElementById('dashboard-app');
+    if (!root) return;
+    var fromEl = document.getElementById('dash-from');
+    var toEl = document.getElementById('dash-to');
+    var sevEl = document.getElementById('mon-severity-filter');
+    var params = new URLSearchParams();
+    if (fromEl && fromEl.value) params.set('from', fromEl.value);
+    if (toEl && toEl.value) params.set('to', toEl.value);
+    if (sevEl && sevEl.value) params.set('severity', sevEl.value);
+    params.set('limit', '12');
+    try {
+      var data = await apiFetchJson('/api/admin/dashboard/monitoring?' + params.toString());
+      renderMonitoring(data || {});
+    } catch (err) {
+      console.warn('Monitoring load failed:', err);
+    }
+  }
+
   async function loadDashboard() {
     var root = document.getElementById('dashboard-app');
     if (!root) return;
@@ -1085,17 +1271,22 @@
         apiFetchJson('/api/admin/dashboard/summary?' + filteredParams.toString()),
         apiFetchJson('/api/admin/dashboard/charts?' + chartParams.toString()),
         apiFetchJson('/api/admin/dashboard/alerts'),
-        apiFetchJson('/api/admin/dashboard/geography?' + params.toString())
+        apiFetchJson('/api/admin/dashboard/geography?' + params.toString()),
+        apiFetchJson('/api/admin/dashboard/lifecycle?' + params.toString()),
+        apiFetchJson('/api/admin/dashboard/blog?' + params.toString())
       ]);
       renderSummary(results[0] || {});
       renderCharts(results[1] || {});
       renderAlerts(results[2] || {});
       renderGeography(results[3] || {});
+      renderLifecycle(results[4] || {});
+      renderBlogAnalytics(results[5] || {});
     } catch (err) {
       showToast(err.message || 'Không thể tải dữ liệu Dashboard');
       renderComboFallback([], [], []);
     }
     loadMarketingAnalytics();
+    loadMonitoring();
   }
 
   function initDashboard() {
@@ -1130,6 +1321,10 @@
     var mktScopeSelect = document.getElementById('mkt-data-scope');
     if (mktScopeSelect) {
       mktScopeSelect.addEventListener('change', loadMarketingAnalytics);
+    }
+    var monSevSelect = document.getElementById('mon-severity-filter');
+    if (monSevSelect) {
+      monSevSelect.addEventListener('change', loadMonitoring);
     }
     document.querySelectorAll('[data-mkt-metric]').forEach(function (btn) {
       btn.addEventListener('click', function () {

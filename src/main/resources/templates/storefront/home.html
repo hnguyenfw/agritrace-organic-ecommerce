@@ -220,8 +220,8 @@
                  th:replace="~{fragments/icons :: leaf(32)}"></svg>
             <div class="at-product-badges">
               <span class="at-badge"
-                    th:classappend="${post.postType.name() == 'RECIPE' ? ' at-badge--recipe' : ' at-badge--article'}"
-                    th:text="${post.postType.name() == 'RECIPE' ? 'Công thức' : 'Bài viết'}">Bài viết</span>
+                    th:classappend="${post.postType == 'RECIPE' ? ' at-badge--recipe' : ' at-badge--article'}"
+                    th:text="${post.postType == 'RECIPE' ? 'Công thức' : 'Bài viết'}">Bài viết</span>
             </div>
           </a>
           <div class="at-blog-body">

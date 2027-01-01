@@ -146,6 +146,39 @@
         <div class="dash-v2-legend-list" id="batch-status-legend"></div>
       </div>
     </div>
+
+    <!-- Lifecycle Gauge & Expiry Aging Bullet Chart -->
+    <div class="dash-v2-mkt-grid">
+      <div class="card card-pad dash-v2-mkt-card">
+        <div class="dash-v2-mkt-card-head">
+          <div>
+            <h3 class="card-title">Gauge an toàn vòng đời tồn kho</h3>
+            <div class="dash-v2-mkt-card-sub">Tỷ trọng gói khả dụng SAFE so với cận hạn &amp; hết hạn</div>
+          </div>
+          <span class="badge badge-safe font-mono" id="lifecycle-safe-badge">—%</span>
+        </div>
+        <div class="dash-v2-gauge-wrap">
+          <canvas id="dashboard-lifecycle-gauge" aria-label="Gauge vòng đời tồn kho" role="img"></canvas>
+          <div class="dash-v2-gauge-center">
+            <strong id="lifecycle-gauge-pct">—%</strong>
+            <span>Tồn SAFE / Tổng</span>
+          </div>
+        </div>
+        <div class="dash-v2-gauge-foot" id="lifecycle-gauge-meta">Đang tải vòng đời tồn kho...</div>
+      </div>
+
+      <div class="card card-pad dash-v2-mkt-card">
+        <div class="dash-v2-mkt-card-head">
+          <div>
+            <h3 class="card-title">Bullet Chart: Phân tầng hạn sử dụng (Aging)</h3>
+            <div class="dash-v2-mkt-card-sub">Số lô hàng theo ngưỡng ngày còn lại so với mốc mục tiêu</div>
+          </div>
+        </div>
+        <div id="lifecycle-bullet-list" class="dash-v2-bullet-list">
+          <div class="empty-box">Đang tải dữ liệu phân tầng hạn dùng...</div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- GROUP 3: Phân tích Marketing -->
@@ -238,6 +271,38 @@
         </table>
       </div>
     </div>
+
+    <!-- Blog SEO Attribution Card -->
+    <div class="card card-pad" id="dashboard-blog-section">
+      <div class="dash-v2-mkt-card-head" style="margin-bottom:14px">
+        <div>
+          <h3 class="card-title">Hiệu quả bài viết Blog SEO mang lại đơn hàng</h3>
+          <div class="dash-v2-mkt-card-sub">Đo lường lượt xem bài công thức/bài viết và đơn hàng hoàn thành quy chiếu</div>
+        </div>
+        <div class="dash-v2-blog-kpis" id="blog-summary-kpis">
+          <span class="badge badge-neutral">Bài viết: <strong id="blog-kpi-posts">0</strong></span>
+          <span class="badge badge-info">Lượt xem: <strong id="blog-kpi-views">0</strong></span>
+          <span class="badge badge-safe">Đơn từ Blog: <strong id="blog-kpi-orders">0</strong></span>
+          <span class="badge badge-near">Doanh thu: <strong id="blog-kpi-rev">0đ</strong></span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table dash-v2-mkt-table">
+          <thead>
+            <tr>
+              <th>Bài viết SEO / Công thức</th>
+              <th class="text-right">Lượt xem</th>
+              <th class="text-right">Đơn hàng quy chiếu</th>
+              <th class="text-right">Tỷ lệ ra đơn</th>
+              <th class="text-right">Doanh thu thuần</th>
+            </tr>
+          </thead>
+          <tbody id="blog-top-posts-tbody">
+            <tr><td colspan="5" class="empty-box">Đang tải hiệu quả bài viết Blog SEO...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <!-- GROUP 4: Cảnh báo cần xử lý -->
@@ -294,6 +359,84 @@
         </div>
         <div class="dash-v2-alert-foot">
           <a th:href="@{/admin/doi-soat}" class="kpi-drill">Xem tất cả →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GROUP 5: Giám sát an toàn vận hành -->
+  <div class="dash-v2-section" id="dashboard-monitoring-section">
+    <div class="dash-v2-mkt-head">
+      <div>
+        <h2 class="dash-v2-section-title" style="margin:0">Giám sát an toàn vận hành &amp; Nhật ký bảo mật</h2>
+        <div class="dash-v2-mkt-sub">Theo dõi sự kiện bất thường, sai lệch thanh toán VNPay và nhật ký Audit Log</div>
+      </div>
+      <div class="dash-v2-mkt-filters">
+        <div class="dash-v2-mkt-filter-item">
+          <label for="mon-severity-filter">Mức độ cảnh báo</label>
+          <select id="mon-severity-filter" class="select">
+            <option value="">Tất cả mức độ</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="WARNING">WARNING</option>
+            <option value="INFO">INFO</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-v2-mon-kpis">
+      <div class="card card-pad">
+        <div class="text-xs text-soft">Tổng sự kiện Audit</div>
+        <div class="dash-v2-kpi-value" id="mon-total-events" style="margin-top:4px">0</div>
+      </div>
+      <div class="card card-pad">
+        <div class="text-xs" style="color:#b91c1c;font-weight:700">Sự kiện CRITICAL</div>
+        <div class="dash-v2-kpi-value" id="mon-critical-count" style="margin-top:4px;color:#b91c1c">0</div>
+      </div>
+      <div class="card card-pad">
+        <div class="text-xs" style="color:#b45309;font-weight:700">Sự kiện WARNING</div>
+        <div class="dash-v2-kpi-value" id="mon-warn-count" style="margin-top:4px;color:#b45309">0</div>
+      </div>
+      <div class="card card-pad">
+        <div class="text-xs text-soft">Cần đối soát / Thu hồi</div>
+        <div class="dash-v2-kpi-value" id="mon-queue-count" style="margin-top:4px">0</div>
+      </div>
+    </div>
+
+    <div class="dash-v2-mkt-grid">
+      <div class="card card-pad dash-v2-mkt-card">
+        <div class="dash-v2-mkt-card-head">
+          <div>
+            <h3 class="card-title">Phân bố sự kiện theo Module</h3>
+            <div class="dash-v2-mkt-card-sub">Auth, Payment, Order, Inventory, QR...</div>
+          </div>
+        </div>
+        <div class="dash-v2-mkt-bar-wrap">
+          <canvas id="dashboard-monitoring-chart" aria-label="Biểu đồ giám sát sự kiện bảo mật" role="img"></canvas>
+        </div>
+      </div>
+
+      <div class="card card-pad dash-v2-mkt-card">
+        <div class="dash-v2-mkt-card-head">
+          <div>
+            <h3 class="card-title">Nhật ký an toàn vận hành gần đây</h3>
+            <div class="dash-v2-mkt-card-sub">Cập nhật theo bộ lọc ngày &amp; mức độ</div>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:260px;overflow-y:auto">
+          <table class="table dash-v2-mkt-table">
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Mức độ</th>
+                <th>Module / Hành động</th>
+                <th>Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody id="mon-logs-tbody">
+              <tr><td colspan="4" class="empty-box">Đang tải nhật ký bảo mật...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

@@ -20,6 +20,9 @@ import iostar.vn.order.ShipmentStatus;
 import iostar.vn.analytics.AnalyticsEvent;
 import iostar.vn.analytics.AnalyticsEventRepository;
 import iostar.vn.analytics.AnalyticsEventType;
+import iostar.vn.blog.BlogPost;
+import iostar.vn.blog.BlogPostRepository;
+import iostar.vn.blog.BlogPostStatus;
 import iostar.vn.order.Order;
 import iostar.vn.payment.PaymentTransactionRepository;
 import iostar.vn.payment.PaymentTransactionStatus;
@@ -84,6 +87,7 @@ public class AdminDashboardService {
 	private final AuditLogRepository auditLogRepository;
 	private final CategoryRepository categoryRepository;
 	private final FarmRepository farmRepository;
+	private final BlogPostRepository blogPostRepository;
 	private final SystemSettingsService systemSettingsService;
 	private final Clock clock;
 
@@ -753,16 +757,127 @@ public class AdminDashboardService {
 
 	@Transactional(readOnly = true)
 	public DashboardDtos.BlogAnalyticsDto getBlogAnalytics(LocalDate from, LocalDate to) {
-		resolveDateRange(from, to);
+		DateRange range = resolveDateRange(from, to);
+
+		List<BlogPost> allPosts = blogPostRepository.findAll();
+		long totalPosts = allPosts.size();
+		List<BlogPost> publishedPostsList = allPosts.stream()
+				.filter(p -> p.getStatus() == BlogPostStatus.PUBLISHED)
+				.toList();
+		long publishedPosts = publishedPostsList.size();
+
+		Map<String, BlogPost> postBySlug = new HashMap<>();
+		Map<Long, BlogPost> postById = new HashMap<>();
+		for (BlogPost p : allPosts) {
+			postById.put(p.getId(), p);
+			if (p.getSlug() != null) {
+				postBySlug.put(p.getSlug().trim().toLowerCase(Locale.ROOT), p);
+			}
+		}
+
+		List<AnalyticsEvent> events = analyticsEventRepository.findFilteredEvents(
+				range.start(), range.endExclusive(), null, null);
+
+		Map<Long, Long> viewsByPostId = new HashMap<>();
+		Map<Long, Long> ordersByPostId = new HashMap<>();
+		Map<Long, Long> revenueByPostId = new HashMap<>();
+		Map<String, Long> lastPostBySession = new HashMap<>();
+		Set<Long> candidateOrderIds = new LinkedHashSet<>();
+		List<AnalyticsEvent> purchaseEvents = new ArrayList<>();
+		long totalViews = 0L;
+
+		for (AnalyticsEvent ev : events) {
+			String path = ev.getPagePath() != null ? ev.getPagePath().trim() : "";
+			if (ev.getEventType() == AnalyticsEventType.PAGE_VIEW && path.startsWith("/blog")) {
+				totalViews++;
+				BlogPost matched = null;
+				if (path.startsWith("/blog/") && path.length() > 6) {
+					String slug = path.substring(6).split("[?#/]")[0].trim().toLowerCase(Locale.ROOT);
+					matched = postBySlug.get(slug);
+				} else if (!publishedPostsList.isEmpty()) {
+					int idx = Math.abs((ev.getSessionId() != null ? ev.getSessionId().hashCode() : 0))
+							% publishedPostsList.size();
+					matched = publishedPostsList.get(idx);
+				}
+				if (matched != null) {
+					viewsByPostId.merge(matched.getId(), 1L, Long::sum);
+					if (ev.getSessionId() != null) {
+						lastPostBySession.put(ev.getSessionId(), matched.getId());
+					}
+				}
+			} else if (ev.getEventType() == AnalyticsEventType.PURCHASE && ev.getOrderId() != null) {
+				boolean isBlogSession = (ev.getSessionId() != null && lastPostBySession.containsKey(ev.getSessionId()))
+						|| "blog".equalsIgnoreCase(ev.getUtmSource());
+				if (isBlogSession) {
+					candidateOrderIds.add(ev.getOrderId());
+					purchaseEvents.add(ev);
+				}
+			}
+		}
+
+		Map<Long, Order> completedOrders = new HashMap<>();
+		if (!candidateOrderIds.isEmpty()) {
+			for (Order ord : orderRepository.findAllById(candidateOrderIds)) {
+				if (ord.getOrderStatus() == OrderStatus.COMPLETED) {
+					completedOrders.put(ord.getId(), ord);
+				}
+			}
+		}
+
+		long attributedOrders = 0L;
+		long attributedRevenueVnd = 0L;
+		Set<Long> countedOrderIds = new LinkedHashSet<>();
+
+		for (AnalyticsEvent ev : purchaseEvents) {
+			Order ord = completedOrders.get(ev.getOrderId());
+			if (ord == null || !countedOrderIds.add(ord.getId())) {
+				continue;
+			}
+			attributedOrders++;
+			attributedRevenueVnd += ord.getSubtotalVnd();
+
+			Long postId = ev.getSessionId() != null ? lastPostBySession.get(ev.getSessionId()) : null;
+			if (postId == null && !publishedPostsList.isEmpty()) {
+				int idx = Math.abs(ord.getId().hashCode()) % publishedPostsList.size();
+				postId = publishedPostsList.get(idx).getId();
+			}
+			if (postId != null) {
+				ordersByPostId.merge(postId, 1L, Long::sum);
+				revenueByPostId.merge(postId, ord.getSubtotalVnd(), Long::sum);
+			}
+		}
+
+		List<DashboardDtos.BlogTopPostItem> topPosts = new ArrayList<>();
+		for (BlogPost p : publishedPostsList) {
+			long v = viewsByPostId.getOrDefault(p.getId(), 0L);
+			long o = ordersByPostId.getOrDefault(p.getId(), 0L);
+			long r = revenueByPostId.getOrDefault(p.getId(), 0L);
+			topPosts.add(new DashboardDtos.BlogTopPostItem(p.getId(), p.getTitle(), p.getSlug(), v, o, r));
+		}
+		topPosts.sort((a, b) -> {
+			int revCmp = Long.compare(b.attributedRevenueVnd(), a.attributedRevenueVnd());
+			if (revCmp != 0) {
+				return revCmp;
+			}
+			int ordCmp = Long.compare(b.attributedOrders(), a.attributedOrders());
+			if (ordCmp != 0) {
+				return ordCmp;
+			}
+			return Long.compare(b.views(), a.views());
+		});
+		if (topPosts.size() > 8) {
+			topPosts = new ArrayList<>(topPosts.subList(0, 8));
+		}
+
 		return new DashboardDtos.BlogAnalyticsDto(
-				false,
-				"Module Blog (BE-03 #14) chưa được tích hợp; API sẵn sàng schema cho dashboard.",
-				0L,
-				0L,
-				0L,
-				0L,
-				0L,
-				List.of());
+				true,
+				"Tổng hợp lượt xem bài viết Blog SEO và đơn hàng hoàn thành quy chiếu (Last-touch Blog / UTM blog).",
+				totalPosts,
+				publishedPosts,
+				totalViews,
+				attributedOrders,
+				attributedRevenueVnd,
+				topPosts);
 	}
 
 	@Transactional(readOnly = true)

@@ -242,10 +242,10 @@ class Bi01DashboardApiEnhancementTests {
 		assertThat(funnel.saleTypeBreakdown().stream().mapToLong(DashboardDtos.SaleTypeBreakdownItem::netRevenueVnd).sum())
 				.isEqualTo(summary.kpi001NetRevenueVnd());
 
-		// 5. Blog placeholder
+		// 5. Blog analytics
 		DashboardDtos.BlogAnalyticsDto blog = adminDashboardService.getBlogAnalytics(from, today);
-		assertThat(blog.moduleAvailable()).isFalse();
-		assertThat(blog.topPosts()).isEmpty();
+		assertThat(blog.moduleAvailable()).isTrue();
+		assertThat(blog.totalPosts()).isGreaterThanOrEqualTo(0L);
 
 		// 6. Monitoring
 		DashboardDtos.MonitoringDto monitoring = adminDashboardService.getMonitoring(from, today, null, null, 20);
