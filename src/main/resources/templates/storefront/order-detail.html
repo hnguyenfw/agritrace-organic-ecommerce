@@ -161,14 +161,17 @@
             <div class="pp-item-info">
               <a th:href="@{'/san-pham/' + ${item.productSlug}}" class="pp-item-name" th:text="${item.productName}">Sản phẩm</a>
               <div class="pp-item-variant" th:text="${item.variantName}">Khay 1kg</div>
-              <div class="pp-batch-links"
-                   th:with="entity=${itemEntityById.get(item.orderItemId)}"
-                   th:if="${entity != null and !#lists.isEmpty(entity.allocations)}">
-                <a th:each="alloc : ${entity.allocations}"
-                   th:href="@{'/truy-xuat/' + ${alloc.batch.qrToken}}"
-                   class="pp-batch-chip"
-                   th:text="'Lô ' + ${alloc.batchCodeSnapshot} + ' ×' + ${alloc.allocatedQty}">Lô</a>
-              </div>
+              <th:block th:with="entity=${itemEntityById.get(item.orderItemId)}">
+                <div class="pp-batch-links"
+                     th:if="${entity != null and !#lists.isEmpty(entity.allocations)}"
+                     style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+                  <a th:each="alloc : ${entity.allocations}"
+                     th:href="@{'/truy-xuat/' + ${alloc.batch.qrToken}}"
+                     class="pp-batch-chip"
+                     style="display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:#eef6f1;border:1px solid #c6dfd0;color:#174b3b;font-size:12px;font-weight:700;text-decoration:none"
+                     th:text="'Lô ' + ${alloc.batchCodeSnapshot} + ' ×' + ${alloc.allocatedQty} + ' · Truy xuất QR'">Lô</a>
+                </div>
+              </th:block>
             </div>
           </div>
 

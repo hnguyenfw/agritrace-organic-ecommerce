@@ -5,6 +5,8 @@ import iostar.vn.auth.CustomUserDetails;
 import iostar.vn.auth.User;
 import iostar.vn.auth.UserRepository;
 import iostar.vn.common.BusinessException;
+import iostar.vn.loyalty.SocialShareService;
+import iostar.vn.voucher.Voucher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -22,6 +24,7 @@ public class AccountController {
 
 	private final UserRepository userRepository;
 	private final AuthService authService;
+	private final SocialShareService socialShareService;
 
 	@GetMapping("/ho-so")
 	public String profilePage(@AuthenticationPrincipal CustomUserDetails principal, Model model) {
@@ -62,6 +65,24 @@ public class AccountController {
 			authService.changePassword(principal.getId(), currentPassword, newPassword);
 			redirectAttributes.addFlashAttribute("successMessage",
 					"Đổi mật khẩu thành công. Các phiên đăng nhập cũ đã được thu hồi.");
+		} catch (BusinessException ex) {
+			redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+		}
+		return "redirect:/tai-khoan/ho-so";
+	}
+
+	@PostMapping("/doi-diem")
+	public String redeemPoints(
+			@AuthenticationPrincipal CustomUserDetails principal,
+			@RequestParam(defaultValue = "TIER_15K") String tier,
+			RedirectAttributes redirectAttributes
+	) {
+		try {
+			Voucher voucher = socialShareService.redeemPointsForVoucher(principal.getId(), tier);
+			redirectAttributes.addFlashAttribute("redeemedVoucherCode", voucher.getCode());
+			redirectAttributes.addFlashAttribute("successMessage",
+					"Đổi điểm thành công! Mã Voucher của bạn là: " + voucher.getCode()
+							+ " (giảm " + String.format("%,d", voucher.getDiscountValue()).replace(',', '.') + "đ).");
 		} catch (BusinessException ex) {
 			redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
 		}

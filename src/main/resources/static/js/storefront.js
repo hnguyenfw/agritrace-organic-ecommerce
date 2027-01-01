@@ -1750,35 +1750,61 @@
           const platform = btn.dataset.platform || 'COPY_LINK';
           const shareUrl = window.location.href;
 
-          if (platform === 'FACEBOOK') {
-            window.open(
-              `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`,
-              '_blank',
-              'noopener,noreferrer,width=600,height=480'
-            );
-          } else if (platform === 'ZALO') {
-            window.open(
-              `https://sp.zalo.me/share_inline?d=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ url: shareUrl, title: targetTitle })))))}`,
-              '_blank',
-              'noopener,noreferrer,width=600,height=480'
-            );
-          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+          async function claimReward() {
             try {
-              await navigator.clipboard.writeText(shareUrl);
-            } catch {
-              // ignore clipboard permission errors
+              const res = await apiFetch('/api/social-share/reward', {
+                method: 'POST',
+                body: JSON.stringify({ platform, targetType, targetSlug })
+              });
+              showToast(res.message || res.data?.message || 'Đã ghi nhận chia sẻ!');
+            } catch (err) {
+              showToast(err.message || 'Không thể ghi nhận điểm chia sẻ', true);
             }
           }
 
-          try {
-            const res = await apiFetch('/api/social-share/reward', {
-              method: 'POST',
-              body: JSON.stringify({ platform, targetType, targetSlug })
-            });
-            showToast(res.message || res.data?.message || 'Đã ghi nhận chia sẻ!');
-          } catch (err) {
-            showToast(err.message || 'Không thể ghi nhận điểm chia sẻ', true);
+          if (platform === 'FACEBOOK' || platform === 'ZALO') {
+            const shareEndpoint = platform === 'FACEBOOK'
+              ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`
+              : `https://sp.zalo.me/share_inline?d=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ url: shareUrl, title: targetTitle })))))}`;
+
+            const popup = window.open(shareEndpoint, 'agritrace_share', 'width=600,height=480');
+            if (!popup) {
+              showToast('Trình duyệt đã chặn cửa sổ chia sẻ. Vui lòng cho phép popup để nhận điểm.', true);
+              return;
+            }
+
+            const openedAt = Date.now();
+            btn.disabled = true;
+            showToast('Vui lòng hoàn tất chia sẻ trên cửa sổ vừa mở để nhận điểm...');
+
+            const watcher = setInterval(async () => {
+              if (!popup.closed) return;
+              clearInterval(watcher);
+              btn.disabled = false;
+              const elapsedMs = Date.now() - openedAt;
+              if (elapsedMs < 4000) {
+                showToast('Bạn đã đóng cửa sổ quá sớm trước khi hoàn tất chia sẻ nên chưa được cộng điểm.', true);
+                return;
+              }
+              await claimReward();
+            }, 500);
+            return;
           }
+
+          let copied = false;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(shareUrl);
+              copied = true;
+            } catch {
+              copied = false;
+            }
+          }
+          if (!copied) {
+            showToast('Không thể sao chép liên kết vào bộ nhớ tạm.', true);
+            return;
+          }
+          await claimReward();
         });
       });
     });

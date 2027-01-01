@@ -28,12 +28,51 @@
       <div class="alert alert-success mb-4" th:if="${successMessage != null}" th:text="${successMessage}"></div>
       <div class="alert alert-danger mb-4" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
 
-      <div class="card mb-4" th:if="${user != null}" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-        <div>
-          <span class="text-xs text-soft">Điểm thưởng tích lũy (Social Media Sharing)</span>
-          <div style="font-size:24px;font-weight:800;color:#174b3b" th:text="${user.rewardPoints} + ' điểm'">0 điểm</div>
+      <div class="card mb-4" th:if="${user != null}">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <div>
+            <span class="text-xs text-soft">Điểm thưởng tích lũy (Social Media Sharing)</span>
+            <div style="font-size:24px;font-weight:800;color:#174b3b" th:text="${user.rewardPoints} + ' điểm'">0 điểm</div>
+          </div>
+          <span class="badge badge-safe">+10 điểm mỗi lượt chia sẻ sản phẩm / công thức Blog (tối đa 50 điểm/ngày)</span>
         </div>
-        <span class="badge badge-safe">+10 điểm mỗi lượt chia sẻ sản phẩm / công thức Blog (tối đa 50 điểm/ngày)</span>
+
+        <div class="divider" style="margin:14px 0"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <div class="text-sm text-muted">
+            <strong>Đổi điểm lấy Voucher giảm giá</strong> (áp dụng ngay tại Giỏ hàng / Thanh toán):
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <form th:action="@{/tai-khoan/doi-diem}" method="post" style="margin:0">
+              <input type="hidden" name="tier" value="TIER_15K" />
+              <button type="submit" class="btn btn-primary btn-sm" th:disabled="${user.rewardPoints < 50}">
+                Đổi 50 điểm → Giảm 15.000đ
+              </button>
+            </form>
+            <form th:action="@{/tai-khoan/doi-diem}" method="post" style="margin:0">
+              <input type="hidden" name="tier" value="TIER_35K" />
+              <button type="submit" class="btn btn-outline btn-sm" th:disabled="${user.rewardPoints < 100}">
+                Đổi 100 điểm → Giảm 35.000đ
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div th:if="${redeemedVoucherCode != null}" class="alert alert-success mt-3 text-sm" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <span>
+            Mã Voucher vừa đổi: <strong class="code-mono" th:text="${redeemedVoucherCode}">PTS-000000</strong>
+            (hiệu lực 30 ngày)
+          </span>
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-ghost btn-sm"
+                    th:attr="data-copy-code=${redeemedVoucherCode}"
+                    onclick="navigator.clipboard?.writeText(this.dataset.copyCode);this.textContent='Đã chép';setTimeout(()=>this.textContent='Sao chép mã',1500)">
+              Sao chép mã
+            </button>
+            <a th:href="@{/thanh-toan}" class="btn btn-primary btn-sm">Dùng ngay khi thanh toán</a>
+          </div>
+        </div>
       </div>
 
       <div class="checkout-grid-2">

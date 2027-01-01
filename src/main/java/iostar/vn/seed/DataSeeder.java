@@ -185,6 +185,12 @@ public class DataSeeder {
 
 	@Transactional
 	public void seedVouchersIfNeeded() {
+		userRepository.findByEmailIgnoreCase(USER_EMAIL).ifPresent(demoUser -> {
+			if (demoUser.getRewardPoints() == 0L) {
+				demoUser.setRewardPoints(80L);
+				userRepository.save(demoUser);
+			}
+		});
 		if (voucherRepository.count() > 0) {
 			return;
 		}
