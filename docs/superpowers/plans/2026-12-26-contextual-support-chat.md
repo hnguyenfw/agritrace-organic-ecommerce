@@ -70,6 +70,7 @@
 - `src/test/java/iostar/vn/support/SupportWebSocketIntegrationTests.java`
 
 ### Modify
+- `pom.xml` — Added `spring-boot-starter-websocket` dependency.
 - `src/main/java/iostar/vn/auth/AuthService.java` — Publish `UserSessionRevokedEvent` on lock, role change, password change, password reset.
 - `src/main/java/iostar/vn/config/SecurityConfig.java` — Require authentication on `/ws/support` and `/api/support/**`; preserve and validate `next` redirect in success & failure handlers.
 - `src/main/java/iostar/vn/web/AuthController.java` — Accept/sanitize `?next=` in `loginPage`.
@@ -103,7 +104,7 @@
   - `iostar.vn.auth.SafeRedirectUtil.sanitize(String rawNext) -> String` (returns sanitized same-origin path or `null`)
   - `iostar.vn.auth.SafeRedirectUtil.sanitizeForRole(String rawNext, boolean isAdmin) -> String` (returns safe target or fallback `"/"` / `"/admin/dashboard"`)
 
-- [ ] **Step 1: Write failing tests in `src/test/java/iostar/vn/auth/SafeRedirectAndRevocationTests.java`**
+- [x] **Step 1: Write failing tests in `src/test/java/iostar/vn/auth/SafeRedirectAndRevocationTests.java`**
 
 ```java
 @SpringBootTest
@@ -137,12 +138,12 @@ class SafeRedirectAndRevocationTests {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SafeRedirectAndRevocationTests"; Pop-Location`
 Expected: FAIL (compile error: `SafeRedirectUtil` and `UserSessionRevokedEvent` do not exist).
 
-- [ ] **Step 3: Implement `SafeRedirectUtil`, `UserSessionRevokedEvent`, and hook into `AuthService`, `SecurityConfig`, `AuthController`, `login.html`**
+- [x] **Step 3: Implement `SafeRedirectUtil`, `UserSessionRevokedEvent`, and hook into `AuthService`, `SecurityConfig`, `AuthController`, `login.html`**
 
 - Create `SafeRedirectUtil` with `public static String sanitize(String rawNext)` (rejects null/blank, length > 500, missing leading `/`, `//`, `\`, CR/LF, control chars, or paths `/dang-nhap`, `/dang-xuat`, and their query/subpath variants) and `public static String sanitizeForRole(String rawNext, boolean isAdmin)` (for `ROLE_USER`, requires `!clean.equals("/admin") && !clean.startsWith("/admin/")`, fallback `"/"`; for `ROLE_ADMIN`, requires `clean.equals("/admin") || clean.startsWith("/admin/")`, fallback `"/admin/dashboard"`).
 - Create `public record UserSessionRevokedEvent(Long userId) {}`.
@@ -154,12 +155,12 @@ Expected: FAIL (compile error: `SafeRedirectUtil` and `UserSessionRevokedEvent` 
 - In `AuthController.loginPage`: accept `@RequestParam(required = false) String next, Model model` and set `model.addAttribute("nextUrl", SafeRedirectUtil.sanitize(next))`.
 - In `storefront/login.html`: inside `<form th:action="@{/dang-nhap}" method="post">`, add `<input type="hidden" name="next" th:if="${nextUrl != null}" th:value="${nextUrl}" />`.
 
-- [ ] **Step 4: Run tests to verify pass and zero regression in `SecurityAndAuthTests`**
+- [x] **Step 4: Run tests to verify pass and zero regression in `SecurityAndAuthTests`**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SafeRedirectAndRevocationTests,SecurityAndAuthTests"; Pop-Location`
 Expected: PASS (all tests green, including `anonymousGetHomeAndTraceDoesNotCreateHttpSession`).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git -C "d:\Dang hoc\Web\1pro\vn" add src/main/java/iostar/vn/auth/SafeRedirectUtil.java src/main/java/iostar/vn/auth/UserSessionRevokedEvent.java src/main/java/iostar/vn/auth/AuthService.java src/main/java/iostar/vn/config/SecurityConfig.java src/main/java/iostar/vn/web/AuthController.java src/main/resources/templates/storefront/login.html src/test/java/iostar/vn/auth/SafeRedirectAndRevocationTests.java
@@ -207,7 +208,7 @@ git -C "d:\Dang hoc\Web\1pro\vn" commit -m "feat(auth): add safe post-login next
   - `SupportAttachmentRepository`:
     - `boolean existsByConversationIdAndUploaderUserIdAndAttachmentUrl(Long conversationId, Long uploaderUserId, String attachmentUrl)`
 
-- [ ] **Step 1: Write failing persistence & unique-constraint tests in `src/test/java/iostar/vn/support/SupportPersistenceAndConcurrencyTests.java`**
+- [x] **Step 1: Write failing persistence & unique-constraint tests in `src/test/java/iostar/vn/support/SupportPersistenceAndConcurrencyTests.java`**
 
 ```java
 @SpringBootTest
@@ -229,23 +230,23 @@ class SupportPersistenceAndConcurrencyTests {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportPersistenceAndConcurrencyTests"; Pop-Location`
 Expected: FAIL (compile error: support entities/repositories do not exist).
 
-- [ ] **Step 3: Implement the 5 enums, 3 entities, and 3 repositories in `iostar.vn.support`**
+- [x] **Step 3: Implement the 5 enums, 3 entities, and 3 repositories in `iostar.vn.support`**
 
 - Match exact column names, lengths, unique constraints, and indexes from Spec Section 5.5 (`uk_support_conv_code`, `uk_support_conv_customer_active_ctx`, `idx_support_conv_status_last_msg`, `idx_support_conv_customer_last_msg`, `idx_support_conv_category_last_msg`, `idx_support_msg_conv_id`, `uk_support_msg_conv_client_id`, `idx_support_att_conv_url`).
 - Use `GenerationType.IDENTITY` and `FetchType.LAZY` on all `@ManyToOne` relations (no cascade `REMOVE`).
 - In `SupportConversationRepository.searchAdminInbox`, left-join `customer`, `order`, `batch` so keyword searches safely match `conversationCode`, `customer.fullName`, `customer.email`, `order.orderCode`, or `batch.batchCode` case-insensitively without dropping `GENERAL` conversations, ordered by `lastMessageAt DESC, id DESC`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportPersistenceAndConcurrencyTests"; Pop-Location`
 Expected: PASS (3 tests green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git -C "d:\Dang hoc\Web\1pro\vn" add src/main/java/iostar/vn/support/ src/test/java/iostar/vn/support/SupportPersistenceAndConcurrencyTests.java
@@ -285,7 +286,7 @@ git -C "d:\Dang hoc\Web\1pro\vn" commit -m "feat(support): add support conversat
     - `SupportDtos.ConversationUpdatedResult updateIssueCategory(Long adminUserId, String adminEmail, Long conversationId, SupportIssueCategory newCategory)`
     - `List<SupportDtos.CannedReplyDto> getCannedReplies()`
 
-- [ ] **Step 1: Add failing service & concurrency tests to `src/test/java/iostar/vn/support/SupportPersistenceAndConcurrencyTests.java`**
+- [x] **Step 1: Add failing service & concurrency tests to `src/test/java/iostar/vn/support/SupportPersistenceAndConcurrencyTests.java`**
 
 Add tests covering:
 - `openConversationValidatesOrderOwnershipAndReusesActiveContext`: `ORDER` owned by another user throws `BusinessException` `403` + writes `AuditLog` (`ORDER_CONTEXT_IDOR_DENIED`, `WARNING`); `PRODUCT` `INACTIVE` throws `404`; `BATCH` `RECALLED` or `EXPIRED` succeeds; second open for same `(customer, ORDER:{id})` returns `reused = true` with same `id`; 2 concurrent threads opening the same context via `ExecutorService` + `CountDownLatch` converge to the exact same `conversation.id` with 1 DB row.
@@ -300,12 +301,12 @@ Add tests covering:
 - `adminConversationDetailLoadsOrderFefoBatchStatusesAndCannedReplies`:
   - Opens an `ORDER` conversation, calls `getAdminConversationDetail(id)`, asserts 3 statuses (`orderStatus`, `paymentStatus`, `shipmentStatus`), FEFO allocations with live `BatchStatus`, `/admin/don-hang/{id}` link, and `getCannedReplies()` returns >= 6 Vietnamese templates.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportPersistenceAndConcurrencyTests"; Pop-Location`
 Expected: FAIL (compile error: `SupportChatService`, `SupportDtos`, `SupportPresenceService` do not exist).
 
-- [ ] **Step 3: Implement `SupportDtos`, `SupportPresenceService`, and `SupportChatService`**
+- [x] **Step 3: Implement `SupportDtos`, `SupportPresenceService`, and `SupportChatService`**
 
 - `SupportPresenceService`: use `ConcurrentHashMap.newKeySet()` for active admin `sessionId`s; synchronize state transitions (`empty -> non-empty` and `non-empty -> empty`) so `registerAdminSession` / `unregisterSession` atomically report transitions.
 - `SupportChatService`:
@@ -316,12 +317,12 @@ Expected: FAIL (compile error: `SupportChatService`, `SupportDtos`, `SupportPres
   - Generate `conversationCode` like `"SUP-" + LocalDate.now(clock).format(BASIC_ISO_DATE) + "-" + shortRandomHex(6)`.
   - Include 6–8 practical Vietnamese canned replies (FRESH TP.HCM zone D4, VNPay pending reconciliation, QR/FEFO batch check, damaged fresh produce photo verification, delivery ETA, closing & thanks).
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportPersistenceAndConcurrencyTests"; Pop-Location`
 Expected: PASS (all persistence, concurrency, security, and context-panel tests green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git -C "d:\Dang hoc\Web\1pro\vn" add src/main/java/iostar/vn/support/SupportDtos.java src/main/java/iostar/vn/support/SupportPresenceService.java src/main/java/iostar/vn/support/SupportChatService.java src/test/java/iostar/vn/support/SupportPersistenceAndConcurrencyTests.java
@@ -353,7 +354,7 @@ git -C "d:\Dang hoc\Web\1pro\vn" commit -m "feat(support): implement SupportChat
     - `@MessageMapping("/support/read") void handleRead(SupportDtos.MarkReadCommand cmd, Principal principal)` -> dispatches `READ_SYNC` to `/topic/admin/support` and `/user/queue/support`.
     - `@MessageExceptionHandler(BusinessException.class) @SendToUser("/queue/support/errors") SupportDtos.StompErrorPayload handleBusinessException(BusinessException ex)`.
 
-- [ ] **Step 1: Write failing STOMP interceptor & registry unit/slice tests in `src/test/java/iostar/vn/support/SupportStompSecurityTests.java`**
+- [x] **Step 1: Write failing STOMP interceptor & registry unit/slice tests in `src/test/java/iostar/vn/support/SupportStompSecurityTests.java`**
 
 ```java
 @SpringBootTest
@@ -386,12 +387,12 @@ class SupportStompSecurityTests {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportStompSecurityTests"; Pop-Location`
 Expected: FAIL (compile error: STOMP security classes do not exist).
 
-- [ ] **Step 3: Implement `SupportCsrfValidator`, `SupportWebSocketSessionRegistry`, `SupportHandshakeInterceptor`, `SupportStompChannelInterceptor`, `SupportWebSocketConfig`, and `SupportStompController`**
+- [x] **Step 3: Implement `SupportCsrfValidator`, `SupportWebSocketSessionRegistry`, `SupportHandshakeInterceptor`, `SupportStompChannelInterceptor`, `SupportWebSocketConfig`, and `SupportStompController`**
 
 - `SupportCsrfValidator`: delegate to Spring Security 7's `XorCsrfTokenRequestAttributeHandler.resolveCsrfTokenValue(proxyHttpRequest, expectedToken)` (using a minimal `java.lang.reflect.Proxy` for `HttpServletRequest` answering `getHeader(expected.getHeaderName())` -> `providedToken` and `getParameter(...)` -> `null`) and compare with `MessageDigest.isEqual` (UTF-8).
 - `SupportHandshakeInterceptor`: call `new HttpSessionCsrfTokenRepository().loadToken(servletRequest)` (internally uses `getSession(false)`, never creates a session!) and store under `ATTR_CSRF_TOKEN` in `attributes`.
@@ -408,12 +409,12 @@ Expected: FAIL (compile error: STOMP security classes do not exist).
   - `onUserSessionRevoked`: close all active sessions for `event.userId()` with `CloseStatus.POLICY_VIOLATION`.
 - `SupportWebSocketConfig`: `@EnableWebSocketMessageBroker`, configure `ThreadPoolTaskScheduler` for heartbeat `10000, 10000`, set allowed origin patterns from `hybridProperties.getBaseUrl()` origin plus `http://localhost:*`, `http://127.0.0.1:*`.
 
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportStompSecurityTests"; Pop-Location`
 Expected: PASS (5 tests green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git -C "d:\Dang hoc\Web\1pro\vn" add src/main/java/iostar/vn/support/SupportCsrfValidator.java src/main/java/iostar/vn/support/SupportWebSocketSessionRegistry.java src/main/java/iostar/vn/support/SupportHandshakeInterceptor.java src/main/java/iostar/vn/support/SupportStompChannelInterceptor.java src/main/java/iostar/vn/support/SupportWebSocketConfig.java src/main/java/iostar/vn/support/SupportStompController.java src/test/java/iostar/vn/support/SupportStompSecurityTests.java
@@ -434,12 +435,12 @@ git -C "d:\Dang hoc\Web\1pro\vn" commit -m "feat(support): add hardened native W
 **Interfaces:**
 - Consumes: `SupportChatService`, `SupportConversationRepository.sumAdminUnreadCount`, `SimpMessagingTemplate` (broadcasting `CONVERSATION_CREATED` on REST open and `CONVERSATION_UPDATED` on REST status/category PATCH).
 - Produces:
-  - Customer REST (`/api/support/**`): `GET /bootstrap`, `POST /conversations`, `GET /conversations`, `GET /conversations/{id}/messages`, `POST /conversations/{id}/attachments` (returns `ApiResponse<T>`).
-  - Admin REST (`/api/admin/support/**`, `@PreAuthorize("hasRole('ADMIN')")`): `GET /conversations`, `GET /conversations/{id}`, `GET /conversations/{id}/messages`, `PATCH /conversations/{id}/status`, `PATCH /conversations/{id}/category`, `GET /canned-replies` (returns `ApiResponse<T>`).
+  - Customer REST (`/api/support/**`): `GET /bootstrap`, `POST /conversations`, `GET /conversations`, `GET /conversations/{id}/messages`, `POST /conversations/{id}/attachments` (returns `ApiResponse<T>`; enforces `Role.ROLE_USER` explicitly).
+  - Admin REST (`/api/admin/support/**`, `@PreAuthorize("hasRole('ADMIN')")`): `GET /conversations` (`issueCategory` primary + `category` alias), `GET /conversations/{id}`, `GET /conversations/{id}/messages`, `POST /conversations/{id}/attachments`, `PATCH /conversations/{id}/status` (disallows `RESOLVED -> WAITING_CUSTOMER`), `PATCH /conversations/{id}/category`, `GET /canned-replies` (returns `ApiResponse<T>`).
   - Admin MVC: `GET /admin/ho-tro` -> template `admin/support`.
   - `GlobalModelAdvice`: `@ModelAttribute("adminSupportUnreadCount") long adminSupportUnreadCount(HttpServletRequest request)` -> returns `0L` unless `isAdmin() && uri.startsWith(contextPath + "/admin")`.
 
-- [ ] **Step 1: Write failing REST & MVC tests in `src/test/java/iostar/vn/support/SupportApiAndWebMvcTests.java`**
+- [x] **Step 1: Write failing REST & MVC tests in `src/test/java/iostar/vn/support/SupportApiAndWebMvcTests.java`**
 
 ```java
 @SpringBootTest
@@ -467,24 +468,24 @@ class SupportApiAndWebMvcTests {
 }
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportApiAndWebMvcTests"; Pop-Location`
 Expected: FAIL (404 on `/api/support/**`, `/api/admin/support/**`, `/admin/ho-tro`).
 
-- [ ] **Step 3: Implement `SupportCustomerApiController`, `SupportAdminApiController`, `AdminSupportController`, and update `GlobalModelAdvice`**
+- [x] **Step 3: Implement `SupportCustomerApiController`, `SupportAdminApiController`, `AdminSupportController`, and update `GlobalModelAdvice`**
 
 - Note: In `SupportCustomerApiController.openConversation`, if `!result.reused()`, broadcast `CONVERSATION_CREATED` to `/topic/admin/support` via `SimpMessagingTemplate`.
 - In `SupportAdminApiController.updateStatus` and `updateIssueCategory`, broadcast `CONVERSATION_UPDATED` to `/topic/admin/support` (and for `updateStatus`, also to customer `/user/queue/support`).
 - Create minimal stub `src/main/resources/templates/admin/support.html` (or build full template in Task 6 — create valid Thymeleaf page wrapping `layout/admin` here so `GET /admin/ho-tro` returns 200 immediately!).
 - In `GlobalModelAdvice`, inject `SupportConversationRepository` (constructor injection) and guard `adminSupportUnreadCount` strictly with `if (!isAdmin() || request == null) return 0L;` and `String uri = request.getRequestURI(); if (!uri.startsWith(request.getContextPath() + "/admin")) return 0L;`.
 
-- [ ] **Step 4: Run tests to verify pass**
+- [x] **Step 4: Run tests to verify pass**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportApiAndWebMvcTests,SecurityAndAuthTests"; Pop-Location`
 Expected: PASS (all API, RBAC, and Guest zero-session tests green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git -C "d:\Dang hoc\Web\1pro\vn" add src/main/java/iostar/vn/support/SupportCustomerApiController.java src/main/java/iostar/vn/support/SupportAdminApiController.java src/main/java/iostar/vn/web/AdminSupportController.java src/main/java/iostar/vn/config/GlobalModelAdvice.java src/main/resources/templates/admin/support.html src/test/java/iostar/vn/support/SupportApiAndWebMvcTests.java
@@ -516,7 +517,7 @@ git -C "d:\Dang hoc\Web\1pro\vn" commit -m "feat(support): add customer and admi
   - Storefront floating chat FAB (`#support-chat-fab`), unread badge (`#support-chat-badge`), and dialog/panel (`#support-chat-panel`) + contextual triggers (`[data-support-trigger]` with `data-support-context="ORDER|PRODUCT|BATCH"`).
   - Admin 3-column `/admin/ho-tro` inbox (`#admin-support-app`) + sidebar nav link `/admin/ho-tro` with `#admin-sidebar-support-badge`.
 
-- [ ] **Step 1: Add failing UI markup & asset tests to `src/test/java/iostar/vn/support/SupportApiAndWebMvcTests.java`**
+- [x] **Step 1: Add failing UI markup & asset tests to `src/test/java/iostar/vn/support/SupportApiAndWebMvcTests.java`**
 
 Add assertions verifying:
 - `vendoredStompAndSupportScriptsServedNonEmpty`: `GET /js/vendor/stomp.umd.min.js`, `GET /js/support-widget.js`, `GET /js/admin-support.js` all return `200` and non-empty body (and `stomp.umd.min.js` contains `StompJs`).
@@ -524,12 +525,12 @@ Add assertions verifying:
 - `authenticatedCustomerOrderDetailRendersOrderContextTriggerAndStompScript`: `ROLE_USER` `GET /tai-khoan/don-hang/{orderCode}` contains `data-support-context="ORDER"`, `data-order-code="{orderCode}"`, and `/js/vendor/stomp.umd.min.js`.
 - `adminSupportPageAndSidebarRenderWithoutForbiddenDeadLinks`: `ROLE_ADMIN` `GET /admin/ho-tro` returns `200`, contains `id="admin-support-app"`, `/js/vendor/stomp.umd.min.js`, `/js/admin-support.js`, sidebar link `href="/admin/ho-tro"`, and does NOT contain `/admin/khieu-nai`.
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportApiAndWebMvcTests"; Pop-Location`
 Expected: FAIL (missing vendored `stomp.umd.min.js`, widget markup, contextual triggers, sidebar link).
 
-- [ ] **Step 3: Vendor `stomp.umd.min.js` and implement Storefront & Admin UI templates, JS, and CSS**
+- [x] **Step 3: Vendor `stomp.umd.min.js` and implement Storefront & Admin UI templates, JS, and CSS**
 
 - Download official `@stomp/stompjs@7.0.0` UMD minified bundle (`https://cdn.jsdelivr.net/npm/@stomp/stompjs@7.0.0/bundles/stomp.umd.min.js`) into `src/main/resources/static/js/vendor/stomp.umd.min.js` (verify file is non-empty and exposes `window.StompJs.Client`).
 - Update `layout/storefront.html`:
@@ -544,15 +545,16 @@ Expected: FAIL (missing vendored `stomp.umd.min.js`, widget markup, contextual t
 - Build `templates/admin/support.html` + `static/js/admin-support.js`:
   - 3-column layout (inbox filters + search + list | live conversation + status/category selectors + canned reply chips + image upload + composer | right-hand Order 3-axis + FEFO table / Batch / Product context panel with `target="_blank" rel="noopener"` links).
   - Load `stomp.umd.min.js` and `admin-support.js` ONLY inside `templates/admin/support.html` (NOT globally in `layout/admin.html`!).
-  - Subscribe `/topic/admin/support`, `/user/queue/support/errors`, `/topic/support/presence`; synchronize `READ_SYNC`, `CONVERSATION_CREATED`, `MESSAGE_CREATED`, `CONVERSATION_UPDATED` across multiple admins live; run `afterId` catch-up on reconnect.
+  - Subscribe `/topic/admin/support` and `/user/queue/support/errors` (does not subscribe `/topic/support/presence`); synchronize `READ_SYNC`, `CONVERSATION_CREATED`, `MESSAGE_CREATED`, `CONVERSATION_UPDATED` across multiple admins live; run `afterId` catch-up on reconnect; support `?conversationId=` deep-link and render `orderContext.items` + `lastAdminResponderName`.
+  - Post-review updates implemented: STOMP 1.2 `StompCommand.STOMP` guard (`SupportStompChannelInterceptor`), `configureMessageConverters` returning `true` (`SupportWebSocketConfig`), `markRead` clamping to `conversation.lastMessageId` (with offline `SYSTEM_NOTICE` advancing `lastMessageId`), deferred admin presence activation after `CONNECT`/`STOMP` validation, `STOMP_IDOR_DENIED` push to `/user/queue/support/errors`, `supportContext` query param + background `ensureInitialized()` in `support-widget.js`.
 - Append responsive, accessible CSS (using existing CSS variables, zero external CDN) to `storefront.css` and `admin.css`.
 
-- [ ] **Step 4: Run UI & regression web tests to verify pass**
+- [x] **Step 4: Run UI & regression web tests to verify pass**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportApiAndWebMvcTests,StorefrontWebMvcTests,AdminPortalWebMvcTests,SecurityAndAuthTests"; Pop-Location`
 Expected: PASS (all 4 test suites green).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git -C "d:\Dang hoc\Web\1pro\vn" add src/main/resources/static/js/vendor/stomp.umd.min.js src/main/resources/static/js/support-widget.js src/main/resources/static/js/admin-support.js src/main/resources/templates/admin/support.html src/main/resources/templates/layout/storefront.html src/main/resources/templates/storefront/order-detail.html src/main/resources/templates/storefront/product-detail.html src/main/resources/templates/storefront/trace-passport.html src/main/resources/static/css/storefront.css src/main/resources/templates/layout/admin.html src/main/resources/static/css/admin.css src/test/java/iostar/vn/support/SupportApiAndWebMvcTests.java
@@ -569,7 +571,7 @@ git -C "d:\Dang hoc\Web\1pro\vn" commit -m "feat(support): add Storefront contex
 **Interfaces:**
 - Consumes: Full running Spring Boot application on `@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)` with real Tomcat WebSocket upgrade, `RestClient` HTTP login + `/api/csrf`, and `WebSocketStompClient(new StandardWebSocketClient())` configured with `JacksonJsonMessageConverter`.
 
-- [ ] **Step 1: Write end-to-end live WebSocket/STOMP tests in `src/test/java/iostar/vn/support/SupportWebSocketIntegrationTests.java`**
+- [x] **Step 1: Write end-to-end live WebSocket/STOMP tests in `src/test/java/iostar/vn/support/SupportWebSocketIntegrationTests.java`**
 
 Cover all real-time CUJs over actual network sockets:
 - `cuj1AndCuj2CustomerOrderChatWithImageAndMultiAdminReadSync`:
@@ -587,17 +589,17 @@ Cover all real-time CUJs over actual network sockets:
   - With zero admins connected (`adminOnline == false`), Customer sends message via STOMP -> receives both own message and 1 `SYSTEM_NOTICE` containing `07:00–21:00` (and `/topic/support/presence` never leaks emails).
   - Customer disconnects, Admin connects & sends 2 replies, Customer reconnects and calls `GET /api/support/conversations/{id}/messages?afterId={lastId}` -> receives both missed replies in ascending `id` order with zero duplicates.
 
-- [ ] **Step 2: Run `SupportWebSocketIntegrationTests` to verify all live STOMP flows pass**
+- [x] **Step 2: Run `SupportWebSocketIntegrationTests` to verify all live STOMP flows pass**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test "-Dtest=SupportWebSocketIntegrationTests"; Pop-Location`
 Expected: PASS (all 3 live WebSocket integration tests green; if any framing/header/converter issue surfaces on Spring Boot 4, fix cleanly and re-run).
 
-- [ ] **Step 3: Run the ENTIRE AgriTrace test suite for full regression verification**
+- [x] **Step 3: Run the ENTIRE AgriTrace test suite for full regression verification**
 
 Run: `Push-Location "d:\Dang hoc\Web\1pro\vn"; .\mvnw.cmd test; Pop-Location`
 Expected: `BUILD SUCCESS`, 0 failures, 0 errors across all existing and new tests (`SecurityAndAuthTests`, `AdminPortalWebMvcTests`, `StorefrontWebMvcTests`, `EndToEndMvpAcceptanceTests`, `PlatformBootstrapTests`, plus all 5 new test classes).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```powershell
 git -C "d:\Dang hoc\Web\1pro\vn" add src/test/java/iostar/vn/support/SupportWebSocketIntegrationTests.java

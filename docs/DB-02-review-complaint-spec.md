@@ -1,6 +1,13 @@
 # DB-02: Review & Complaint Database Specification (`#9`)
 
 > Đặc tả tầng Cơ sở dữ liệu cho chuỗi Hậu mãi (**Đánh giá sản phẩm — FR-044** & **Khiếu nại đơn hàng — FR-083**) theo chuẩn SRS v1.3. Package triển khai: `iostar.vn.postpurchase` (Java 17, Spring Boot JPA, MySQL 8 & H2 `MODE=MySQL`).
+>
+> **Mã nguồn Entities, Repositories & Service/API:**
+> - [ProductReview.java](../src/main/java/iostar/vn/postpurchase/ProductReview.java), [ProductReviewRepository.java](../src/main/java/iostar/vn/postpurchase/ProductReviewRepository.java)
+> - [OrderComplaint.java](../src/main/java/iostar/vn/postpurchase/OrderComplaint.java), [OrderComplaintRepository.java](../src/main/java/iostar/vn/postpurchase/OrderComplaintRepository.java)
+> - [ComplaintBatch.java](../src/main/java/iostar/vn/postpurchase/ComplaintBatch.java), [ComplaintBatchId.java](../src/main/java/iostar/vn/postpurchase/ComplaintBatchId.java), [ComplaintBatchRepository.java](../src/main/java/iostar/vn/postpurchase/ComplaintBatchRepository.java)
+> - [ComplaintImage.java](../src/main/java/iostar/vn/postpurchase/ComplaintImage.java), [ComplaintImageRepository.java](../src/main/java/iostar/vn/postpurchase/ComplaintImageRepository.java)
+> - [ReviewService.java](../src/main/java/iostar/vn/postpurchase/ReviewService.java), [ComplaintService.java](../src/main/java/iostar/vn/postpurchase/ComplaintService.java), [PostPurchaseApiController.java](../src/main/java/iostar/vn/postpurchase/PostPurchaseApiController.java), [AdminPostPurchaseApiController.java](../src/main/java/iostar/vn/postpurchase/AdminPostPurchaseApiController.java)
 
 ---
 
@@ -79,8 +86,8 @@ erDiagram
 | `order_item_id` | `BIGINT` | `NOT NULL`, `FK → order_items(id)` | Dòng đơn đã mua (`COMPLETED`) chứng minh mua hàng hợp lệ |
 | `rating` | `INT` | `NOT NULL`, `CHECK (rating >= 1 AND rating <= 5)` | Điểm sao từ 1 đến 5 |
 | `content` | `TEXT` | `NULL` | Nội dung nhận xét (không bắt buộc) |
-| `status` | `VARCHAR(16)` | `NOT NULL`, mặc định `VISIBLE` | `VISIBLE`, `HIDDEN` (Admin ẩn), `DELETED` (khách xóa mềm) |
-| `edit_count` | `INT` | `NOT NULL`, mặc định `0`, `CHECK (edit_count IN (0, 1))` | Số lần khách chỉnh sửa (tối đa 1 lần) |
+| `status` | `VARCHAR(16)` | `NOT NULL`, mặc định Java `VISIBLE` (`@Builder.Default`) | `VISIBLE`, `HIDDEN` (Admin ẩn), `DELETED` (khách xóa mềm). *Lưu ý: không khai báo `DEFAULT` ở mức DDL SQL.* |
+| `edit_count` | `INT` | `NOT NULL`, mặc định Java `0` (`@Builder.Default`), `CHECK (edit_count IN (0, 1))` | Số lần khách chỉnh sửa (tối đa 1 lần). *Lưu ý: không khai báo `DEFAULT` ở mức DDL SQL.* |
 | `edited_at` | `DATETIME` | `NULL` | Thời điểm khách chỉnh sửa lần duy nhất |
 | `hidden_reason` | `VARCHAR(500)` | `NULL` | Lý do Admin ẩn đánh giá |
 | `hidden_by_id` | `BIGINT` | `NULL`, `FK → users(id)` | Admin thực hiện ẩn |
@@ -106,7 +113,7 @@ erDiagram
 | `order_item_id` | `BIGINT` | `NOT NULL`, `FK → order_items(id)` | Dòng đơn hàng bị khiếu nại |
 | `reason` | `VARCHAR(160)` | `NOT NULL` | Lý do khiếu nại ngắn gọn |
 | `description` | `TEXT` | `NOT NULL` | Mô tả chi tiết vấn đề |
-| `status` | `VARCHAR(16)` | `NOT NULL`, mặc định `OPEN` | `OPEN`, `IN_REVIEW`, `RESOLVED`, `REJECTED` |
+| `status` | `VARCHAR(16)` | `NOT NULL`, mặc định Java `OPEN` (`@Builder.Default`) | `OPEN`, `IN_REVIEW`, `RESOLVED`, `REJECTED`. *Lưu ý: không khai báo `DEFAULT` ở mức DDL SQL.* |
 | `admin_note` | `TEXT` | `NULL` | Phản hồi của Admin hiển thị cho khách hàng (không dùng lưu ghi chú nội bộ bí mật) |
 | `handled_by_id` | `BIGINT` | `NULL`, `FK → users(id)` | Admin tiếp nhận / xử lý |
 | `resolved_at` | `DATETIME` | `NULL` | Thời điểm hoàn tất xử lý (`RESOLVED`/`REJECTED`) |
@@ -153,7 +160,7 @@ erDiagram
 
 ## 3. Quy tắc nghiệp vụ bàn giao cho BE-02 (`#13`)
 
-> **Phạm vi DB-02:** Các quy tắc tầng Service dưới đây được ghi nhận làm tài liệu bàn giao cho `BE-02`, chưa triển khai logic Service/API trong `DB-02`.
+> **Trạng thái triển khai:** Toàn bộ tầng Service/API (`BE-02`) đã được triển khai tại [ReviewService.java](../src/main/java/iostar/vn/postpurchase/ReviewService.java), [ComplaintService.java](../src/main/java/iostar/vn/postpurchase/ComplaintService.java), [PostPurchaseApiController.java](../src/main/java/iostar/vn/postpurchase/PostPurchaseApiController.java) và [AdminPostPurchaseApiController.java](../src/main/java/iostar/vn/postpurchase/AdminPostPurchaseApiController.java).
 
 ### 3.1 Đánh giá sản phẩm (FR-044)
 - Khách hàng chỉ được đánh giá sản phẩm thuộc đơn hàng **`COMPLETED`** của chính mình (`order_item.order.orderStatus == COMPLETED` và `order_item.order.user.id == customerId`).
@@ -166,7 +173,7 @@ erDiagram
 - **Chỉ đánh giá `VISIBLE`** được hiển thị công khai trên Storefront và sử dụng để tính điểm trung bình (`ProductReviewRepository.findAverageRatingByProductIdAndStatus(productId, ReviewStatus.VISIBLE)`).
 
 ### 3.2 Khiếu nại đơn hàng (FR-083)
-- Khách hàng chỉ được khiếu nại **dòng sản phẩm (`order_item`) thuộc đơn hàng `COMPLETED` của chính mình** (xác minh quyền sở hữu qua `order_item.order.user.id == customerId`).
+- Khách hàng chỉ được khiếu nại **dòng sản phẩm (`order_item`) thuộc đơn hàng `COMPLETED` có `completed_at != null` của chính mình** (xác minh quyền sở hữu qua `order_item.order.user.id == customerId`).
 - **Không bổ sung `UNIQUE(order_item_id)`**: mỗi `order_item` chỉ được tồn tại **tối đa 1 khiếu nại đang xử lý (`OPEN` hoặc `IN_REVIEW`)**. Khách hàng được tạo khiếu nại mới nếu khiếu nại trước đó đã kết thúc (`RESOLVED` hoặc `REJECTED`) và vẫn còn trong thời hạn khiếu nại ban đầu.
 - **Thời hạn khiếu nại** tính từ `order_item.order.completed_at` dựa trên `order_item.delivery_group_snapshot`:
   - **`FRESH`:** tối đa **48 giờ** kể từ `completed_at`.

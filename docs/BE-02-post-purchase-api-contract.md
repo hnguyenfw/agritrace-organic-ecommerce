@@ -1,6 +1,13 @@
 # BE-02: Post-Purchase API Contract (Bàn giao cho FE-02)
 
 > Tài liệu mô tả đầy đủ **14 REST API endpoints** cho **Đánh giá sản phẩm (FR-044)** và **Khiếu nại đơn hàng (FR-083)**, định dạng request/response chuẩn `ApiResponse<T>`, phân quyền và bảng mã lỗi nghiệp vụ.
+>
+> **Mã nguồn triển khai:**
+> - [PostPurchaseApiController.java](../src/main/java/iostar/vn/postpurchase/PostPurchaseApiController.java)
+> - [AdminPostPurchaseApiController.java](../src/main/java/iostar/vn/postpurchase/AdminPostPurchaseApiController.java)
+> - [ReviewService.java](../src/main/java/iostar/vn/postpurchase/ReviewService.java)
+> - [ComplaintService.java](../src/main/java/iostar/vn/postpurchase/ComplaintService.java)
+> - [PostPurchaseDtos.java](../src/main/java/iostar/vn/postpurchase/PostPurchaseDtos.java)
 
 ---
 
@@ -9,6 +16,8 @@
   - Thành công: `{ "success": true, "code": "OK", "message": "Thành công", "data": ... }`
   - Lỗi nghiệp vụ: `{ "success": false, "code": "<ERROR_CODE>", "message": "<Thông báo tiếng Việt>", "data": null }`
 - Các request thay đổi dữ liệu (`POST`, `PUT`, `PATCH`, `DELETE`) yêu cầu CSRF token từ `GET /api/csrf`.
+- **Phân trang (clamping):** Tất cả API phân trang (`ReviewService`, `ComplaintService`) ép `page < 0` hoặc `null` về `0`, ép `size <= 0` hoặc `null` về mặc định (`10`), và giới hạn tối đa **`MAX_PAGE_SIZE = 50`**.
+- **Audit Log (`module = "POST_PURCHASE"`):** Các thao tác quản trị ghi `AuditService` gồm `REVIEW_HIDE`, `REVIEW_RESTORE` ([ReviewService.java](../src/main/java/iostar/vn/postpurchase/ReviewService.java)) và `COMPLAINT_STATUS_UPDATE` ([ComplaintService.java](../src/main/java/iostar/vn/postpurchase/ComplaintService.java)).
 
 ---
 
@@ -17,7 +26,7 @@
 ### 2.1 Public (Không cần đăng nhập)
 | Method | Endpoint | Query / Body | Response `data` |
 |---|---|---|---|
-| `GET` | `/api/products/{productId}/reviews` | `?page=0&size=10` | `PublicReviewPageDto` (`productId`, `averageRating`, `totalReviews`, `items` gồm `PublicReviewDto` chỉ các đánh giá `VISIBLE`, phân trang) |
+| `GET` | `/api/products/{productId}/reviews` | `?page=0&size=10` | `PublicReviewPageDto` (`productId`, `averageRating`, `totalReviews`, `items` gồm `PublicReviewDto` chỉ các đánh giá `VISIBLE`, phân trang). *Lưu ý: không kiểm tra sản phẩm tồn tại — `productId` không tồn tại vẫn trả `200 OK` với `averageRating = 0.0`, `totalReviews = 0`, `items = []`.* |
 
 ### 2.2 Customer (Yêu cầu đăng nhập `authenticated`)
 | Method | Endpoint | Content-Type / Body | Response `data` |
@@ -45,7 +54,7 @@
 ## 3. Cấu trúc Response chính
 
 ### `PublicReviewPageDto` & `PublicReviewDto` (Public Storefront)
-> Chỉ trả thông tin hiển thị công khai; **không** lộ `customerId`, `orderItemId`, `orderCode` hay thông tin kiểm duyệt nội bộ. `customerName` được rút gọn (ví dụ `"Nguyễn Minh Anh"` → `"Nguyễn M. A."`).
+> Chỉ trả thông tin hiển thị công khai; **không** lộ `customerId`, `orderItemId`, `orderCode` hay thông tin kiểm duyệt nội bộ. `customerName` được rút gọn bởi `ReviewService.shortenCustomerName`: trả `"Khách hàng"` nếu tên rỗng/null, giữ nguyên nếu chỉ có 1 từ, và viết tắt mọi từ từ từ thứ 2 trở đi (ví dụ `"Nguyễn Minh Anh"` → `"Nguyễn M. A."`).
 ```json
 {
   "productId": 5,
@@ -146,7 +155,7 @@
 |---|---|---|
 | `400` | `INVALID_REVIEW_REQUEST` | Thiếu `productId` / `orderItemId` / body cập nhật |
 | `400` | `INVALID_RATING` | `rating` nằm ngoài `1..5` |
-| `400` | `ORDER_NOT_COMPLETED` | Đơn hàng chưa ở trạng thái `COMPLETED` |
+| `400` | `ORDER_NOT_COMPLETED` | Đơn hàng chưa ở trạng thái `COMPLETED` (hoặc `order.completedAt == null` khi gửi khiếu nại) |
 | `400` | `REVIEW_PRODUCT_MISMATCH` | `productId` không khớp với sản phẩm thuộc `orderItemId` |
 | `400` | `REVIEW_NOT_EDITABLE` | Khách cố sửa đánh giá đang `HIDDEN` hoặc `DELETED` |
 | `400` | `REVIEW_EDIT_LIMIT_EXCEEDED` | Đánh giá đã được chỉnh sửa 1 lần (`editCount >= 1`) |
@@ -162,6 +171,7 @@
 | `400` | `COMPLAINT_REASON_TOO_LONG` | Lý do khiếu nại vượt quá 160 ký tự |
 | `400` | `COMPLAINT_WINDOW_EXPIRED` | Quá hạn 48 giờ (`FRESH`) hoặc 7 ngày (`STANDARD`) từ `completed_at` |
 | `400` | `TOO_MANY_COMPLAINT_IMAGES` | Đính kèm quá 3 ảnh |
+| `400` | *(từ `StorageGateway.uploadWithMeta`)* | File ảnh sai định dạng (`jpg/jpeg/png/webp`), magic bytes không hợp lệ hoặc vượt dung lượng `5MB`/ảnh |
 | `400` | `NO_ISSUED_BATCH_FOR_ITEM` | Không có allocation `ISSUED` cho dòng đơn hàng |
 | `400` | `INVALID_COMPLAINT_STATUS` / `INVALID_COMPLAINT_TRANSITION` | Chuyển sai luồng `OPEN → IN_REVIEW → RESOLVED/REJECTED` hoặc mở lại khiếu nại đã đóng |
 | `400` | `ADMIN_NOTE_REQUIRED` | Admin chốt `RESOLVED` hoặc `REJECTED` nhưng không nhập phản hồi cho khách |

@@ -8,14 +8,12 @@
 
 | Nhóm | Số file | Chi tiết |
 |---|---:|---|
-| **Layouts dùng chung** | 2 | `templates/layout/storefront.html` (8.5 KB), `templates/layout/admin.html` (14.3 KB) |
-| **Fragments dùng chung** | 1 | `templates/fragments/icons.html` (1 SVG `fieldscape` + 19 icon 24×24 dùng `th:replace`) |
-| **Storefront templates (hiện có)** | 18 | `templates/storefront/*.html` (Home, Catalog, Product Detail, Flash Sale, Farms, Trace, Cart, Checkout, Orders, Profile, Auth, VNPay) |
-| **Storefront templates (FE-03 skeleton)** | 2 | `templates/storefront/blog-list.html`, `templates/storefront/blog-detail.html` *(mới thêm, chưa áp CSS redesign)* |
-| **Admin templates (hiện có)** | 11 | `templates/admin/*.html` (Dashboard, Categories, Products, Farms, Batches, Flash Sales, Orders, Order Detail, Reconciliation, Settings, Users) |
-| **Admin templates (FE-03 skeleton)** | 1 | `templates/admin/blog.html` *(mới thêm, chưa áp CSS redesign)* |
-| **CSS tự chủ** | 2 | `static/css/storefront.css` (39.3 KB, 217 class), `static/css/admin.css` (25.5 KB, 145 class) |
-| **Vanilla JS** | 2 | `static/js/storefront.js` (43.2 KB), `static/js/admin.js` (20.5 KB) |
+| **Layouts dùng chung** | 2 | [layout/storefront.html](../src/main/resources/templates/layout/storefront.html), [layout/admin.html](../src/main/resources/templates/layout/admin.html) |
+| **Fragments dùng chung** | 3 | [icons.html](../src/main/resources/templates/fragments/icons.html), [post-purchase-modals.html](../src/main/resources/templates/fragments/post-purchase-modals.html), [product-card.html](../src/main/resources/templates/fragments/product-card.html) |
+| **Storefront templates** | 21 | `templates/storefront/*.html` (bao gồm `blog-list.html`, `blog-detail.html` đã áp Design System v2 và `vnpay-mobile-confirm.html`) |
+| **Admin templates** | 15 | `templates/admin/*.html` (Dashboard, Categories, Products, Farms, Batches, Flash Sales, Orders, Order Detail, Reconciliation, Settings, Users, [blog.html](../src/main/resources/templates/admin/blog.html), [post-purchase.html](../src/main/resources/templates/admin/post-purchase.html), [support.html](../src/main/resources/templates/admin/support.html), [vouchers.html](../src/main/resources/templates/admin/vouchers.html)) |
+| **CSS tự chủ** | 8 | [storefront.css](../src/main/resources/static/css/storefront.css), [admin.css](../src/main/resources/static/css/admin.css), và 6 file Design System v2: [tokens.css](../src/main/resources/static/css/v2/tokens.css), [components.css](../src/main/resources/static/css/v2/components.css), [layout.css](../src/main/resources/static/css/v2/layout.css), [home.css](../src/main/resources/static/css/v2/home.css), [blog.css](../src/main/resources/static/css/v2/blog.css), [post-purchase.css](../src/main/resources/static/css/v2/post-purchase.css) |
+| **Vanilla JS & Vendor** | 8 | [storefront.js](../src/main/resources/static/js/storefront.js), [admin.js](../src/main/resources/static/js/admin.js), [admin-blog.js](../src/main/resources/static/js/admin-blog.js), [admin-post-purchase.js](../src/main/resources/static/js/admin-post-purchase.js), [admin-support.js](../src/main/resources/static/js/admin-support.js), [post-purchase.js](../src/main/resources/static/js/post-purchase.js), [support-widget.js](../src/main/resources/static/js/support-widget.js), [stomp.umd.min.js](../src/main/resources/static/js/vendor/stomp.umd.min.js) |
 | **Thư viện ngoài (CDN)** | 2 | `Chart.js 4.4.7` (`layout/admin.html`), `Leaflet` (trang bản đồ nông trại / QR passport) |
 
 ---
@@ -61,6 +59,8 @@
 | **Storefront Toast** | `#app-toast` | `layout/storefront.html` | Thông báo nhanh (`role="status"`, `aria-live="polite"`) |
 | **Admin Sidebar Drawer** | `#admin-sidebar`, `#admin-drawer-overlay` | `layout/admin.html` | Mở qua `#open-admin-drawer`, đóng qua `#close-admin-drawer` (`admin.js`) |
 | **Admin Toast & Flash Banners** | `#admin-toast`, `.flash-banner` | `layout/admin.html` | 3 biến thể `flash-success`, `flash-error`, `flash-warn` |
+| **Support Chat Widget** | `#support-chat-fab`, `#support-chat-panel` | [layout/storefront.html](../src/main/resources/templates/layout/storefront.html) | Điều khiển bởi [support-widget.js](../src/main/resources/static/js/support-widget.js) (Guest / Customer / Admin) |
+| **Post-Purchase Modals** | Các modal đánh giá & khiếu nại | [post-purchase-modals.html](../src/main/resources/templates/fragments/post-purchase-modals.html) | Điều khiển bởi [post-purchase.js](../src/main/resources/static/js/post-purchase.js) |
 | **Admin Modals (7 `<dialog>`)** | `#recall-batch-modal`, `#correct-log-modal` (`batches.html`); `#revoke-cert-modal` (`farms.html`); `#damage-swap-modal`, `#cancel-order-modal`, `#fail-delivery-modal` (`order-detail.html`); `#refund-modal` (`reconciliation.html`) | `templates/admin/*.html` | Dùng native HTML `<dialog class="admin-modal">`, mở/đóng qua `admin.js` |
 
 ---
@@ -68,9 +68,8 @@
 ## 4. Component dùng chung, CSS trùng lặp & Phụ thuộc giữa các trang
 
 ### 4.1 Component dùng chung hiện có & đề xuất tách Fragment khi redesign
-- **Đã có:** `layout/storefront.html` (topbar, header, footer, mobile nav, cart drawer, toast), `layout/admin.html`, `fragments/icons.html`.
-- **Chưa tách fragment (đang lặp HTML giữa nhiều trang — nên tách khi redesign):**
-  - **Product Card** (lặp ở `home.html`, `catalog.html`, `flash-sale.html`, và sắp tới `blog-detail.html`).
+- **Đã có:** [layout/storefront.html](../src/main/resources/templates/layout/storefront.html), [layout/admin.html](../src/main/resources/templates/layout/admin.html), [icons.html](../src/main/resources/templates/fragments/icons.html), [product-card.html](../src/main/resources/templates/fragments/product-card.html), [post-purchase-modals.html](../src/main/resources/templates/fragments/post-purchase-modals.html).
+- **Chưa tách fragment (có thể tách thêm khi mở rộng redesign):**
   - **Pagination Bar** (dùng ở `catalog.html`, `blog-list.html`, `orders.html`).
   - **Status Badge** (`SAFE`/`NEAR_EXPIRY`/`EXPIRED`/`RECALLED`, trạng thái đơn/thanh toán/vận chuyển).
   - **Breadcrumb & Empty State** (lặp ở hầu hết trang storefront).
@@ -96,15 +95,15 @@
 ## 5. Phần logic FE-03 đã chuẩn bị sẵn (chưa redesign CSS)
 
 - **MVC Controllers mới:**
-  - `StorefrontBlogController` (`GET /blog`, `GET /blog/{slug}`): binding chuyên mục, lọc `category` & `type` (`ARTICLE`/`RECIPE`), phân trang `PostPageDto`, chi tiết bài viết + `RecipeData` (`totalTimeMinutes`), `relatedProducts` (`ACTIVE` còn hàng / `ACTIVE` hết hàng `"Tạm hết hàng"` / ẩn `INACTIVE`), metadata SEO và chuỗi JSON-LD `jsonLdScript`.
-  - `AdminBlogViewController` (`GET /admin/blog`, `GET /admin/blog/{id}` — `@PreAuthorize("hasRole('ADMIN')")`): binding danh sách bài viết phân trang/lọc, danh mục, danh sách sản phẩm liên kết và bài viết đang sửa.
+  - [StorefrontBlogController.java](../src/main/java/iostar/vn/web/StorefrontBlogController.java) (`GET /blog`, `GET /blog/{slug}`): binding chuyên mục, lọc `category` & `type` (`ARTICLE`/`RECIPE`), phân trang `PostPageDto`, chi tiết bài viết + `RecipeData` (`totalTimeMinutes`), `relatedProducts` (`ACTIVE` còn hàng / `ACTIVE` hết hàng `"Tạm hết hàng"` / ẩn `INACTIVE`), metadata SEO và chuỗi JSON-LD `jsonLdScript`.
+  - [AdminBlogViewController.java](../src/main/java/iostar/vn/web/AdminBlogViewController.java) (`GET /admin/blog`, `GET /admin/blog/{id}`, `GET /admin/blog/{id}/preview` — `@PreAuthorize("hasRole('ADMIN')")`): binding danh sách bài viết phân trang/lọc, danh mục, danh sách sản phẩm liên kết, bài viết đang sửa và chế độ xem trước Admin.
 - **SEO `<head>` trong `layout/storefront.html`:** bổ sung có điều kiện `<meta name="description">`, `<link rel="canonical">`, `<meta property="og:*">`, và `<script type="application/ld+json">` (chỉ render khi trang truyền `seo`/`jsonLdScript`, không ảnh hưởng 18 trang hiện có).
 - **Templates skeleton chức năng:** `storefront/blog-list.html`, `storefront/blog-detail.html`, `admin/blog.html` — sẵn sàng để áp giao diện chính thức ngay khi bản thiết kế Ocado được duyệt.
 
 ---
 
-## 6. Checklist đề xuất trước khi bắt đầu CSS Redesign (chờ duyệt)
-- [ ] Duyệt bộ Design Tokens phong cách Ocado (bảng màu, typography, spacing, radius, 4 breakpoint chuẩn).
-- [ ] Duyệt wireframe/layout mới cho Header (có link `Blog`), Footer, Product Card, Cart Drawer, Blog List & Blog Detail (kèm Recipe Card).
-- [ ] Quyết định phạm vi redesign: chỉ **Storefront (20 trang)** hay bao gồm cả **Admin Blog UI** (`/admin/blog`).
-- [ ] Bật lại link `Blog` trên menu `layout/storefront.html` và `layout/admin.html` sau khi hoàn thiện giao diện chính thức của `FE-03`.
+## 6. Checklist đề xuất trước khi bắt đầu CSS Redesign (đã cập nhật tiến độ)
+- [x] Duyệt và triển khai bộ Design Tokens phong cách Ocado (`static/css/v2/*.css`, xem [AGRITRACE-DESIGN-SYSTEM-V2.md](AGRITRACE-DESIGN-SYSTEM-V2.md)).
+- [x] Hoàn thiện Header (có link `Blog`), Footer, Product Card ([product-card.html](../src/main/resources/templates/fragments/product-card.html)), Cart Drawer, Blog List & Blog Detail (kèm Recipe Card).
+- [x] Quyết định phạm vi redesign: hoàn thiện Storefront Design System v2 (Home, Blog, Post-Purchase) & giữ nguyên Admin Design System cho `/admin/blog`.
+- [x] Bật lại link `Blog` trên menu [layout/storefront.html](../src/main/resources/templates/layout/storefront.html) và [layout/admin.html](../src/main/resources/templates/layout/admin.html).
