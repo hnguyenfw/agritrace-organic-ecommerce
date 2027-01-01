@@ -2494,11 +2494,233 @@ a[href] {
   margin-top: auto;
 }
 
+/* ==================== TASK 06: MARKETING ANALYTICS ==================== */
+.dash-v2-mkt-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dash-v2-mkt-sub {
+  font-size: 12.5px;
+  color: #6B7A6F;
+  margin-top: 2px;
+}
+.dash-v2-mkt-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dash-v2-mkt-filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dash-v2-mkt-filter-item label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5A6B60;
+}
+.dash-v2-mkt-filter-item .select {
+  min-width: 155px;
+  height: 36px;
+  padding: 0 28px 0 10px;
+  font-size: 13px;
+}
+.dash-v2-mkt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.dash-v2-mkt-card {
+  display: flex;
+  flex-direction: column;
+}
+.dash-v2-mkt-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dash-v2-mkt-card-sub {
+  font-size: 12px;
+  color: #6B7A6F;
+  margin-top: 2px;
+}
+.dash-v2-mkt-toggle {
+  display: inline-flex;
+  background: #F1F5F2;
+  border: 1px solid #DDE4DD;
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+.dash-v2-mkt-toggle-btn {
+  border: none;
+  background: transparent;
+  color: #5A6B60;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.dash-v2-mkt-toggle-btn.is-active {
+  background: #FFFFFF;
+  color: #174B3B;
+  box-shadow: 0 1px 2px rgba(20, 40, 28, 0.08);
+}
+.dash-v2-mkt-funnel-body {
+  position: relative;
+  margin-top: 16px;
+  flex: 1;
+  min-height: 230px;
+  display: flex;
+  align-items: center;
+}
+.dash-v2-mkt-funnel-layout {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(170px, 46%) 1fr;
+  gap: 16px;
+  align-items: center;
+}
+.dash-v2-mkt-funnel-svg {
+  width: 100%;
+  height: 225px;
+  display: block;
+}
+.dash-v2-mkt-funnel-seg {
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.dash-v2-mkt-funnel-seg:hover {
+  opacity: 0.88;
+}
+.dash-v2-mkt-funnel-rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 225px;
+}
+.dash-v2-mkt-funnel-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  height: 45px;
+  font-size: 13px;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.dash-v2-mkt-funnel-row:hover {
+  background: #F4F8F5;
+}
+.dash-v2-mkt-funnel-label {
+  font-weight: 600;
+  color: #1A241E;
+}
+.dash-v2-mkt-funnel-val {
+  font-weight: 800;
+  color: #1A241E;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.dash-v2-mkt-funnel-pct {
+  font-size: 12.5px;
+  color: #6B7A6F;
+  font-variant-numeric: tabular-nums;
+  min-width: 46px;
+  text-align: right;
+}
+.dash-v2-mkt-tooltip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 20;
+  background: #172B22;
+  color: #FFFFFF;
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+}
+.dash-v2-mkt-funnel-foot {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #EDF1ED;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #46574C;
+}
+.dash-v2-mkt-cr {
+  font-size: 20px;
+  font-weight: 800;
+  color: #174B3B;
+  font-variant-numeric: tabular-nums;
+}
+.dash-v2-mkt-bar-wrap {
+  position: relative;
+  height: 265px;
+  width: 100%;
+  margin-top: 12px;
+}
+.dash-v2-mkt-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+.dash-v2-mkt-table th,
+.dash-v2-mkt-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #EDF1ED;
+  vertical-align: middle;
+}
+.dash-v2-mkt-table th.text-right,
+.dash-v2-mkt-table td.text-right {
+  text-align: right;
+}
+.dash-v2-mkt-table thead th {
+  background: #F4F7F5;
+  color: #46574C;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-bottom: 1px solid #DDE4DD;
+  white-space: nowrap;
+}
+.dash-v2-mkt-table tbody tr:hover {
+  background: #F8FAF8;
+}
+.dash-v2-mkt-table tbody td,
+.dash-v2-mkt-table tfoot td {
+  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+}
+.dash-v2-mkt-table tfoot tr {
+  background: #F8FAF8;
+  border-top: 2px solid #DDE4DD;
+  font-weight: 800;
+  color: #1A241E;
+}
+.dash-v2-mkt-table tfoot td {
+  border-bottom: none;
+}
+
 @media (max-width: 960px) {
   .dash-v2-kpi-grid {
     grid-template-columns: 1fr;
   }
   .dash-v2-batch-grid {
+    grid-template-columns: 1fr;
+  }
+  .dash-v2-mkt-grid {
     grid-template-columns: 1fr;
   }
 }

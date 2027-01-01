@@ -148,7 +148,99 @@
     </div>
   </div>
 
-  <!-- GROUP 3: Cảnh báo cần xử lý -->
+  <!-- GROUP 3: Phân tích Marketing -->
+  <div class="dash-v2-section" id="dashboard-marketing-section">
+    <div class="dash-v2-mkt-head">
+      <div>
+        <h2 class="dash-v2-section-title" style="margin:0">Phân tích Marketing</h2>
+        <div class="dash-v2-mkt-sub" id="mkt-period-subtitle">Phân tích theo thời gian và nguồn truy cập</div>
+      </div>
+      <div class="dash-v2-mkt-filters">
+        <div class="dash-v2-mkt-filter-item">
+          <label for="mkt-utm-source">Nguồn truy cập</label>
+          <select id="mkt-utm-source" class="select">
+            <option value="">Tất cả nguồn</option>
+          </select>
+        </div>
+        <div class="dash-v2-mkt-filter-item">
+          <label for="mkt-data-scope">Loại dữ liệu</label>
+          <select id="mkt-data-scope" class="select">
+            <option value="ALL" selected>Tất cả</option>
+            <option value="REAL">Thực tế</option>
+            <option value="SIMULATED">Mô phỏng</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 50/50 Charts Row -->
+    <div class="dash-v2-mkt-grid">
+      <!-- Left: 5-step Funnel Chart -->
+      <div class="card card-pad dash-v2-mkt-card">
+        <div class="dash-v2-mkt-card-head">
+          <div>
+            <h3 class="card-title">Phễu chuyển đổi khách hàng</h3>
+            <div class="dash-v2-mkt-card-sub">Số phiên duy nhất theo từng bước mua hàng</div>
+          </div>
+        </div>
+        <div id="mkt-funnel-body" class="dash-v2-mkt-funnel-body">
+          <div class="empty-box">Đang tải dữ liệu phễu chuyển đổi...</div>
+        </div>
+        <div class="dash-v2-mkt-funnel-foot">
+          <span>Tỷ lệ chuyển đổi toàn phễu</span>
+          <strong id="mkt-overall-cr" class="dash-v2-mkt-cr">—</strong>
+        </div>
+      </div>
+
+      <!-- Right: Traffic Source Horizontal Bar Chart -->
+      <div class="card card-pad dash-v2-mkt-card">
+        <div class="dash-v2-mkt-card-head">
+          <div>
+            <h3 class="card-title">Hiệu quả theo nguồn truy cập</h3>
+            <div class="dash-v2-mkt-card-sub" id="mkt-bar-subtitle">Số đơn hàng đã hoàn thành</div>
+          </div>
+          <div class="dash-v2-mkt-toggle" role="group" aria-label="Chọn chỉ số biểu đồ nguồn truy cập">
+            <button type="button" class="dash-v2-mkt-toggle-btn is-active" data-mkt-metric="orders">Đơn hàng</button>
+            <button type="button" class="dash-v2-mkt-toggle-btn" data-mkt-metric="revenue">Doanh thu</button>
+          </div>
+        </div>
+        <div class="dash-v2-mkt-bar-wrap">
+          <canvas id="dashboard-mkt-source-chart" aria-label="Biểu đồ hiệu quả theo nguồn truy cập" role="img"></canvas>
+          <div id="mkt-bar-empty" class="empty-box" hidden>Chưa có dữ liệu nguồn truy cập trong khoảng thời gian đã chọn.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detailed Traffic Source Table -->
+    <div class="card card-pad">
+      <div class="dash-v2-mkt-card-head" style="margin-bottom:12px">
+        <div>
+          <h3 class="card-title">Chi tiết hiệu quả nguồn truy cập</h3>
+          <div class="dash-v2-mkt-card-sub">Tỷ lệ chuyển đổi = số phiên mua hàng / số phiên truy cập</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="table dash-v2-mkt-table">
+          <thead>
+            <tr>
+              <th>Nguồn truy cập</th>
+              <th class="text-right">Số phiên</th>
+              <th class="text-right">Phiên mua hàng</th>
+              <th class="text-right">Đơn hoàn thành</th>
+              <th class="text-right">Tỷ lệ chuyển đổi</th>
+              <th class="text-right">Doanh thu thuần</th>
+            </tr>
+          </thead>
+          <tbody id="mkt-source-tbody">
+            <tr><td colspan="6" class="empty-box">Đang tải dữ liệu Marketing...</td></tr>
+          </tbody>
+          <tfoot id="mkt-source-tfoot" hidden></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- GROUP 4: Cảnh báo cần xử lý -->
   <div class="dash-v2-section">
     <h2 class="dash-v2-section-title">Cảnh báo cần xử lý</h2>
 

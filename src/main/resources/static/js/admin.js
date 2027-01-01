@@ -707,6 +707,357 @@
     setTimeout(function () { geoMapInstance && geoMapInstance.invalidateSize(); }, 60);
   }
 
+  // ---- Task 06: Marketing Analytics (Funnel SVG, Traffic Bar, Detail Table) ----
+  var mktSourceChart = null;
+  var lastMarketingData = null;
+  var mktBarMetric = 'orders';
+  var mktRequestSeq = 0;
+
+  var MKT_STAGE_LABELS = {
+    PAGE_VIEW: 'Truy cập website',
+    PRODUCT_VIEW: 'Xem sản phẩm',
+    ADD_TO_CART: 'Thêm vào giỏ hàng',
+    BEGIN_CHECKOUT: 'Bắt đầu thanh toán',
+    PURCHASE: 'Mua hàng thành công'
+  };
+
+  var MKT_FUNNEL_COLORS = ['#114B33', '#1B6545', '#2D7A57', '#4B946F', '#76B38F'];
+
+  function formatSourceLabel(src) {
+    if (!src) return 'Direct';
+    var lower = String(src).toLowerCase();
+    var known = {
+      google: 'Google',
+      facebook: 'Facebook',
+      direct: 'Direct',
+      zalo: 'Zalo',
+      blog: 'Blog',
+      tiktok: 'TikTok'
+    };
+    if (known[lower]) return known[lower];
+    return lower.charAt(0).toUpperCase() + lower.slice(1);
+  }
+
+  function formatPercentVn(val) {
+    var num = Number(val || 0);
+    return num.toFixed(1).replace('.', ',') + '%';
+  }
+
+  function formatDateShortVn(iso) {
+    if (!iso) return '';
+    var parts = String(iso).split('-');
+    if (parts.length !== 3) return iso;
+    return parts[2] + '/' + parts[1] + '/' + parts[0];
+  }
+
+  function updateMarketingSubtitle() {
+    var subEl = document.getElementById('mkt-period-subtitle');
+    if (!subEl) return;
+    var fromEl = document.getElementById('dash-from');
+    var toEl = document.getElementById('dash-to');
+    var fromVal = fromEl && fromEl.value ? formatDateShortVn(fromEl.value) : '';
+    var toVal = toEl && toEl.value ? formatDateShortVn(toEl.value) : '';
+    if (fromVal && toVal) {
+      subEl.textContent = fromVal + ' – ' + toVal + ' · Phân tích theo thời gian và nguồn truy cập';
+    } else {
+      subEl.textContent = 'Phân tích theo thời gian và nguồn truy cập';
+    }
+  }
+
+  function renderMarketingFunnel(data) {
+    var body = document.getElementById('mkt-funnel-body');
+    var crEl = document.getElementById('mkt-overall-cr');
+    if (!body) return;
+
+    var stages = (data && data.funnelStages) ? data.funnelStages : [];
+    var topCount = stages.length ? Number(stages[0].count || 0) : 0;
+
+    if (crEl) {
+      crEl.textContent = topCount > 0 ? formatPercentVn(data.overallConversionRatePercent) : '0,0%';
+    }
+
+    if (!stages.length || topCount === 0) {
+      body.innerHTML = '<div class="empty-box" style="width:100%">Chưa có dữ liệu phễu chuyển đổi cho bộ lọc đã chọn.</div>';
+      return;
+    }
+
+    var svgW = 240;
+    var rowH = 45;
+    var gap = 2;
+    var maxW = 224;
+    var minW = 26;
+    var cx = svgW / 2;
+
+    var widths = stages.map(function (st) {
+      var c = Number(st.count || 0);
+      if (c <= 0) return minW * 0.6;
+      return Math.max(minW, (c / topCount) * maxW);
+    });
+
+    var polygons = stages.map(function (st, i) {
+      var y1 = i * rowH + (i > 0 ? gap : 0);
+      var y2 = (i + 1) * rowH;
+      var wTop = widths[i];
+      var wBot = i < stages.length - 1 ? widths[i + 1] : Math.max(minW * 0.85, wTop * 0.82);
+      var x1L = (cx - wTop / 2).toFixed(1);
+      var x1R = (cx + wTop / 2).toFixed(1);
+      var x2R = (cx + wBot / 2).toFixed(1);
+      var x2L = (cx - wBot / 2).toFixed(1);
+      return '<polygon class="dash-v2-mkt-funnel-seg" data-stage-idx="' + i + '"' +
+        ' points="' + x1L + ',' + y1 + ' ' + x1R + ',' + y1 + ' ' + x2R + ',' + y2 + ' ' + x2L + ',' + y2 + '"' +
+        ' fill="' + (MKT_FUNNEL_COLORS[i] || '#4B946F') + '" />';
+    }).join('');
+
+    var rowsHtml = stages.map(function (st, i) {
+      var label = MKT_STAGE_LABELS[st.stage] || st.label || st.stage;
+      return '<div class="dash-v2-mkt-funnel-row" data-stage-idx="' + i + '">' +
+        '<span class="dash-v2-mkt-funnel-label">' + escapeHtml(label) + '</span>' +
+        '<span class="dash-v2-mkt-funnel-val">' + formatNumber(st.count || 0) + '</span>' +
+        '<span class="dash-v2-mkt-funnel-pct">' + formatPercentVn(st.conversionFromTopPercent) + '</span>' +
+      '</div>';
+    }).join('');
+
+    body.innerHTML =
+      '<div class="dash-v2-mkt-funnel-layout">' +
+        '<svg class="dash-v2-mkt-funnel-svg" viewBox="0 0 ' + svgW + ' ' + (rowH * stages.length) + '" role="img" aria-label="Phễu chuyển đổi 5 bước">' +
+          polygons +
+        '</svg>' +
+        '<div class="dash-v2-mkt-funnel-rows">' + rowsHtml + '</div>' +
+      '</div>' +
+      '<div class="dash-v2-mkt-tooltip" id="mkt-funnel-tooltip" hidden></div>';
+
+    var tooltip = document.getElementById('mkt-funnel-tooltip');
+    body.querySelectorAll('[data-stage-idx]').forEach(function (el) {
+      el.addEventListener('mousemove', function (evt) {
+        if (!tooltip) return;
+        var idx = Number(el.getAttribute('data-stage-idx'));
+        var st = stages[idx];
+        if (!st) return;
+        var label = MKT_STAGE_LABELS[st.stage] || st.label || st.stage;
+        tooltip.innerHTML =
+          '<strong>' + escapeHtml(label) + '</strong><br/>' +
+          'Số phiên duy nhất: <strong>' + formatNumber(st.count || 0) + '</strong><br/>' +
+          'So với bước đầu: ' + formatPercentVn(st.conversionFromTopPercent) +
+          (idx > 0 ? '<br/>So với bước trước: ' + formatPercentVn(st.conversionFromPreviousPercent) : '');
+        var rect = body.getBoundingClientRect();
+        tooltip.style.left = Math.min(rect.width - 180, Math.max(8, evt.clientX - rect.left + 12)) + 'px';
+        tooltip.style.top = Math.max(4, evt.clientY - rect.top - 48) + 'px';
+        tooltip.hidden = false;
+      });
+      el.addEventListener('mouseleave', function () {
+        if (tooltip) tooltip.hidden = true;
+      });
+    });
+  }
+
+  var mktBarValueLabelPlugin = {
+    id: 'mktBarValueLabel',
+    afterDatasetsDraw: function (chart) {
+      var ctx = chart.ctx;
+      var meta = chart.getDatasetMeta(0);
+      var data = chart.data.datasets[0].data || [];
+      ctx.save();
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#1A241E';
+      ctx.textBaseline = 'middle';
+      meta.data.forEach(function (bar, i) {
+        var val = Number(data[i] || 0);
+        var label = mktBarMetric === 'revenue'
+          ? (val >= 1000000 ? (val / 1000000).toFixed(1).replace('.', ',') + ' tr' : formatNumber(val) + ' đ')
+          : formatNumber(val);
+        ctx.fillText(label, bar.x + 8, bar.y);
+      });
+      ctx.restore();
+    }
+  };
+
+  function renderMarketingSourceBar(data) {
+    var canvas = document.getElementById('dashboard-mkt-source-chart');
+    var emptyEl = document.getElementById('mkt-bar-empty');
+    var subEl = document.getElementById('mkt-bar-subtitle');
+    if (!canvas) return;
+
+    if (subEl) {
+      subEl.textContent = mktBarMetric === 'revenue'
+        ? 'Doanh thu thuần (không gồm phí vận chuyển)'
+        : 'Số đơn hàng đã hoàn thành';
+    }
+
+    var rawSources = (data && data.trafficSources) ? data.trafficSources.slice() : [];
+    rawSources.sort(function (a, b) {
+      return mktBarMetric === 'revenue'
+        ? Number(b.netRevenueVnd || 0) - Number(a.netRevenueVnd || 0)
+        : Number(b.completedOrders || 0) - Number(a.completedOrders || 0);
+    });
+
+    if (mktSourceChart) {
+      mktSourceChart.destroy();
+      mktSourceChart = null;
+    }
+
+    if (!rawSources.length || typeof window.Chart === 'undefined') {
+      canvas.hidden = true;
+      if (emptyEl) emptyEl.hidden = false;
+      return;
+    }
+
+    canvas.hidden = false;
+    if (emptyEl) emptyEl.hidden = true;
+
+    var labels = rawSources.map(function (s) { return formatSourceLabel(s.utmSource); });
+    var values = rawSources.map(function (s) {
+      return mktBarMetric === 'revenue' ? Number(s.netRevenueVnd || 0) : Number(s.completedOrders || 0);
+    });
+    var maxVal = Math.max.apply(null, values.concat([1]));
+
+    mktSourceChart = new window.Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: mktBarMetric === 'revenue' ? 'Doanh thu thuần (đ)' : 'Đơn hoàn thành',
+          data: values,
+          backgroundColor: '#3D835B',
+          borderRadius: 4,
+          barThickness: 22
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { right: 56 } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (ctx) {
+                var s = rawSources[ctx.dataIndex];
+                if (!s) return '';
+                return [
+                  'Đơn hoàn thành: ' + formatNumber(s.completedOrders || 0),
+                  'Doanh thu thuần: ' + formatVnd(s.netRevenueVnd || 0),
+                  'Số phiên: ' + formatNumber(s.sessions || 0) + ' (' + formatPercentVn(s.conversionRatePercent) + ')'
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            suggestedMax: maxVal * 1.15,
+            grid: { color: '#EDF1ED' },
+            title: {
+              display: true,
+              text: mktBarMetric === 'revenue' ? 'Doanh thu thuần (đ)' : 'Số đơn hàng',
+              color: '#6B7A6F',
+              font: { size: 11.5 }
+            },
+            ticks: {
+              callback: function (v) {
+                return mktBarMetric === 'revenue'
+                  ? (v >= 1000000 ? (v / 1000000) + 'tr' : formatNumber(v))
+                  : formatNumber(v);
+              }
+            }
+          },
+          y: {
+            grid: { display: false },
+            ticks: { color: '#1A241E', font: { size: 12.5, weight: '600' } }
+          }
+        }
+      },
+      plugins: [mktBarValueLabelPlugin]
+    });
+  }
+
+  function renderMarketingTable(data) {
+    var tbody = document.getElementById('mkt-source-tbody');
+    var tfoot = document.getElementById('mkt-source-tfoot');
+    if (!tbody) return;
+
+    var sources = (data && data.trafficSources) ? data.trafficSources : [];
+    if (!sources.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-box">Chưa có dữ liệu nguồn truy cập cho bộ lọc đã chọn.</td></tr>';
+      if (tfoot) {
+        tfoot.innerHTML = '';
+        tfoot.hidden = true;
+      }
+      return;
+    }
+
+    var totalPurchaseSessions = 0;
+    tbody.innerHTML = sources.map(function (s) {
+      totalPurchaseSessions += Number(s.purchaseSessions || 0);
+      return '<tr>' +
+        '<td><strong>' + escapeHtml(formatSourceLabel(s.utmSource)) + '</strong></td>' +
+        '<td class="text-right">' + formatNumber(s.sessions || 0) + '</td>' +
+        '<td class="text-right">' + formatNumber(s.purchaseSessions || 0) + '</td>' +
+        '<td class="text-right">' + formatNumber(s.completedOrders || 0) + '</td>' +
+        '<td class="text-right">' + formatPercentVn(s.conversionRatePercent) + '</td>' +
+        '<td class="text-right"><strong>' + formatVnd(s.netRevenueVnd || 0) + '</strong></td>' +
+      '</tr>';
+    }).join('');
+
+    if (tfoot) {
+      var totalSessions = Number(data.totalSessions || 0);
+      var tableTotalCr = totalSessions > 0 ? (totalPurchaseSessions * 100.0) / totalSessions : 0;
+      tfoot.innerHTML = '<tr>' +
+        '<td>Tổng cộng</td>' +
+        '<td class="text-right">' + formatNumber(totalSessions) + '</td>' +
+        '<td class="text-right">' + formatNumber(totalPurchaseSessions) + '</td>' +
+        '<td class="text-right">' + formatNumber(data.completedOrders || 0) + '</td>' +
+        '<td class="text-right">' + formatPercentVn(tableTotalCr) + '</td>' +
+        '<td class="text-right">' + formatVnd(data.netRevenueVnd || 0) + '</td>' +
+      '</tr>';
+      tfoot.hidden = false;
+    }
+  }
+
+  function syncMarketingSourceOptions(availableSources) {
+    var selectEl = document.getElementById('mkt-utm-source');
+    if (!selectEl || !Array.isArray(availableSources)) return;
+    var currentVal = selectEl.value || '';
+    var opts = ['<option value="">Tất cả nguồn</option>'];
+    availableSources.forEach(function (src) {
+      var val = String(src || '');
+      var sel = currentVal === val ? ' selected' : '';
+      opts.push('<option value="' + escapeHtml(val) + '"' + sel + '>' + escapeHtml(formatSourceLabel(val)) + '</option>');
+    });
+    selectEl.innerHTML = opts.join('');
+  }
+
+  async function loadMarketingAnalytics() {
+    var section = document.getElementById('dashboard-marketing-section');
+    if (!section) return;
+
+    updateMarketingSubtitle();
+    var fromEl = document.getElementById('dash-from');
+    var toEl = document.getElementById('dash-to');
+    var srcEl = document.getElementById('mkt-utm-source');
+    var scopeEl = document.getElementById('mkt-data-scope');
+
+    var params = new URLSearchParams();
+    if (fromEl && fromEl.value) params.set('from', fromEl.value);
+    if (toEl && toEl.value) params.set('to', toEl.value);
+    if (srcEl && srcEl.value) params.set('utmSource', srcEl.value);
+    params.set('dataScope', (scopeEl && scopeEl.value) ? scopeEl.value : 'ALL');
+
+    var reqSeq = ++mktRequestSeq;
+    try {
+      var data = await apiFetchJson('/api/admin/dashboard/marketing?' + params.toString());
+      if (reqSeq !== mktRequestSeq) return;
+      lastMarketingData = data || {};
+      syncMarketingSourceOptions(lastMarketingData.availableSources);
+      renderMarketingFunnel(lastMarketingData);
+      renderMarketingSourceBar(lastMarketingData);
+      renderMarketingTable(lastMarketingData);
+    } catch (err) {
+      showToast(err.message || 'Không thể tải dữ liệu phân tích Marketing');
+    }
+  }
+
   async function loadDashboard() {
     var root = document.getElementById('dashboard-app');
     if (!root) return;
@@ -744,6 +1095,7 @@
       showToast(err.message || 'Không thể tải dữ liệu Dashboard');
       renderComboFallback([], [], []);
     }
+    loadMarketingAnalytics();
   }
 
   function initDashboard() {
@@ -771,6 +1123,25 @@
         loadDashboard();
       });
     }
+    var mktSourceSelect = document.getElementById('mkt-utm-source');
+    if (mktSourceSelect) {
+      mktSourceSelect.addEventListener('change', loadMarketingAnalytics);
+    }
+    var mktScopeSelect = document.getElementById('mkt-data-scope');
+    if (mktScopeSelect) {
+      mktScopeSelect.addEventListener('change', loadMarketingAnalytics);
+    }
+    document.querySelectorAll('[data-mkt-metric]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        mktBarMetric = btn.getAttribute('data-mkt-metric') || 'orders';
+        document.querySelectorAll('[data-mkt-metric]').forEach(function (b) {
+          b.classList.toggle('is-active', b === btn);
+        });
+        if (lastMarketingData) {
+          renderMarketingSourceBar(lastMarketingData);
+        }
+      });
+    });
     document.querySelectorAll('[data-alert-tab], [data-alert-group]').forEach(function (btn) {
       if (!btn.hasAttribute('data-alert-target')) return;
       btn.addEventListener('click', function () {
