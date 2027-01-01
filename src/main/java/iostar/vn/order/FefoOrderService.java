@@ -23,6 +23,7 @@ import iostar.vn.settings.SystemSettingsService;
 import iostar.vn.shipping.DeliveryMode;
 import iostar.vn.shipping.ShippingQuote;
 import iostar.vn.shipping.ShippingService;
+import iostar.vn.voucher.VoucherService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -77,6 +78,7 @@ public class FefoOrderService {
 	private final ShippingService shippingService;
 	private final SystemSettingsService systemSettingsService;
 	private final AuditService auditService;
+	private final VoucherService voucherService;
 	private final PlatformTransactionManager transactionManager;
 	private final Clock clock;
 
@@ -114,6 +116,7 @@ public class FefoOrderService {
 		appendField(canonical, "deliveryMode", req.deliveryMode() != null ? req.deliveryMode().name() : "");
 		appendField(canonical, "paymentMethod", req.paymentMethod() != null ? req.paymentMethod().name() : "");
 		appendField(canonical, "note", norm(req.note()));
+		appendField(canonical, "voucherCode", norm(req.voucherCode()).toUpperCase(Locale.ROOT));
 
 		StringBuilder linesPayload = new StringBuilder(256);
 		for (int i = 0; i < sortedLines.size(); i++) {
@@ -490,6 +493,11 @@ public class FefoOrderService {
 
 		// saveAndFlush ensures UNIQUE(user_id, idempotency_key) violations trigger immediately inside the try block
 		Order saved = orderRepository.saveAndFlush(order);
+
+		if (req.voucherCode() != null && !req.voucherCode().isBlank()) {
+			voucherService.reserveForOrder(userId, saved, req.voucherCode());
+			saved = orderRepository.saveAndFlush(saved);
+		}
 
 		if (!purchasedLineKeys.isEmpty()) {
 			cartItemRepository.deleteByUserIdAndLineKeyIn(userId, purchasedLineKeys);

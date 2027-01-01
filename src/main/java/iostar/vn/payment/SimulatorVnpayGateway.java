@@ -60,7 +60,7 @@ public class SimulatorVnpayGateway implements VnpayGateway {
 
 		String signature = VnpaySignatureUtil.signParams(params, hybridProperties.getVnpay().getHashSecret());
 		params.put("vnp_SecureHash", signature);
-		return baseUrl + "/sandbox/vnpay/pay?" + VnpaySignatureUtil.buildQueryString(params);
+		return "/sandbox/vnpay/pay?" + VnpaySignatureUtil.buildQueryString(params);
 	}
 
 	@Override

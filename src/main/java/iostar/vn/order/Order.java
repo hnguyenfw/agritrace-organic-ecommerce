@@ -125,6 +125,13 @@ public class Order {
 	@Column(name = "subtotal_vnd", nullable = false)
 	private long subtotalVnd;
 
+	@Column(name = "voucher_code", length = 40)
+	private String voucherCode;
+
+	@Column(name = "discount_vnd", nullable = false)
+	@Builder.Default
+	private long discountVnd = 0L;
+
 	@Column(name = "shipping_fee_vnd", nullable = false)
 	private long shippingFeeVnd;
 

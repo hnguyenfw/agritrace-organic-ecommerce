@@ -216,6 +216,17 @@
               </div>
             </div>
 
+            <div class="mt-3" style="padding-top:10px;border-top:1px solid #edf3ef">
+              <label for="co-voucher-input" class="field-label">Mã giảm giá (Voucher)</label>
+              <div class="flex gap-2" style="align-items:stretch">
+                <input id="co-voucher-input" class="field" placeholder="Nhập mã (VD: AGRIFRESH15)" style="text-transform:uppercase;flex:1" />
+                <button type="button" id="co-voucher-apply-btn" class="btn btn-outline btn-sm" style="white-space:nowrap">Áp dụng</button>
+                <button type="button" id="co-voucher-clear-btn" class="btn btn-outline btn-sm" hidden style="white-space:nowrap">Hủy</button>
+              </div>
+              <div id="co-voucher-msg" class="text-xs mt-1" hidden></div>
+              <div id="co-voucher-list" class="flex gap-2 mt-2" style="flex-wrap:wrap"></div>
+            </div>
+
             <div class="mt-3">
               <div class="summary-row">
                 <span>Tổng khối lượng</span>
@@ -224,6 +235,10 @@
               <div class="summary-row">
                 <span>Tạm tính</span>
                 <strong th:text="${#numbers.formatInteger(cart.subtotalVnd, 1, 'POINT')} + 'đ'">0đ</strong>
+              </div>
+              <div class="summary-row" id="co-discount-row" hidden>
+                <span>Giảm giá Voucher (<span id="co-discount-code"></span>)</span>
+                <strong id="co-discount-amount" style="color:#16a34a">-0đ</strong>
               </div>
               <div class="summary-row">
                 <span>Phí vận chuyển</span>

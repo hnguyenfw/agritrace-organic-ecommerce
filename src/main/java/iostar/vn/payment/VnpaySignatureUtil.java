@@ -75,7 +75,16 @@ public final class VnpaySignatureUtil {
 	}
 
 	public static String buildQueryString(Map<String, String> params) {
-		Map<String, String> sorted = filterAndSort(params);
+		Map<String, String> sorted = new TreeMap<>();
+		if (params != null) {
+			for (Map.Entry<String, String> entry : params.entrySet()) {
+				String key = entry.getKey();
+				String value = entry.getValue();
+				if (key != null && value != null && !value.isBlank()) {
+					sorted.put(key, value);
+				}
+			}
+		}
 		StringBuilder sb = new StringBuilder();
 		for (Map.Entry<String, String> entry : sorted.entrySet()) {
 			if (sb.length() > 0) {

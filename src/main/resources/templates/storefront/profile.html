@@ -28,6 +28,14 @@
       <div class="alert alert-success mb-4" th:if="${successMessage != null}" th:text="${successMessage}"></div>
       <div class="alert alert-danger mb-4" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
 
+      <div class="card mb-4" th:if="${user != null}" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <span class="text-xs text-soft">Điểm thưởng tích lũy (Social Media Sharing)</span>
+          <div style="font-size:24px;font-weight:800;color:#174b3b" th:text="${user.rewardPoints} + ' điểm'">0 điểm</div>
+        </div>
+        <span class="badge badge-safe">+10 điểm mỗi lượt chia sẻ sản phẩm / công thức Blog (tối đa 50 điểm/ngày)</span>
+      </div>
+
       <div class="checkout-grid-2">
         <div class="card">
           <h2 style="margin:0 0 14px;font-size:18px;font-weight:800">Thông tin cá nhân</h2>

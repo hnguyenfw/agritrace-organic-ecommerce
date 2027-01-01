@@ -649,11 +649,68 @@
           <div class="summary-row"><span>Số dòng đã chọn</span><strong>${cart.selectedCount} / ${cart.totalItems}</strong></div>
           <div class="summary-row"><span>Tổng khối lượng</span><strong>${(cart.totalWeightGrams / 1000).toFixed(2)} kg</strong></div>
           <div class="summary-row"><span>Nhóm hàng tươi sống (FRESH)</span><strong>${cart.containsFresh ? 'Có' : 'Không'}</strong></div>
-          <div class="summary-row total"><span>Tạm tính</span><span style="color:#174b3b">${formatVnd(cart.subtotalVnd)}</span></div>
+          <div class="mt-3" style="padding-top:10px;border-top:1px solid #edf3ef">
+            <label for="cart-voucher-input" class="field-label">Mã giảm giá (Voucher)</label>
+            <div class="flex gap-2">
+              <input id="cart-voucher-input" class="field" placeholder="Nhập mã giảm giá…" style="text-transform:uppercase;flex:1" />
+              <button type="button" id="cart-voucher-btn" class="btn btn-outline btn-sm" style="white-space:nowrap">Áp dụng</button>
+            </div>
+            <div id="cart-voucher-msg" class="text-xs mt-1" hidden></div>
+          </div>
+          <div class="summary-row mt-2" id="cart-discount-row" hidden><span>Giảm giá Voucher</span><strong id="cart-discount-val" style="color:#16a34a">-0đ</strong></div>
+          <div class="summary-row total"><span>Tạm tính</span><span id="cart-final-subtotal" style="color:#174b3b">${formatVnd(cart.subtotalVnd)}</span></div>
           <a href="/thanh-toan" class="btn btn-primary btn-block mt-4 ${cart.selectedCount <= 0 ? 'disabled' : ''}" ${cart.selectedCount <= 0 ? 'aria-disabled="true" onclick="return false;"' : ''}>Tiến hành thanh toán</a>
           <a href="/san-pham" class="btn btn-outline btn-block mt-2">Tiếp tục mua sắm</a>
         </aside>
       </div>`;
+
+    const cartVoucherInput = document.getElementById('cart-voucher-input');
+    const cartVoucherBtn = document.getElementById('cart-voucher-btn');
+    const cartVoucherMsg = document.getElementById('cart-voucher-msg');
+    const cartDiscountRow = document.getElementById('cart-discount-row');
+    const cartDiscountVal = document.getElementById('cart-discount-val');
+    const cartFinalSubtotal = document.getElementById('cart-final-subtotal');
+    if (cartVoucherInput && cartVoucherBtn) {
+      const savedVoucher = sessionStorage.getItem('agritrace_voucher_code') || '';
+      if (savedVoucher) cartVoucherInput.value = savedVoucher;
+      const applyCartVoucher = async () => {
+        const code = cartVoucherInput.value.trim().toUpperCase();
+        if (!code) {
+          sessionStorage.removeItem('agritrace_voucher_code');
+          if (cartDiscountRow) cartDiscountRow.hidden = true;
+          if (cartFinalSubtotal) cartFinalSubtotal.textContent = formatVnd(cart.subtotalVnd);
+          if (cartVoucherMsg) cartVoucherMsg.hidden = true;
+          return;
+        }
+        try {
+          const res = await apiFetch('/api/vouchers/preview', {
+            method: 'POST',
+            body: JSON.stringify({ code, subtotalVnd: cart.subtotalVnd })
+          });
+          const p = res.data;
+          sessionStorage.setItem('agritrace_voucher_code', p.code);
+          if (cartDiscountRow) cartDiscountRow.hidden = false;
+          if (cartDiscountVal) cartDiscountVal.textContent = `-${formatVnd(p.discountVnd)}`;
+          if (cartFinalSubtotal) cartFinalSubtotal.textContent = formatVnd(p.subtotalAfterDiscountVnd);
+          if (cartVoucherMsg) {
+            cartVoucherMsg.textContent = `Áp dụng mã ${p.code} thành công (-${formatVnd(p.discountVnd)}).`;
+            cartVoucherMsg.style.color = '#166534';
+            cartVoucherMsg.hidden = false;
+          }
+        } catch (err) {
+          sessionStorage.removeItem('agritrace_voucher_code');
+          if (cartDiscountRow) cartDiscountRow.hidden = true;
+          if (cartFinalSubtotal) cartFinalSubtotal.textContent = formatVnd(cart.subtotalVnd);
+          if (cartVoucherMsg) {
+            cartVoucherMsg.textContent = err.message;
+            cartVoucherMsg.style.color = '#dc2626';
+            cartVoucherMsg.hidden = false;
+          }
+        }
+      };
+      cartVoucherBtn.addEventListener('click', applyCartVoucher);
+      if (savedVoucher && cart.subtotalVnd > 0) applyCartVoucher();
+    }
 
     root.querySelectorAll('[data-cart-qty]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -873,6 +930,102 @@
     const subtotal = Number(form.dataset.subtotal || 0);
     const weightGrams = Number(form.dataset.weight || 0);
     const containsFresh = form.dataset.containsFresh === 'true';
+
+    const voucherInput = document.getElementById('co-voucher-input');
+    const voucherApplyBtn = document.getElementById('co-voucher-apply-btn');
+    const voucherClearBtn = document.getElementById('co-voucher-clear-btn');
+    const voucherMsgEl = document.getElementById('co-voucher-msg');
+    const voucherListEl = document.getElementById('co-voucher-list');
+    const discountRowEl = document.getElementById('co-discount-row');
+    const discountCodeEl = document.getElementById('co-discount-code');
+    const discountAmountEl = document.getElementById('co-discount-amount');
+
+    let appliedVoucherCode = null;
+    let appliedDiscountVnd = 0;
+    let currentShippingFeeVnd = 0;
+
+    function updateGrandTotal() {
+      const finalTotal = Math.max(0, subtotal - appliedDiscountVnd) + currentShippingFeeVnd;
+      totalEl.textContent = formatVnd(finalTotal);
+    }
+
+    async function applyVoucher(rawCode) {
+      const code = (rawCode || '').trim().toUpperCase();
+      if (!code) return;
+      try {
+        const res = await apiFetch('/api/vouchers/preview', {
+          method: 'POST',
+          body: JSON.stringify({ code, subtotalVnd: subtotal })
+        });
+        const p = res.data;
+        appliedVoucherCode = p.code;
+        appliedDiscountVnd = Number(p.discountVnd || 0);
+        sessionStorage.setItem('agritrace_voucher_code', p.code);
+        if (voucherInput) voucherInput.value = p.code;
+        if (voucherClearBtn) voucherClearBtn.hidden = false;
+        if (discountRowEl) discountRowEl.hidden = false;
+        if (discountCodeEl) discountCodeEl.textContent = p.code;
+        if (discountAmountEl) discountAmountEl.textContent = `-${formatVnd(appliedDiscountVnd)}`;
+        if (voucherMsgEl) {
+          voucherMsgEl.textContent = `Đã áp dụng ${p.code}: giảm ${formatVnd(appliedDiscountVnd)}.`;
+          voucherMsgEl.style.color = '#166534';
+          voucherMsgEl.hidden = false;
+        }
+        updateGrandTotal();
+      } catch (err) {
+        appliedVoucherCode = null;
+        appliedDiscountVnd = 0;
+        if (voucherClearBtn) voucherClearBtn.hidden = true;
+        if (discountRowEl) discountRowEl.hidden = true;
+        if (voucherMsgEl) {
+          voucherMsgEl.textContent = err.message;
+          voucherMsgEl.style.color = '#dc2626';
+          voucherMsgEl.hidden = false;
+        }
+        updateGrandTotal();
+      }
+    }
+
+    function clearVoucher() {
+      appliedVoucherCode = null;
+      appliedDiscountVnd = 0;
+      sessionStorage.removeItem('agritrace_voucher_code');
+      if (voucherInput) voucherInput.value = '';
+      if (voucherClearBtn) voucherClearBtn.hidden = true;
+      if (discountRowEl) discountRowEl.hidden = true;
+      if (voucherMsgEl) voucherMsgEl.hidden = true;
+      updateGrandTotal();
+    }
+
+    async function loadAvailableVouchers() {
+      if (!voucherListEl) return;
+      try {
+        const res = await fetch('/api/vouchers/available', { credentials: 'same-origin' });
+        const json = await res.json();
+        const items = json.data || [];
+        voucherListEl.innerHTML = items.slice(0, 4).map((v) => {
+          const desc = v.discountType === 'PERCENT' ? `-${v.discountValue}%` : `-${formatVnd(v.discountValue)}`;
+          return `<button type="button" class="badge badge-near co-voucher-chip" data-code="${escapeHtml(v.code)}" style="border:1px solid #f59e0b;cursor:pointer" title="${escapeHtml(v.description || v.code)}">${escapeHtml(v.code)} (${desc})</button>`;
+        }).join('');
+        voucherListEl.querySelectorAll('.co-voucher-chip').forEach((btn) => {
+          btn.addEventListener('click', () => applyVoucher(btn.dataset.code));
+        });
+      } catch (err) {
+        // ignore optional quick-pick load failure
+      }
+    }
+
+    if (voucherApplyBtn && voucherInput) {
+      voucherApplyBtn.addEventListener('click', () => applyVoucher(voucherInput.value));
+    }
+    if (voucherClearBtn) {
+      voucherClearBtn.addEventListener('click', clearVoucher);
+    }
+    loadAvailableVouchers();
+    const carriedVoucher = sessionStorage.getItem('agritrace_voucher_code');
+    if (carriedVoucher) {
+      applyVoucher(carriedVoucher);
+    }
 
     // Stable idempotency key per checkout page view
     const idemInput = document.getElementById('co-idempotency-key');
@@ -1204,7 +1357,8 @@
 
       if (!isPickup && !districtId) {
         shipFeeEl.textContent = 'Chọn địa chỉ để tính phí';
-        totalEl.textContent = formatVnd(subtotal);
+        currentShippingFeeVnd = 0;
+        updateGrandTotal();
         return;
       }
 
@@ -1221,8 +1375,9 @@
           })
         });
         const quote = res.data;
+        currentShippingFeeVnd = Number(quote.feeVnd || 0);
         shipFeeEl.textContent = quote.freeShipApplied ? '0đ (Miễn phí)' : formatVnd(quote.feeVnd);
-        totalEl.textContent = formatVnd(subtotal + Number(quote.feeVnd || 0));
+        updateGrandTotal();
         const formattedEta = mode === 'STANDARD_GHN'
           ? formatVnDate(quote.ghnExpectedDate || quote.expectedDeliveryUtc7, false)
           : formatVnDate(quote.expectedDeliveryUtc7, true);
@@ -1230,7 +1385,8 @@
         etaBox.hidden = false;
       } catch (err) {
         shipFeeEl.textContent = 'Chưa hợp lệ';
-        totalEl.textContent = formatVnd(subtotal);
+        currentShippingFeeVnd = 0;
+        updateGrandTotal();
         errBox.textContent = err.message;
         errBox.hidden = false;
       }
@@ -1457,7 +1613,8 @@
         addressLine: addressInput ? (addressInput.value.trim() || null) : null,
         deliveryMode: mode,
         paymentMethod,
-        note: form.note.value.trim() || null
+        note: form.note.value.trim() || null,
+        voucherCode: appliedVoucherCode
       };
 
       submitting = true;
@@ -1581,12 +1738,59 @@
     });
   }
 
+  // ---- Social Media Sharing & Loyalty Points ----
+  function initSocialShare() {
+    document.querySelectorAll('.at-share-bar').forEach((bar) => {
+      const targetType = bar.dataset.shareType || '';
+      const targetSlug = bar.dataset.shareSlug || '';
+      const targetTitle = bar.dataset.shareTitle || document.title;
+
+      bar.querySelectorAll('.at-share-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const platform = btn.dataset.platform || 'COPY_LINK';
+          const shareUrl = window.location.href;
+
+          if (platform === 'FACEBOOK') {
+            window.open(
+              `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`,
+              '_blank',
+              'noopener,noreferrer,width=600,height=480'
+            );
+          } else if (platform === 'ZALO') {
+            window.open(
+              `https://sp.zalo.me/share_inline?d=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ url: shareUrl, title: targetTitle })))))}`,
+              '_blank',
+              'noopener,noreferrer,width=600,height=480'
+            );
+          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(shareUrl);
+            } catch {
+              // ignore clipboard permission errors
+            }
+          }
+
+          try {
+            const res = await apiFetch('/api/social-share/reward', {
+              method: 'POST',
+              body: JSON.stringify({ platform, targetType, targetSlug })
+            });
+            showToast(res.message || res.data?.message || 'Đã ghi nhận chia sẻ!');
+          } catch (err) {
+            showToast(err.message || 'Không thể ghi nhận điểm chia sẻ', true);
+          }
+        });
+      });
+    });
+  }
+
   // ---- Boot ----
   document.addEventListener('DOMContentLoaded', async () => {
     initShell();
     initProductDetail();
     initTracePassport();
     initFarmsMap();
+    initSocialShare();
     await autoMergeGuestCartIfNeeded();
     try {
       const cart = await fetchCurrentCart();

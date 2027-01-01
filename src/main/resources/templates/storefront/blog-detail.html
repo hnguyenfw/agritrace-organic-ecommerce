@@ -102,6 +102,13 @@
       <div class="at-article-content"
            th:if="${post.content() != null and !post.content().isBlank()}"
            th:utext="${post.content()}"></div>
+
+      <div class="at-share-bar mt-4" th:attr="data-share-type='BLOG',data-share-slug=${post.slug()},data-share-title=${post.title()}">
+        <span class="text-xs fw-bold" style="color:#174b3b">Chia sẻ công thức (+10 điểm):</span>
+        <button type="button" class="btn btn-outline btn-xs at-share-btn" data-platform="FACEBOOK">Facebook</button>
+        <button type="button" class="btn btn-outline btn-xs at-share-btn" data-platform="ZALO">Zalo</button>
+        <button type="button" class="btn btn-outline btn-xs at-share-btn" data-platform="COPY_LINK">Sao chép link</button>
+      </div>
     </div>
   </div>
 
@@ -137,6 +144,13 @@
          th:text="${post.excerpt()}">Tóm tắt</p>
 
       <div class="at-article-content" th:utext="${post.content()}">Nội dung bài viết</div>
+
+      <div class="at-share-bar mt-4" th:attr="data-share-type='BLOG',data-share-slug=${post.slug()},data-share-title=${post.title()}">
+        <span class="text-xs fw-bold" style="color:#174b3b">Chia sẻ bài viết (+10 điểm):</span>
+        <button type="button" class="btn btn-outline btn-xs at-share-btn" data-platform="FACEBOOK">Facebook</button>
+        <button type="button" class="btn btn-outline btn-xs at-share-btn" data-platform="ZALO">Zalo</button>
+        <button type="button" class="btn btn-outline btn-xs at-share-btn" data-platform="COPY_LINK">Sao chép link</button>
+      </div>
     </div>
   </div>
 

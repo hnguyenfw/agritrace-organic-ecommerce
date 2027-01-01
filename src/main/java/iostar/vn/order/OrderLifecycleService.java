@@ -19,6 +19,7 @@ import iostar.vn.inventory.ProductBatchRepository;
 import iostar.vn.payment.PaymentTransaction;
 import iostar.vn.payment.PaymentTransactionRepository;
 import iostar.vn.payment.PaymentTransactionStatus;
+import iostar.vn.voucher.VoucherService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -61,6 +62,7 @@ public class OrderLifecycleService {
 	private final InventoryService inventoryService;
 	private final AuditService auditService;
 	private final AnalyticsTrackingService analyticsTrackingService;
+	private final VoucherService voucherService;
 	private final Clock clock;
 
 	@Transactional
@@ -428,6 +430,7 @@ public class OrderLifecycleService {
 		if (order.getPaymentStatus() == PaymentStatus.PAID) {
 			order.setOrderStatus(OrderStatus.COMPLETED);
 			order.setCompletedAt(now);
+			voucherService.markUsedForOrder(order.getId());
 		}
 		order.setUpdatedAt(now);
 		orderRepository.save(order);
@@ -465,6 +468,7 @@ public class OrderLifecycleService {
 			if (order.getCompletedAt() == null) {
 				order.setCompletedAt(now);
 			}
+			voucherService.markUsedForOrder(order.getId());
 			changed = true;
 		}
 		if (changed) {
@@ -505,6 +509,7 @@ public class OrderLifecycleService {
 		order.setCancelledAt(now);
 		order.setCancelReason(trimToNull(reason));
 		order.setUpdatedAt(now);
+		voucherService.releaseForOrder(order.getId());
 
 		releaseReservedStockForLockedOrder(order, lockedBatches, lockedCampaigns, now);
 		orderRepository.save(order);
@@ -536,6 +541,7 @@ public class OrderLifecycleService {
 		order.setCancelledAt(now);
 		order.setCancelReason(trimToNull(reason));
 		order.setUpdatedAt(now);
+		voucherService.releaseForOrder(order.getId());
 
 		if (order.getPaymentMethod() == PaymentMethod.VNPAY) {
 			if (order.getPaymentStatus() == PaymentStatus.PAID) {
@@ -575,6 +581,7 @@ public class OrderLifecycleService {
 		order.setDeliveryFailReason(reason);
 		order.setFailedAt(now);
 		order.setUpdatedAt(now);
+		voucherService.releaseForOrder(order.getId());
 
 		// Do NOT restock on delivery failure (perishable goods are not auto-returned to sellable inventory)
 		if (order.getPaymentMethod() == PaymentMethod.VNPAY && order.getPaymentStatus() == PaymentStatus.PAID) {

@@ -128,6 +128,8 @@ public class SecurityConfig {
 									"/api/products/**",
 									"/api/trace/**",
 									"/api/shipping/**",
+									"/api/vouchers/**",
+									"/api/social-share/**",
 									"/api/cart/**",
 									"/api/blog/**",
 									"/error"

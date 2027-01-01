@@ -108,6 +108,15 @@
               <span class="nav-item-label">Flash Sale cận hạn</span>
             </span>
           </a>
+          <a th:href="@{/admin/ma-giam-gia}"
+             th:classappend="${activePath != null and #strings.startsWith(activePath, '/admin/ma-giam-gia') ? ' active' : ''}"
+             th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/admin/ma-giam-gia') ? 'page' : null}"
+             class="nav-item">
+            <span class="nav-item-main">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path><path d="M13 5v2"></path><path d="M13 17v2"></path><path d="M13 11v2"></path></svg>
+              <span class="nav-item-label">Mã giảm giá (Voucher)</span>
+            </span>
+          </a>
           <a th:href="@{/admin/don-hang}"
              th:classappend="${activePath != null and #strings.startsWith(activePath, '/admin/don-hang') ? ' active' : ''}"
              th:attr="aria-current=${activePath != null and #strings.startsWith(activePath, '/admin/don-hang') ? 'page' : null}"

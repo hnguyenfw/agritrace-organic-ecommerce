@@ -57,6 +57,10 @@ public class User {
 	@Builder.Default
 	private int sessionVersion = 1;
 
+	@Column(name = "reward_points", nullable = false)
+	@Builder.Default
+	private long rewardPoints = 0L;
+
 	@Column(name = "created_at", nullable = false)
 	private LocalDateTime createdAt;
 

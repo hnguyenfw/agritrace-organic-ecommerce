@@ -51,6 +51,9 @@ import iostar.vn.payment.PaymentTransactionRepository;
 import iostar.vn.payment.PaymentTransactionStatus;
 import iostar.vn.settings.SystemSettingsService;
 import iostar.vn.shipping.DeliveryMode;
+import iostar.vn.voucher.Voucher;
+import iostar.vn.voucher.VoucherDiscountType;
+import iostar.vn.voucher.VoucherRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -146,6 +149,7 @@ public class DataSeeder {
 	private final OrderRepository orderRepository;
 	private final PaymentTransactionRepository paymentTransactionRepository;
 	private final AuditLogRepository auditLogRepository;
+	private final VoucherRepository voucherRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final Clock clock;
 
@@ -175,7 +179,66 @@ public class DataSeeder {
 			}
 			blogAndPostPurchaseSeeder.seedIfEmpty();
 			analyticsDataSeeder.seedIfEmpty();
+			dataSeeder.seedVouchersIfNeeded();
 		}
+	}
+
+	@Transactional
+	public void seedVouchersIfNeeded() {
+		if (voucherRepository.count() > 0) {
+			return;
+		}
+		LocalDateTime now = LocalDateTime.now(clock);
+		voucherRepository.saveAll(List.of(
+				Voucher.builder()
+						.code("AGRIFRESH15")
+						.description("Giảm 15% tối đa 30.000đ cho đơn từ 150.000đ")
+						.discountType(VoucherDiscountType.PERCENT)
+						.discountValue(15L)
+						.maxDiscountVnd(30_000L)
+						.minSubtotalVnd(150_000L)
+						.totalQuota(500)
+						.usedCount(18)
+						.maxPerUser(3)
+						.startAt(now.minusDays(30))
+						.endAt(now.plusDays(90))
+						.active(true)
+						.createdAt(now)
+						.updatedAt(now)
+						.build(),
+				Voucher.builder()
+						.code("GIAM20K")
+						.description("Giảm ngay 20.000đ cho đơn từ 120.000đ")
+						.discountType(VoucherDiscountType.FIXED)
+						.discountValue(20_000L)
+						.maxDiscountVnd(null)
+						.minSubtotalVnd(120_000L)
+						.totalQuota(300)
+						.usedCount(24)
+						.maxPerUser(2)
+						.startAt(now.minusDays(15))
+						.endAt(now.plusDays(60))
+						.active(true)
+						.createdAt(now)
+						.updatedAt(now)
+						.build(),
+				Voucher.builder()
+						.code("NONGSAO10")
+						.description("Giảm 10% tối đa 25.000đ cho mọi đơn hàng")
+						.discountType(VoucherDiscountType.PERCENT)
+						.discountValue(10L)
+						.maxDiscountVnd(25_000L)
+						.minSubtotalVnd(0L)
+						.totalQuota(1000)
+						.usedCount(42)
+						.maxPerUser(5)
+						.startAt(now.minusDays(60))
+						.endAt(now.plusDays(120))
+						.active(true)
+						.createdAt(now)
+						.updatedAt(now)
+						.build()
+		));
 	}
 
 	@Transactional

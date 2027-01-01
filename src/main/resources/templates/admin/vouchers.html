@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/admin :: layout('Quản lý Voucher', ~{::section})}">
+<body>
+<section class="stack-lg">
+  <div class="page-header" style="margin-bottom:0">
+    <div>
+      <h1 class="page-title">Quản lý Mã giảm giá (Voucher)</h1>
+      <p class="page-subtitle">Thiết lập mã giảm giá theo phần trăm hoặc số tiền cố định (áp dụng sau Flash Sale, trước phí ship)</p>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <h2 class="card-title mb-3">Tạo mã giảm giá mới</h2>
+    <form th:action="@{/admin/ma-giam-gia}" method="post" class="filter-bar" style="align-items:flex-end">
+      <div class="field" style="min-width:140px">
+        <label for="v-code">Mã Voucher *</label>
+        <input id="v-code" name="code" class="input" required placeholder="AGRIFRESH15" style="text-transform:uppercase" />
+      </div>
+      <div class="field" style="min-width:200px;flex:1">
+        <label for="v-desc">Mô tả</label>
+        <input id="v-desc" name="description" class="input" placeholder="Giảm 15% tối đa 30.000đ cho đơn từ 150.000đ" />
+      </div>
+      <div class="field" style="min-width:130px">
+        <label for="v-type">Loại giảm</label>
+        <select id="v-type" name="discountType" class="select">
+          <option value="PERCENT">Phần trăm (%)</option>
+          <option value="FIXED">Số tiền cố định (đ)</option>
+        </select>
+      </div>
+      <div class="field" style="min-width:110px">
+        <label for="v-val">Giá trị *</label>
+        <input id="v-val" name="discountValue" type="number" min="1" class="input" required placeholder="15" />
+      </div>
+      <div class="field" style="min-width:120px">
+        <label for="v-max">Giảm tối đa (đ)</label>
+        <input id="v-max" name="maxDiscountVnd" type="number" min="0" class="input" placeholder="30000" />
+      </div>
+      <div class="field" style="min-width:130px">
+        <label for="v-min">Đơn tối thiểu (đ)</label>
+        <input id="v-min" name="minSubtotalVnd" type="number" min="0" value="0" class="input" />
+      </div>
+      <div class="field" style="min-width:100px">
+        <label for="v-quota">Tổng lượt *</label>
+        <input id="v-quota" name="totalQuota" type="number" min="1" value="100" class="input" required />
+      </div>
+      <div class="field" style="min-width:100px">
+        <label for="v-user-max">Lượt / khách *</label>
+        <input id="v-user-max" name="maxPerUser" type="number" min="1" value="2" class="input" required />
+      </div>
+      <div class="field" style="min-width:180px">
+        <label for="v-start">Bắt đầu *</label>
+        <input id="v-start" name="startAt" type="datetime-local" class="input" required />
+      </div>
+      <div class="field" style="min-width:180px">
+        <label for="v-end">Kết thúc *</label>
+        <input id="v-end" name="endAt" type="datetime-local" class="input" required />
+      </div>
+      <button type="submit" class="btn btn-primary">+ Tạo Voucher</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Danh sách mã giảm giá</h2>
+        <p class="card-desc">Tổng cộng <strong th:text="${#lists.size(vouchers)}">0</strong> mã giảm giá</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Mã</th>
+            <th>Mô tả</th>
+            <th>Mức giảm</th>
+            <th>Đơn tối thiểu</th>
+            <th>Đã dùng / Tổng</th>
+            <th>Hiệu lực</th>
+            <th>Trạng thái</th>
+            <th class="text-right">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(vouchers)}">
+            <td colspan="8" class="empty-box">Chưa có mã giảm giá nào.</td>
+          </tr>
+          <tr th:each="v : ${vouchers}">
+            <td><strong class="font-mono" th:text="${v.code}">CODE</strong></td>
+            <td th:text="${v.description ?: '—'}">—</td>
+            <td>
+              <span th:if="${v.discountType.name() == 'PERCENT'}"
+                    th:text="${v.discountValue} + '%' + (${v.maxDiscountVnd != null} ? ' (tối đa ' + ${#numbers.formatInteger(v.maxDiscountVnd, 1, 'POINT')} + 'đ)' : '')">10%</span>
+              <span th:if="${v.discountType.name() == 'FIXED'}"
+                    th:text="${#numbers.formatInteger(v.discountValue, 1, 'POINT')} + 'đ'">20.000đ</span>
+            </td>
+            <td th:text="${#numbers.formatInteger(v.minSubtotalVnd, 1, 'POINT')} + 'đ'">0đ</td>
+            <td class="font-mono" th:text="${v.usedCount} + ' / ' + ${v.totalQuota}">0 / 100</td>
+            <td class="text-xs">
+              <div th:text="${#temporals.format(v.startAt, 'dd/MM/yyyy HH:mm')}"></div>
+              <div th:text="'→ ' + ${#temporals.format(v.endAt, 'dd/MM/yyyy HH:mm')}"></div>
+            </td>
+            <td>
+              <span class="badge" th:classappend="${v.active} ? 'badge-safe' : 'badge-neutral'"
+                    th:text="${v.active} ? 'Đang bật' : 'Tạm ngưng'">Đang bật</span>
+            </td>
+            <td class="text-right">
+              <form th:action="@{'/admin/ma-giam-gia/' + ${v.id} + '/toggle'}" method="post" style="display:inline">
+                <button type="submit" class="btn btn-outline btn-xs"
+                        th:text="${v.active} ? 'Tạm ngưng' : 'Kích hoạt'">Tạm ngưng</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</body>
+</html>

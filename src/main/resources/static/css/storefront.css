@@ -2984,3 +2984,14 @@ textarea.field {
     height: min(74dvh, 560px);
   }
 }
+
+.at-share-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f2f8f4;
+  border: 1px solid #d5e6dc;
+}
