@@ -797,3 +797,35 @@
   font-weight: 800;
   color: var(--at-primary);
 }
+
+/* Admin Preview Banner */
+.at-preview-banner {
+  background-color: var(--at-warning-bg);
+  border-bottom: 1px solid var(--at-warning-border);
+  padding-block: 10px;
+}
+
+.at-preview-banner__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--at-space-3);
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--at-warning-text);
+}
+
+/* Share Bar */
+.at-share-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--at-space-2);
+  margin-top: var(--at-space-4);
+}
+
+.at-share-bar__label {
+  font-size: var(--at-text-caption);
+  font-weight: 700;
+  color: var(--at-primary);
+}

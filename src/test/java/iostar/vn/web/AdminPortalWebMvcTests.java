@@ -61,6 +61,7 @@ class AdminPortalWebMvcTests {
 			"/admin/don-hang",
 			"/admin/doi-soat",
 			"/admin/blog",
+			"/admin/ho-tro",
 			"/admin/cau-hinh",
 			"/admin/nguoi-dung"
 	);

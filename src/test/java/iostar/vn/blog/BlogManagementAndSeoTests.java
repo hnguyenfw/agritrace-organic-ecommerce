@@ -418,6 +418,18 @@ class BlogManagementAndSeoTests {
 				.andExpect(jsonPath("$.data.url").value("/uploads/blog/cover-123.jpg"));
 	}
 
+	@Test
+	void unknownCategorySlugPreservesNormalizedRequestedPageAndSize() throws Exception {
+		mockMvc.perform(get("/api/blog/posts")
+						.param("categorySlug", "khong-ton-tai-slug")
+						.param("page", "2")
+						.param("size", "5"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.page").value(2))
+				.andExpect(jsonPath("$.data.size").value(5))
+				.andExpect(jsonPath("$.data.items.length()").value(0));
+	}
+
 	private Product saveProduct(Category category, String name, String slug, ProductStatus status) {
 		return productRepository.save(Product.builder()
 				.category(category)

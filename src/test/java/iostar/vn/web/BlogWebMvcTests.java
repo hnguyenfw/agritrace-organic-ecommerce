@@ -195,7 +195,9 @@ class BlogWebMvcTests {
 				.contains("\"@type\":\"Recipe\"")
 				.contains("200g xà lách MVC")
 				.contains("#related-products")
-				.contains("Tạm hết hàng");
+				.contains("Tạm hết hàng")
+				.contains("at-share-bar__label")
+				.doesNotContain("style=\"color:#174b3b\"");
 
 		mockMvc.perform(get("/blog/" + draftPost.slug()))
 				.andExpect(status().isNotFound());
