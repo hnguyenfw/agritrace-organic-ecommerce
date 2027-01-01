@@ -40,12 +40,14 @@ public class SupportAdminApiController {
 	@GetMapping("/conversations")
 	public ApiResponse<SupportDtos.AdminInboxPageResponse> listConversations(
 			@RequestParam(required = false) SupportConversationStatus status,
+			@RequestParam(required = false) SupportIssueCategory issueCategory,
 			@RequestParam(required = false) SupportIssueCategory category,
 			@RequestParam(required = false) String q,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size
 	) {
-		return ApiResponse.ok(supportChatService.getAdminConversations(status, category, q, page, size));
+		SupportIssueCategory effectiveCategory = issueCategory != null ? issueCategory : category;
+		return ApiResponse.ok(supportChatService.getAdminConversations(status, effectiveCategory, q, page, size));
 	}
 
 	@GetMapping("/conversations/{id}")

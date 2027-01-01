@@ -6,9 +6,11 @@ import iostar.vn.auth.User;
 import iostar.vn.auth.UserRepository;
 import iostar.vn.common.AuditService;
 import iostar.vn.common.AuditSeverity;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
@@ -29,10 +31,10 @@ import java.util.OptionalLong;
 import java.util.Set;
 
 @Component
-@RequiredArgsConstructor
 public class SupportStompChannelInterceptor implements ChannelInterceptor {
 
 	private static final String AUDIT_MODULE = "SUPPORT_WS";
+	private static final String ERROR_QUEUE = "/queue/support/errors";
 	private static final Set<String> USER_SUBSCRIBE_DESTINATIONS = Set.of(
 			"/user/queue/support",
 			"/user/queue/support/errors",
@@ -55,6 +57,25 @@ public class SupportStompChannelInterceptor implements ChannelInterceptor {
 	private final SupportConversationRepository supportConversationRepository;
 	private final AuditService auditService;
 	private final JsonMapper jsonMapper;
+	private final ObjectProvider<SimpMessagingTemplate> messagingTemplateProvider;
+
+	public SupportStompChannelInterceptor(
+			SupportCsrfValidator csrfValidator,
+			SupportWebSocketSessionRegistry sessionRegistry,
+			UserRepository userRepository,
+			SupportConversationRepository supportConversationRepository,
+			AuditService auditService,
+			JsonMapper jsonMapper,
+			@Lazy ObjectProvider<SimpMessagingTemplate> messagingTemplateProvider
+	) {
+		this.csrfValidator = csrfValidator;
+		this.sessionRegistry = sessionRegistry;
+		this.userRepository = userRepository;
+		this.supportConversationRepository = supportConversationRepository;
+		this.auditService = auditService;
+		this.jsonMapper = jsonMapper;
+		this.messagingTemplateProvider = messagingTemplateProvider;
+	}
 
 	@Override
 	public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -101,7 +122,12 @@ public class SupportStompChannelInterceptor implements ChannelInterceptor {
 		}
 
 		switch (command) {
-			case CONNECT, STOMP -> validateCsrf(accessor, principal);
+			case CONNECT, STOMP -> {
+				validateCsrf(accessor, principal);
+				if (user.getRole() == Role.ROLE_ADMIN && accessor.getSessionId() != null) {
+					sessionRegistry.activateAdminPresence(accessor.getSessionId());
+				}
+			}
 			case SUBSCRIBE -> validateSubscribe(accessor, principal, user.getRole());
 			case SEND -> validateSend(accessor, message, principal, user.getRole());
 			default -> {
@@ -190,6 +216,22 @@ public class SupportStompChannelInterceptor implements ChannelInterceptor {
 						AuditSeverity.WARNING,
 						"Từ chối SEND tới hội thoại không thuộc quyền sở hữu trên " + destination
 				);
+				try {
+					SimpMessagingTemplate template = messagingTemplateProvider.getIfAvailable();
+					if (template != null && principal.getEmail() != null) {
+						template.convertAndSendToUser(
+								principal.getEmail(),
+								ERROR_QUEUE,
+								new SupportDtos.StompErrorPayload(
+										"FORBIDDEN",
+										"Bạn không có quyền truy cập hội thoại này",
+										conversationId
+								)
+						);
+					}
+				} catch (Exception ignored) {
+					// Fail-closed: always throw AccessDeniedException below
+				}
 				throw new AccessDeniedException("Bạn không có quyền truy cập hội thoại này");
 			}
 		}

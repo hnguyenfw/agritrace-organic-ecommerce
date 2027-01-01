@@ -845,5 +845,9 @@
         showConnBanner(err.message || 'Không khởi tạo được hỗ trợ trực tuyến', true);
       });
     }
+  } else {
+    ensureInitialized().catch(() => {
+      // Silent background init failure; will retry on user click
+    });
   }
 })();
