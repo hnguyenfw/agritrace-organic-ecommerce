@@ -1,0 +1,12 @@
+.git
+.gitignore
+.mvn/local
+target/
+uploads/
+*.docx
+*.pdf
+*.ps1
+agritrace_issues.json
+DB-03-blog-seo-spec.md
+README.md
+docs/
