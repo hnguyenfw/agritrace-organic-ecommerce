@@ -3,11 +3,17 @@
       th:replace="~{layout/admin :: layout('Dashboard', ~{::section})}">
 <body>
 <section id="dashboard-app" class="dash-v2-shell">
-  <div class="page-header" style="margin-bottom:0">
+  <div class="dash-v2-hero">
     <div>
-      <h1 class="page-title">Tổng quan vận hành AgriTrace</h1>
+      <h1 class="dash-v2-hero-title">Tổng quan vận hành AgriTrace</h1>
+      <p class="dash-v2-hero-sub">Theo dõi doanh thu, tồn kho FEFO, bản đồ nhiệt đơn hàng và hiệu quả Blog SEO</p>
     </div>
-    <button type="button" class="btn btn-outline btn-sm" id="dash-refresh-btn">Làm mới số liệu</button>
+    <div class="dash-v2-hero-actions">
+      <a th:href="@{/admin/don-hang}" class="dash-v2-hero-pill">Đơn hàng</a>
+      <a th:href="@{/admin/lo-hang}" class="dash-v2-hero-pill">Lô hàng QR</a>
+      <a th:href="@{/admin/ma-giam-gia}" class="dash-v2-hero-pill">Voucher</a>
+      <button type="button" class="dash-v2-hero-pill dash-v2-hero-pill--primary" id="dash-refresh-btn">Làm mới số liệu</button>
+    </div>
   </div>
 
   <!-- Filter Bar + Active Province Filter Chip -->
@@ -44,25 +50,48 @@
     </div>
   </div>
 
+  <!-- Clean Section Switcher (reduces visual overload while keeping all charts/IDs mounted) -->
+  <div class="dash-v2-view-tabs" role="tablist" aria-label="Chuyển nhóm chỉ số Dashboard">
+    <button type="button" class="dash-v2-view-tab is-active" data-dash-tab="overview">Tổng quan &amp; Doanh thu</button>
+    <button type="button" class="dash-v2-view-tab" data-dash-tab="inventory">Kho, Vòng đời &amp; Cảnh báo</button>
+    <button type="button" class="dash-v2-view-tab" data-dash-tab="marketing">Marketing &amp; Blog SEO</button>
+    <button type="button" class="dash-v2-view-tab" data-dash-tab="all">Xem tất cả</button>
+  </div>
+
   <!-- GROUP 1: Hiệu quả kinh doanh -->
-  <div class="dash-v2-section">
+  <div class="dash-v2-section" data-dash-section="overview">
     <h2 class="dash-v2-section-title">Hiệu quả kinh doanh</h2>
 
     <div class="dash-v2-kpi-grid" aria-label="KPI hiệu quả kinh doanh">
       <article class="dash-v2-kpi-card" data-kpi="KPI-001">
-        <div class="dash-v2-kpi-label">Doanh thu thuần</div>
+        <div class="dash-v2-kpi-head">
+          <div class="dash-v2-kpi-label">Doanh thu thuần</div>
+          <span class="dash-v2-kpi-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+          </span>
+        </div>
         <div class="dash-v2-kpi-value" id="kpi-001-value">—</div>
         <div class="dash-v2-kpi-meta">Tổng tiền hàng đơn hoàn thành (không gồm phí ship)</div>
       </article>
 
       <article class="dash-v2-kpi-card" data-kpi="KPI-002">
-        <div class="dash-v2-kpi-label">Đơn hàng</div>
+        <div class="dash-v2-kpi-head">
+          <div class="dash-v2-kpi-label">Đơn hàng</div>
+          <span class="dash-v2-kpi-icon dash-v2-kpi-icon--info" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><line x1="3" y1="6" x2="21" y2="6"></line></svg>
+          </span>
+        </div>
         <div class="dash-v2-kpi-value" id="kpi-002-value">—</div>
         <div class="dash-v2-kpi-meta" id="kpi-002-meta">Đang tải số liệu...</div>
       </article>
 
       <article class="dash-v2-kpi-card" data-kpi="KPI-003">
-        <div class="dash-v2-kpi-label">Giá trị đơn TB</div>
+        <div class="dash-v2-kpi-head">
+          <div class="dash-v2-kpi-label">Giá trị đơn TB</div>
+          <span class="dash-v2-kpi-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline><polyline points="16 7 22 7 22 13"></polyline></svg>
+          </span>
+        </div>
         <div class="dash-v2-kpi-value" id="kpi-003-value">—</div>
         <div class="dash-v2-kpi-meta" id="kpi-003-meta">Trung bình mỗi đơn hoàn thành</div>
       </article>
@@ -112,24 +141,39 @@
   </div>
 
   <!-- GROUP 2: Vận hành & tồn kho -->
-  <div class="dash-v2-section">
+  <div class="dash-v2-section" data-dash-section="inventory" hidden>
     <h2 class="dash-v2-section-title">Vận hành &amp; tồn kho</h2>
 
     <div class="dash-v2-kpi-grid" aria-label="KPI vận hành và tồn kho">
       <article class="dash-v2-kpi-card" data-kpi="KPI-004">
-        <div class="dash-v2-kpi-label">Tồn khả dụng</div>
+        <div class="dash-v2-kpi-head">
+          <div class="dash-v2-kpi-label">Tồn khả dụng</div>
+          <span class="dash-v2-kpi-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"></path><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path></svg>
+          </span>
+        </div>
         <div class="dash-v2-kpi-value" id="kpi-004-value">—</div>
         <div class="dash-v2-kpi-meta" id="kpi-004-meta">Đang kiểm tra tồn kho hiện tại...</div>
       </article>
 
       <article class="dash-v2-kpi-card" data-kpi="KPI-005">
-        <div class="dash-v2-kpi-label">Giải phóng Flash Sale</div>
+        <div class="dash-v2-kpi-head">
+          <div class="dash-v2-kpi-label">Giải phóng Flash Sale</div>
+          <span class="dash-v2-kpi-icon dash-v2-kpi-icon--warn" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+          </span>
+        </div>
         <div class="dash-v2-kpi-value" id="kpi-005-value">—</div>
         <div class="dash-v2-kpi-meta" id="kpi-005-meta">Tỷ lệ tiêu thụ Flash Sale cận hạn</div>
       </article>
 
       <article class="dash-v2-kpi-card" data-kpi="KPI-006">
-        <div class="dash-v2-kpi-label">Tỷ lệ hao hụt</div>
+        <div class="dash-v2-kpi-head">
+          <div class="dash-v2-kpi-label">Tỷ lệ hao hụt</div>
+          <span class="dash-v2-kpi-icon dash-v2-kpi-icon--danger" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          </span>
+        </div>
         <div class="dash-v2-kpi-value" id="kpi-006-value">—</div>
         <div class="dash-v2-kpi-meta" id="kpi-006-meta">Hỏng, tiêu hủy hết hạn &amp; giao thất bại</div>
       </article>
@@ -182,7 +226,7 @@
   </div>
 
   <!-- GROUP 3: Phân tích Marketing -->
-  <div class="dash-v2-section" id="dashboard-marketing-section">
+  <div class="dash-v2-section" id="dashboard-marketing-section" data-dash-section="marketing" hidden>
     <div class="dash-v2-mkt-head">
       <div>
         <h2 class="dash-v2-section-title" style="margin:0">Phân tích Marketing</h2>
@@ -306,7 +350,7 @@
   </div>
 
   <!-- GROUP 4: Cảnh báo cần xử lý -->
-  <div class="dash-v2-section">
+  <div class="dash-v2-section" data-dash-section="inventory" hidden>
     <h2 class="dash-v2-section-title">Cảnh báo cần xử lý</h2>
 
     <div class="alert-grid">
@@ -441,6 +485,29 @@
       </div>
     </div>
   </div>
+  <script>
+    (function () {
+      const tabs = document.querySelectorAll('[data-dash-tab]');
+      const sections = document.querySelectorAll('[data-dash-section]');
+      if (!tabs.length || !sections.length) return;
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          const target = tab.getAttribute('data-dash-tab');
+          tabs.forEach(function (t) {
+            t.classList.toggle('is-active', t === tab);
+          });
+          sections.forEach(function (sec) {
+            const group = sec.getAttribute('data-dash-section');
+            sec.hidden = (target !== 'all' && group !== target);
+          });
+          setTimeout(function () {
+            window.dispatchEvent(new Event('resize'));
+          }, 50);
+        });
+      });
+    })();
+  </script>
 </section>
 </body>
 </html>
