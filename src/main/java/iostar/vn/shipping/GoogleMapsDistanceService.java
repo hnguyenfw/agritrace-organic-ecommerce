@@ -70,6 +70,36 @@ public class GoogleMapsDistanceService {
 			220, new double[]{10.0452, 105.7469}  // Cần Thơ
 	);
 
+	private static final Map<String, double[]> PROVINCE_NAME_COORDS = Map.ofEntries(
+			Map.entry("ho chi minh", new double[]{10.7769, 106.7009}),
+			Map.entry("ha noi", new double[]{21.0285, 105.8542}),
+			Map.entry("da nang", new double[]{16.0544, 108.2022}),
+			Map.entry("hai phong", new double[]{20.8449, 106.6881}),
+			Map.entry("can tho", new double[]{10.0452, 105.7469}),
+			Map.entry("binh duong", new double[]{11.1604, 106.6524}),
+			Map.entry("dong nai", new double[]{10.9574, 106.8427}),
+			Map.entry("lam dong", new double[]{11.9404, 108.4583}),
+			Map.entry("da lat", new double[]{11.9404, 108.4583}),
+			Map.entry("ba ria vung tau", new double[]{10.4114, 107.1362}),
+			Map.entry("binh thuan", new double[]{10.9289, 108.1021}),
+			Map.entry("dong thap", new double[]{10.4938, 105.6882}),
+			Map.entry("soc trang", new double[]{9.6025, 105.9739}),
+			Map.entry("kien giang", new double[]{10.0125, 105.0809}),
+			Map.entry("phu quoc", new double[]{10.2899, 103.9840}),
+			Map.entry("dak lak", new double[]{12.6667, 108.0500}),
+			Map.entry("thai nguyen", new double[]{21.5672, 105.8252}),
+			Map.entry("long an", new double[]{10.5330, 106.4050}),
+			Map.entry("tien giang", new double[]{10.3600, 106.3600}),
+			Map.entry("ben tre", new double[]{10.2433, 106.3756}),
+			Map.entry("an giang", new double[]{10.5216, 105.1259}),
+			Map.entry("khanh hoa", new double[]{12.2388, 109.1967}),
+			Map.entry("thua thien hue", new double[]{16.4637, 107.5909}),
+			Map.entry("quang nam", new double[]{15.5394, 108.0191}),
+			Map.entry("nghe an", new double[]{18.6796, 105.6813}),
+			Map.entry("bac ninh", new double[]{21.1861, 106.0763}),
+			Map.entry("gia lai", new double[]{13.9833, 108.0000})
+	);
+
 	private final SystemSettingsService systemSettingsService;
 	private final ShippingGateway shippingGateway;
 
@@ -149,18 +179,23 @@ public class GoogleMapsDistanceService {
 		String warehouseName = systemSettingsService.getString("D4_WAREHOUSE_NAME");
 		double[] dest = (pinnedLat != null && pinnedLng != null)
 				? new double[]{pinnedLat, pinnedLng}
-				: resolveDestinationCoords(provinceId, districtId);
+				: resolveDestinationCoords(provinceId, provinceName, districtId);
 		double destLat = dest[0];
 		double destLng = dest[1];
 
 		String destLabel = buildDestinationLabel(addressLine, wardName, districtName, provinceName);
+		// D4 allowed inner-HCM district list is the sole source of truth for FRESH zone
+		boolean withinFresh = districtId != null
+				&& districtId > 0
+				&& systemSettingsService.getAllowedFreshDistrictIds().contains(districtId);
 
 		if ("google".equalsIgnoreCase(mode) && apiKey != null && !apiKey.isBlank()) {
 			String destinationParam = (pinnedLat != null && pinnedLng != null)
 					? (destLat + "," + destLng)
 					: (!destLabel.isBlank() ? destLabel + ", Vietnam" : "");
 			if (!destinationParam.isBlank()) {
-				DistanceQuote live = callGoogleDistanceMatrix(destinationParam, destLabel, destLat, destLng, warehouseName);
+				DistanceQuote live = callGoogleDistanceMatrix(
+						destinationParam, destLabel, destLat, destLng, warehouseName, withinFresh);
 				if (live != null) {
 					return live;
 				}
@@ -174,8 +209,6 @@ public class GoogleMapsDistanceService {
 		}
 		double avgSpeedKmh = roadKm <= 25.0 ? 28.0 : 48.0;
 		int durationMinutes = Math.max(8, (int) Math.round((roadKm / avgSpeedKmh) * 60.0));
-		boolean withinFresh = (districtId != null && systemSettingsService.getAllowedFreshDistrictIds().contains(districtId))
-				|| (roadKm <= freshRadiusKm && (provinceId == null || provinceId == 202));
 
 		return new DistanceQuote(
 				roadKm,
@@ -454,7 +487,8 @@ public class GoogleMapsDistanceService {
 			String destinationLabel,
 			double fallbackLat,
 			double fallbackLng,
-			String warehouseName
+			String warehouseName,
+			boolean withinFresh
 	) {
 		try {
 			String url = UriComponentsBuilder
@@ -497,7 +531,7 @@ public class GoogleMapsDistanceService {
 			return new DistanceQuote(
 					km,
 					mins,
-					km <= freshRadiusKm,
+					withinFresh,
 					freshRadiusKm,
 					warehouseLat,
 					warehouseLng,
@@ -513,12 +547,20 @@ public class GoogleMapsDistanceService {
 		}
 	}
 
-	private double[] resolveDestinationCoords(Integer provinceId, Integer districtId) {
+	private double[] resolveDestinationCoords(Integer provinceId, String provinceName, Integer districtId) {
 		if (districtId != null && DISTRICT_COORDS.containsKey(districtId)) {
 			return DISTRICT_COORDS.get(districtId);
 		}
 		if (provinceId != null && PROVINCE_COORDS.containsKey(provinceId)) {
 			return PROVINCE_COORDS.get(provinceId);
+		}
+		if (provinceName != null && !provinceName.isBlank()) {
+			String norm = normalizeForMatch(provinceName);
+			for (Map.Entry<String, double[]> entry : PROVINCE_NAME_COORDS.entrySet()) {
+				if (norm.contains(entry.getKey())) {
+					return entry.getValue();
+				}
+			}
 		}
 		return new double[]{warehouseLat, warehouseLng};
 	}

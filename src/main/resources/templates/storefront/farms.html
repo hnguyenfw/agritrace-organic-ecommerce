@@ -29,8 +29,24 @@
         <p class="fw-bold" style="margin:0">Chưa có nông trại nào được công bố</p>
       </div>
 
+      <div id="farms-map-card" class="card mt-6" th:if="${!#lists.isEmpty(farms)}">
+        <div class="flex items-center justify-between gap-2 mb-2" style="flex-wrap:wrap">
+          <div class="flex items-center gap-2">
+            <svg th:replace="~{fragments/icons :: map(20)}"></svg>
+            <h2 style="margin:0;font-size:18px;font-weight:800">Bản đồ vùng cung ứng nông trại</h2>
+          </div>
+          <span class="text-xs text-soft">Vị trí hiển thị là tọa độ ước tính theo vùng trồng của nông trại</span>
+        </div>
+        <div id="farms-supply-map"
+             style="height:340px;border-radius:8px;overflow:hidden;border:1px solid #d9e6df;background:#f4f8f5"
+             aria-label="Bản đồ vùng cung ứng các nông trại liên kết">
+          <div class="text-xs text-soft" style="padding:16px">Đang tải bản đồ vùng cung ứng nông trại…</div>
+        </div>
+      </div>
+
       <div class="farm-grid" th:if="${!#lists.isEmpty(farms)}">
-        <article class="card" th:each="farm : ${farms}">
+        <article class="card farm-card" th:each="farm : ${farms}"
+                 th:attr="data-farm-name=${farm.name},data-farm-code=${farm.code},data-farm-province=${farm.province ?: ''},data-farm-address=${farm.address ?: ''},data-cert-count=${#lists.size(certsByFarm.get(farm.id))}">
           <div class="flex items-center justify-between gap-2 mb-3">
             <span class="trust-icon" style="width:42px;height:42px"><svg th:replace="~{fragments/icons :: map(20)}"></svg></span>
             <span class="badge badge-safe code-mono" th:text="${farm.code}">FARM-01</span>

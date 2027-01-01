@@ -244,10 +244,10 @@ public class DataSeeder {
 				"Huyện Trần Đề, tỉnh Sóc Trăng (GPS: 9.6037° N, 105.9800° E)",
 				"120 ha cánh đồng mẫu lớn", "Huỳnh Minh Tâm", "02993881004", "soctrang@agritrace.vn",
 				"Canh tác luân canh lúa - tôm giống gạo ST25 chính gốc. Tọa độ GPS: 9.6037° N, 105.9800° E.", now);
-		Farm farmDongthap = saveFarm("FRM-DONGTHAP", "Vườn Xoài Cao Lãnh Đồng Tháp", "Đồng Tháp",
+		Farm farmDongthap = saveFarm("FRM-DONGTHAP", "Vườn Trái Cây Cao Lãnh Đồng Tháp", "Đồng Tháp",
 				"Xã Mỹ Xương, huyện Cao Lãnh, Đồng Tháp (GPS: 10.4602° N, 105.6329° E)",
 				"40 ha vườn trái cây phù sa", "Nguyễn Văn Sơn", "02773881005", "dongthap@agritrace.vn",
-				"Vùng trồng xoài cát Chu và trái cây nhiệt đới sông Tiền. Tọa độ GPS: 10.4602° N, 105.6329° E.", now);
+				"Vùng trồng xoài cát Chu, thanh long ruột đỏ và trái cây nhiệt đới sông Tiền. Tọa độ GPS: 10.4602° N, 105.6329° E.", now);
 		Farm farmPhuquoc = saveFarm("FRM-PHUQUOC", "Vườn Tiêu & Đặc sản Phú Quốc", "Kiên Giang",
 				"Xã Khu Tượng, TP. Phú Quốc, Kiên Giang (GPS: 10.2270° N, 103.9632° E)",
 				"12 ha vườn tiêu hữu cơ", "Võ Thanh Hải", "02973881006", "phuquoc@agritrace.vn",
@@ -278,10 +278,10 @@ public class DataSeeder {
 				"Thơm dịu, mọng nước, trồng trên giá thể xơ dừa trong nhà kính.",
 				"Dâu tây giống Nhật hái chín trên cây tại Nông trại Cao Nguyên Đà Lạt, có đầy đủ nhật ký tưới nhỏ giọt và chứng nhận VietGAP.",
 				"Đà Lạt, Lâm Đồng", farmDalat.getName(), "VietGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, true, IMG_STRAWBERRY, now));
-		p.put("thanh-long", saveProduct(catFruit, "Thanh long ruột đỏ Bình Thuận", "thanh-long-ruot-do-binh-thuan",
+		p.put("thanh-long", saveProduct(catFruit, "Thanh long ruột đỏ Đồng Tháp", "thanh-long-ruot-do-binh-thuan",
 				"Vị ngọt thanh mát, ruột đỏ đậm giàu vitamin C và chất xơ.",
-				"Thanh long tuyển chọn trái đều đẹp, đóng khay chống va đập, kiểm định dư lượng trước khi xuất kho.",
-				"Bình Thuận / Đồng Tháp", farmDongthap.getName(), "GlobalGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, true, IMG_DRAGONFRUIT, now));
+				"Thanh long ruột đỏ tuyển chọn tại vườn trái cây Cao Lãnh, Đồng Tháp, đóng khay chống va đập và kiểm định dư lượng trước khi xuất kho.",
+				"Cao Lãnh, Đồng Tháp", farmDongthap.getName(), "GlobalGAP", DeliveryGroup.FRESH, ProductStatus.ACTIVE, true, IMG_DRAGONFRUIT, now));
 		p.put("xoai-cat-chu", saveProduct(catFruit, "Xoài cát Chu Cao Lãnh", "xoai-cat-chu-cao-lanh",
 				"Thơm nồng, thịt mịn ít xơ, ngọt đậm đặc trưng vùng sông Tiền.",
 				"Xoài bao trái ngay từ nhỏ tại HTX Cao Lãnh Đồng Tháp, thu hoạch đạt chuẩn độ Brix 15–17°.",

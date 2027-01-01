@@ -748,11 +748,110 @@
     }
   }
 
+  // ---- Shared Leaflet + Esri Map Helpers (Checkout, QR Passport, Farms) ----
+  const VIETNAM_REGION_COORDS = {
+    'TP. Hồ Chí Minh': [10.7769, 106.7009],
+    'Hồ Chí Minh': [10.7769, 106.7009],
+    'Hà Nội': [21.0285, 105.8542],
+    'Đà Nẵng': [16.0544, 108.2022],
+    'Hải Phòng': [20.8449, 106.6881],
+    'Cần Thơ': [10.0452, 105.7469],
+    'Lâm Đồng': [11.9404, 108.4583],
+    'Đà Lạt': [11.9404, 108.4583],
+    'Bình Thuận': [10.9289, 108.1021],
+    'Đồng Tháp': [10.4938, 105.6882],
+    'Sóc Trăng': [9.6025, 105.9739],
+    'Thái Nguyên': [21.5672, 105.8252],
+    'Đắk Lắk': [12.6667, 108.0500],
+    'Phú Quốc': [10.2899, 103.9840],
+    'Kiên Giang': [10.0125, 105.0809],
+    'Bình Dương': [11.1604, 106.6524],
+    'Đồng Nai': [10.9574, 106.8427],
+    'Bà Rịa - Vũng Tàu': [10.4114, 107.1362],
+    'Long An': [10.5330, 106.4050],
+    'Tiền Giang': [10.3600, 106.3600],
+    'Bến Tre': [10.2433, 106.3756],
+    'An Giang': [10.5216, 105.1259],
+    'Khánh Hòa': [12.2388, 109.1967],
+    'Gia Lai': [13.9833, 108.0000],
+    'Thừa Thiên Huế': [16.4637, 107.5909],
+    'Quảng Nam': [15.5394, 108.0191],
+    'Nghệ An': [18.6796, 105.6813],
+    'Bắc Ninh': [21.1861, 106.0763]
+  };
+
+  function resolveVietnamCoords(province, address) {
+    const p = String(province || '');
+    const a = String(address || '');
+    const keys = Object.keys(VIETNAM_REGION_COORDS);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (a.includes(k) || p.includes(k)) {
+        return VIETNAM_REGION_COORDS[k];
+      }
+    }
+    return null;
+  }
+
+  function ensureLeafletLoaded() {
+    if (window.L) return Promise.resolve(window.L);
+    return new Promise((resolve) => {
+      if (!document.querySelector('link[data-leaflet-css]')) {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        link.setAttribute('data-leaflet-css', '1');
+        document.head.appendChild(link);
+      }
+      const existingScript = document.querySelector('script[data-leaflet-js]');
+      if (existingScript) {
+        existingScript.addEventListener('load', () => resolve(window.L || null));
+        existingScript.addEventListener('error', () => resolve(null));
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.setAttribute('data-leaflet-js', '1');
+      script.onload = () => resolve(window.L || null);
+      script.onerror = () => resolve(null);
+      document.head.appendChild(script);
+    });
+  }
+
+  function attachEsriBaseLayer(L, map, onAllFailed) {
+    const primary = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 18, attribution: '&copy; Esri &mdash; OpenStreetMap contributors' }
+    );
+    let fallbackUsed = false;
+    let fallbackErrorCount = 0;
+    primary.on('tileerror', () => {
+      if (fallbackUsed) return;
+      fallbackUsed = true;
+      map.removeLayer(primary);
+      const secondary = L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 18, attribution: '&copy; Esri' }
+      );
+      secondary.on('tileerror', () => {
+        fallbackErrorCount += 1;
+        if (fallbackErrorCount === 3 && typeof onAllFailed === 'function') {
+          onAllFailed();
+        }
+      });
+      secondary.addTo(map);
+    });
+    primary.addTo(map);
+  }
+
   // ---- Checkout Page ----
   async function initCheckoutPage() {
     const form = document.getElementById('checkout-form');
     if (!form) return;
 
+    const provinceSelect = document.getElementById('co-province');
+    const districtSelect = document.getElementById('co-district');
+    const wardSelect = document.getElementById('co-ward');
     const addressInput = document.getElementById('co-address');
     const nameInput = document.getElementById('co-name');
     const phoneInput = document.getElementById('co-phone');
@@ -832,6 +931,83 @@
       }
     }
 
+    let isSyncingDropdowns = false;
+    let cachedProvinces = [];
+
+    function populateSelect(selectEl, placeholder, items, selectedVal) {
+      if (!selectEl) return;
+      const opts = [`<option value="">${escapeHtml(placeholder)}</option>`];
+      (items || []).forEach((it) => {
+        const val = String(it.code ?? '');
+        const sel = selectedVal != null && String(selectedVal) === val ? ' selected' : '';
+        opts.push(`<option value="${escapeHtml(val)}"${sel}>${escapeHtml(it.name || '')}</option>`);
+      });
+      selectEl.innerHTML = opts.join('');
+      selectEl.disabled = !items || items.length === 0;
+    }
+
+    async function loadProvinces() {
+      if (!provinceSelect) return;
+      try {
+        const res = await fetch('/api/shipping/provinces', { credentials: 'same-origin' });
+        const json = await res.json();
+        cachedProvinces = json?.data || [];
+        populateSelect(provinceSelect, '-- Chọn Tỉnh / Thành --', cachedProvinces, resolvedLoc.provinceId);
+      } catch (err) {
+        console.warn('Could not load provinces:', err);
+      }
+    }
+
+    async function loadDistricts(provinceId, selectedDistrictId) {
+      if (!districtSelect) return;
+      if (!provinceId) {
+        populateSelect(districtSelect, '-- Chọn Quận / Huyện --', [], null);
+        populateSelect(wardSelect, '-- Chọn Phường / Xã --', [], null);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/shipping/districts?provinceId=${encodeURIComponent(provinceId)}`, { credentials: 'same-origin' });
+        const json = await res.json();
+        populateSelect(districtSelect, '-- Chọn Quận / Huyện --', json?.data || [], selectedDistrictId);
+      } catch (err) {
+        console.warn('Could not load districts:', err);
+      }
+    }
+
+    async function loadWards(districtId, selectedWardCode) {
+      if (!wardSelect) return;
+      if (!districtId) {
+        populateSelect(wardSelect, '-- Chọn Phường / Xã --', [], null);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/shipping/wards?districtId=${encodeURIComponent(districtId)}`, { credentials: 'same-origin' });
+        const json = await res.json();
+        populateSelect(wardSelect, '-- Chọn Phường / Xã --', json?.data || [], selectedWardCode);
+      } catch (err) {
+        console.warn('Could not load wards:', err);
+      }
+    }
+
+    async function syncLocationDropdowns(loc) {
+      if (!provinceSelect || !loc || !loc.provinceId) return;
+      isSyncingDropdowns = true;
+      try {
+        if (!cachedProvinces.length) {
+          await loadProvinces();
+        }
+        provinceSelect.value = String(loc.provinceId);
+        await loadDistricts(loc.provinceId, loc.districtId);
+        if (loc.districtId) {
+          await loadWards(loc.districtId, loc.wardCode);
+        } else {
+          populateSelect(wardSelect, '-- Chọn Phường / Xã --', [], null);
+        }
+      } finally {
+        isSyncingDropdowns = false;
+      }
+    }
+
     async function handleMapPinAt(lat, lng, shouldReverseGeocode) {
       pinnedLat = Number(lat);
       pinnedLng = Number(lng);
@@ -842,6 +1018,7 @@
           const json = await res.json();
           if (json?.data) {
             applyResolvedLocation(json.data);
+            await syncLocationDropdowns(json.data);
             if (json.data.shortAddress && addressInput) {
               addressInput.value = json.data.shortAddress;
               addressInput.classList.remove('is-invalid');
@@ -854,36 +1031,65 @@
       await refreshQuote();
     }
 
-    function ensureLeafletLoaded() {
-      if (window.L) return Promise.resolve(window.L);
-      return new Promise((resolve) => {
-        if (!document.querySelector('link[data-leaflet-css]')) {
-          const link = document.createElement('link');
-          link.rel = 'stylesheet';
-          link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-          link.setAttribute('data-leaflet-css', '1');
-          document.head.appendChild(link);
+    function formatVnDate(isoStr, includeTime) {
+      if (!isoStr) return '';
+      const str = String(isoStr).trim();
+      const datePart = str.slice(0, 10);
+      const m = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return str;
+      const dmy = `${m[3]}/${m[2]}/${m[1]}`;
+      if (includeTime && str.length >= 16 && str.includes('T')) {
+        return `${str.slice(11, 16)} · ${dmy}`;
+      }
+      return dmy;
+    }
+
+    function updateFreshDeliveryAvailability(hasDistrict, withinFreshZone) {
+      const freshRadio = form.querySelector('input[name="deliveryMode"][value="FRESH_SAME_DAY"]');
+      const freshCard = document.getElementById('co-fresh-radio-card');
+      const freshReason = document.getElementById('co-fresh-disabled-reason');
+      if (!freshRadio) return;
+
+      const shouldDisable = Boolean(hasDistrict && !withinFreshZone);
+      freshRadio.disabled = shouldDisable;
+      if (freshCard) {
+        freshCard.style.opacity = shouldDisable ? '0.65' : '';
+        freshCard.style.cursor = shouldDisable ? 'not-allowed' : '';
+      }
+      if (freshReason) {
+        if (shouldDisable) {
+          freshReason.textContent = 'Không khả dụng: khu vực đã chọn nằm ngoài phạm vi giao nhanh nội thành TP.HCM.';
+          freshReason.hidden = false;
+        } else {
+          freshReason.hidden = true;
+          freshReason.textContent = '';
         }
-        const script = document.createElement('script');
-        script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-        script.onload = () => resolve(window.L || null);
-        script.onerror = () => resolve(null);
-        document.head.appendChild(script);
-      });
+      }
+
+      if (shouldDisable && freshRadio.checked) {
+        const fallbackValue = containsFresh ? 'WAREHOUSE_PICKUP' : 'STANDARD_GHN';
+        const fallbackRadio = form.querySelector(`input[name="deliveryMode"][value="${fallbackValue}"]`);
+        if (fallbackRadio && !fallbackRadio.disabled) {
+          fallbackRadio.checked = true;
+          return true;
+        }
+      }
+      return false;
     }
 
     async function renderCheckoutMap(dist) {
       if (!mapCanvas || !dist) return;
+      const showFallback = () => {
+        mapCanvas.innerHTML = `<div class="text-xs text-soft" style="padding:16px">Không thể tải nền bản đồ trực tuyến. Khoảng cách ước tính: <strong>${dist.distanceKm} km</strong>. Bạn vẫn có thể chọn Tỉnh/Quận/Phường phía trên để tính phí và đặt hàng bình thường.</div>`;
+      };
       const L = await ensureLeafletLoaded();
       if (!L) {
-        mapCanvas.innerHTML = `<div class="text-xs text-soft" style="padding:16px">Khoảng cách ước tính: <strong>${dist.distanceKm} km</strong> (~${dist.durationMinutes} phút).</div>`;
+        showFallback();
         return;
       }
       if (!checkoutMap) {
         checkoutMap = L.map(mapCanvas, { scrollWheelZoom: false }).setView([dist.originLat, dist.originLng], 12);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap'
-        }).addTo(checkoutMap);
+        attachEsriBaseLayer(L, checkoutMap, showFallback);
         mapLayers = L.layerGroup().addTo(checkoutMap);
         checkoutMap.on('click', (ev) => {
           handleMapPinAt(ev.latlng.lat, ev.latlng.lng, true);
@@ -893,15 +1099,6 @@
 
       const origin = [dist.originLat, dist.originLng];
       const dest = [dist.destLat, dist.destLng];
-
-      L.circle(origin, {
-        radius: (dist.freshRadiusKm || 15) * 1000,
-        color: '#1f6f54',
-        fillColor: '#22c55e',
-        fillOpacity: 0.08,
-        weight: 1.5,
-        dashArray: '5,5'
-      }).addTo(mapLayers);
 
       L.marker(origin).addTo(mapLayers).bindPopup(`<strong>${escapeHtml(dist.warehouseName || 'Kho trung tâm AgriTrace')}</strong>`);
 
@@ -939,27 +1136,35 @@
         });
         const dist = res.data;
         if (!dist) return;
-        const sourceLabel = dist.source === 'google_maps_api'
-          ? 'Google Maps API'
-          : (dist.source === 'map_pin' ? 'Ghim bản đồ chính xác' : 'Bản đồ vùng giao AgriTrace');
-        if (resolvedLoc.districtId || pinnedLat != null) {
-          distanceTextEl.innerHTML = `Khoảng cách: <strong>${dist.distanceKm} km</strong> · Thời gian dự kiến: <strong>~${dist.durationMinutes} phút</strong> <span class="text-soft">(${sourceLabel})</span>`;
+        const hasDistrict = Boolean(resolvedLoc.districtId);
+        const switchedMode = updateFreshDeliveryAvailability(hasDistrict, Boolean(dist.withinFreshZone));
+        const activeMode = selectedDeliveryMode();
+
+        if (hasDistrict || pinnedLat != null) {
+          if (activeMode === 'STANDARD_GHN') {
+            distanceTextEl.innerHTML = `Khoảng cách ước tính: <strong>${dist.distanceKm} km</strong>`;
+          } else {
+            distanceTextEl.innerHTML = `Khoảng cách ước tính: <strong>${dist.distanceKm} km</strong> · Thời gian di chuyển tham khảo: <strong>~${dist.durationMinutes} phút</strong>`;
+          }
           if (freshZonePill) {
-            freshZonePill.hidden = false;
-            freshZonePill.className = `fresh-zone-pill ${dist.withinFreshZone ? 'is-in' : 'is-out'}`;
-            if (dist.withinFreshZone) {
-              freshZonePill.textContent = dist.distanceKm <= dist.freshRadiusKm
-                ? `Trong vùng tươi sống (≤ ${dist.freshRadiusKm} km)`
-                : 'Trong vùng tươi sống (Nội thành TP.HCM)';
+            if (hasDistrict) {
+              freshZonePill.hidden = false;
+              freshZonePill.className = `fresh-zone-pill ${dist.withinFreshZone ? 'is-in' : 'is-out'}`;
+              freshZonePill.textContent = dist.withinFreshZone
+                ? 'Trong khu vực giao nhanh'
+                : 'Ngoài khu vực giao nhanh';
             } else {
-              freshZonePill.textContent = `Ngoài vùng tươi sống (> ${dist.freshRadiusKm} km)`;
+              freshZonePill.hidden = true;
             }
           }
         } else {
-          distanceTextEl.textContent = 'Nhập địa chỉ hoặc chấm trên bản đồ để tính khoảng cách từ Kho trung tâm AgriTrace TP.HCM.';
+          distanceTextEl.textContent = 'Chọn Tỉnh/Quận/Phường hoặc chấm trên bản đồ để xem khoảng cách ước tính từ Kho trung tâm AgriTrace TP.HCM.';
           if (freshZonePill) freshZonePill.hidden = true;
         }
         renderCheckoutMap(dist);
+        if (switchedMode) {
+          await refreshQuote();
+        }
       } catch (err) {
         console.warn('Distance estimate failed:', err);
       }
@@ -993,10 +1198,12 @@
 
       if (!isPickup) {
         refreshDistance();
+      } else {
+        updateFreshDeliveryAvailability(false, true);
       }
 
       if (!isPickup && !districtId) {
-        shipFeeEl.textContent = 'Nhập địa chỉ / chấm bản đồ';
+        shipFeeEl.textContent = 'Chọn địa chỉ để tính phí';
         totalEl.textContent = formatVnd(subtotal);
         return;
       }
@@ -1016,7 +1223,10 @@
         const quote = res.data;
         shipFeeEl.textContent = quote.freeShipApplied ? '0đ (Miễn phí)' : formatVnd(quote.feeVnd);
         totalEl.textContent = formatVnd(subtotal + Number(quote.feeVnd || 0));
-        etaBox.innerHTML = `<div><strong>${escapeHtml(quote.carrierLabel)}</strong><br/>${escapeHtml(quote.note)} Dự kiến giao (UTC+7): <strong>${escapeHtml((quote.expectedDeliveryUtc7 || '').replace('T', ' ').slice(0, 16))}</strong></div>`;
+        const formattedEta = mode === 'STANDARD_GHN'
+          ? formatVnDate(quote.ghnExpectedDate || quote.expectedDeliveryUtc7, false)
+          : formatVnDate(quote.expectedDeliveryUtc7, true);
+        etaBox.innerHTML = `<div><strong>${escapeHtml(quote.carrierLabel)}</strong><br/>${escapeHtml(quote.note)} Dự kiến giao: <strong>${escapeHtml(formattedEta)}</strong></div>`;
         etaBox.hidden = false;
       } catch (err) {
         shipFeeEl.textContent = 'Chưa hợp lệ';
@@ -1092,6 +1302,7 @@
                 if (!chosen) return;
                 addressInput.value = chosen.shortAddress || chosen.displayName;
                 applyResolvedLocation(chosen);
+                await syncLocationDropdowns(chosen);
                 hideSuggestions();
                 await handleMapPinAt(chosen.lat, chosen.lng, false);
               });
@@ -1129,6 +1340,60 @@
         );
       });
     }
+    if (provinceSelect) {
+      provinceSelect.addEventListener('change', async () => {
+        if (isSyncingDropdowns) return;
+        const pid = provinceSelect.value ? Number(provinceSelect.value) : null;
+        const pname = provinceSelect.selectedOptions[0]?.textContent || null;
+        pinnedLat = null;
+        pinnedLng = null;
+        updatePinnedCoordsText();
+        applyResolvedLocation({
+          provinceId: pid,
+          provinceName: pid ? pname : null,
+          districtId: null,
+          districtName: null,
+          wardCode: null,
+          wardName: null
+        });
+        await loadDistricts(pid, null);
+        populateSelect(wardSelect, '-- Chọn Phường / Xã --', [], null);
+        await refreshQuote();
+      });
+    }
+    if (districtSelect) {
+      districtSelect.addEventListener('change', async () => {
+        if (isSyncingDropdowns) return;
+        const did = districtSelect.value ? Number(districtSelect.value) : null;
+        const dname = districtSelect.selectedOptions[0]?.textContent || null;
+        pinnedLat = null;
+        pinnedLng = null;
+        updatePinnedCoordsText();
+        applyResolvedLocation({
+          ...resolvedLoc,
+          districtId: did,
+          districtName: did ? dname : null,
+          wardCode: null,
+          wardName: null
+        });
+        await loadWards(did, null);
+        await refreshQuote();
+      });
+    }
+    if (wardSelect) {
+      wardSelect.addEventListener('change', async () => {
+        if (isSyncingDropdowns) return;
+        const wcode = wardSelect.value || null;
+        const wname = wardSelect.selectedOptions[0]?.textContent || null;
+        applyResolvedLocation({
+          ...resolvedLoc,
+          wardCode: wcode,
+          wardName: wcode ? wname : null
+        });
+        await refreshQuote();
+      });
+    }
+
     form.querySelectorAll('input[name="deliveryMode"]').forEach((r) => {
       r.addEventListener('change', refreshQuote);
     });
@@ -1137,6 +1402,7 @@
     });
 
     updateSubmitButtonLabel();
+    await loadProvinces();
     await refreshQuote();
 
     let submitting = false;
@@ -1241,43 +1507,78 @@
     if (!mapEl) return;
     const province = mapEl.dataset.province || '';
     const address = mapEl.dataset.address || '';
-    const coords = {
-      'Lâm Đồng': [11.9404, 108.4583],
-      'Đà Lạt': [11.9404, 108.4583],
-      'Bình Thuận': [10.9289, 108.1021],
-      'Đồng Tháp': [10.4938, 105.6882],
-      'Sóc Trăng': [9.6025, 105.9739],
-      'Thái Nguyên': [21.5942, 105.8482],
-      'TP. Hồ Chí Minh': [10.8231, 106.6297],
-      'Đắk Lắk': [12.6667, 108.0500]
-    };
-    const key = Object.keys(coords).find((k) => province.includes(k) || address.includes(k));
-    if (!key) return; // Keep clean text fallback
+    const farmName = mapEl.dataset.farmName || '';
+    const coords = resolveVietnamCoords(province, address);
+    if (!coords) return; // Keep clean text fallback
 
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-    document.head.appendChild(link);
-
-    const script = document.createElement('script');
-    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    script.async = true;
-    script.onload = () => {
-      if (!window.L) return;
+    const fallbackHtml = mapEl.innerHTML;
+    ensureLeafletLoaded().then((L) => {
+      if (!L) return;
       mapEl.innerHTML = '';
       mapEl.style.padding = '0';
-      const [lat, lng] = coords[key];
-      const map = window.L.map(mapEl).setView([lat, lng], 10);
-      window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap'
-      }).addTo(map);
-      window.L.marker([lat, lng]).addTo(map)
-        .bindPopup(`<strong>${escapeHtml(mapEl.dataset.farmName || '')}</strong><br/>${escapeHtml(address || province)}`)
+      const [lat, lng] = coords;
+      const map = L.map(mapEl, { scrollWheelZoom: false }).setView([lat, lng], 10);
+      attachEsriBaseLayer(L, map, () => {
+        mapEl.innerHTML = fallbackHtml || `<div class="text-xs text-soft" style="padding:16px">Địa chỉ vùng trồng: <strong>${escapeHtml(address || province)}</strong></div>`;
+      });
+      L.marker([lat, lng]).addTo(map)
+        .bindPopup(`<strong>${escapeHtml(farmName)}</strong><br/>${escapeHtml(address || province)}`)
         .openPopup();
+    });
+  }
+
+  // ---- Farms Supply Region Map (/nong-trai) ----
+  function initFarmsMap() {
+    const mapEl = document.getElementById('farms-supply-map');
+    if (!mapEl) return;
+    const cards = Array.from(document.querySelectorAll('.farm-card[data-farm-name]'));
+    const points = [];
+    cards.forEach((card) => {
+      const name = card.dataset.farmName || '';
+      const code = card.dataset.farmCode || '';
+      const province = card.dataset.farmProvince || '';
+      const address = card.dataset.farmAddress || '';
+      const certCount = Number(card.dataset.certCount || 0);
+      const coords = resolveVietnamCoords(province, address);
+      if (coords) {
+        points.push({ name, code, province, address, certCount, coords });
+      }
+    });
+
+    const showFallback = () => {
+      mapEl.innerHTML = '<div class="text-xs text-soft" style="padding:16px">Không thể tải bản đồ trực tuyến. Vui lòng xem thông tin vùng trồng và chứng nhận ở danh sách nông trại bên dưới.</div>';
     };
-    // Silently keep text address fallback if offline/blocked
-    script.onerror = () => {};
-    document.head.appendChild(script);
+
+    if (!points.length) {
+      showFallback();
+      return;
+    }
+
+    ensureLeafletLoaded().then((L) => {
+      if (!L) {
+        showFallback();
+        return;
+      }
+      mapEl.innerHTML = '';
+      const map = L.map(mapEl, { scrollWheelZoom: false }).setView([14.0, 107.5], 5);
+      attachEsriBaseLayer(L, map, showFallback);
+      const bounds = [];
+      points.forEach((pt, idx) => {
+        // Small deterministic offset if multiple farms share the same province center
+        const jitterLat = pt.coords[0] + ((idx % 3) - 1) * 0.025;
+        const jitterLng = pt.coords[1] + ((Math.floor(idx / 3) % 3) - 1) * 0.025;
+        bounds.push([jitterLat, jitterLng]);
+        const certLine = pt.certCount > 0 ? `<br/>Chứng nhận hiệu lực: <strong>${pt.certCount}</strong>` : '';
+        L.marker([jitterLat, jitterLng]).addTo(map)
+          .bindPopup(`<strong>${escapeHtml(pt.name)}</strong> (${escapeHtml(pt.code)})<br/>${escapeHtml(pt.address || pt.province)}${certLine}`);
+      });
+      if (bounds.length > 1) {
+        map.fitBounds(bounds, { padding: [30, 30], maxZoom: 11 });
+      } else if (bounds.length === 1) {
+        map.setView(bounds[0], 10);
+      }
+      setTimeout(() => map.invalidateSize(), 60);
+    });
   }
 
   // ---- Boot ----
@@ -1285,6 +1586,7 @@
     initShell();
     initProductDetail();
     initTracePassport();
+    initFarmsMap();
     await autoMergeGuestCartIfNeeded();
     try {
       const cart = await fetchCurrentCart();

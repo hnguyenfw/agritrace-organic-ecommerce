@@ -128,7 +128,7 @@ public class RealGhnClient implements ShippingGateway {
 		}
 
 		LocalDate expectedDate = fetchExpectedDate(districtId, wardCode);
-		return new GhnRateQuote(feeVnd, expectedDate, "Giao Hàng Nhanh (GHN Sandbox)");
+		return new GhnRateQuote(feeVnd, expectedDate, "Giao Hàng Nhanh (GHN)");
 	}
 
 	private LocalDate fetchExpectedDate(int districtId, String wardCode) {

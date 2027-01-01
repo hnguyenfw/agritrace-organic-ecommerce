@@ -587,6 +587,16 @@ public class FefoOrderService {
 			throw new BusinessException("INVALID_DELIVERY_MODE", HttpStatus.BAD_REQUEST,
 					"Vui lòng chọn phương thức giao hàng");
 		}
+		if (req.deliveryMode() != DeliveryMode.WAREHOUSE_PICKUP) {
+			if (req.districtId() == null || req.districtId() <= 0) {
+				throw new BusinessException("MISSING_DELIVERY_DISTRICT", HttpStatus.BAD_REQUEST,
+						"Vui lòng chọn Tỉnh/Thành phố và Quận/Huyện nhận hàng");
+			}
+			if (isBlank(req.addressLine()) || req.addressLine().trim().length() < 4) {
+				throw new BusinessException("MISSING_ADDRESS_LINE", HttpStatus.BAD_REQUEST,
+						"Vui lòng nhập địa chỉ giao hàng chi tiết (số nhà, tên đường)");
+			}
+		}
 		if (req.paymentMethod() == null) {
 			throw new BusinessException("INVALID_PAYMENT_METHOD", HttpStatus.BAD_REQUEST,
 					"Vui lòng chọn phương thức thanh toán");
