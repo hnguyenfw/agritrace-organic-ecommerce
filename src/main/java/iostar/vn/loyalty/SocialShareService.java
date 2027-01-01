@@ -13,10 +13,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -51,54 +55,88 @@ public class SocialShareService {
 	public ShareRewardResult recordShare(Long userId, String rawPlatform, String rawTargetType, String rawTargetSlug) {
 		if (userId == null) {
 			return new ShareRewardResult(false, 0L, 0L,
-					"Đã chia sẻ! Đăng nhập để tích +10 điểm thưởng cho mỗi lượt chia sẻ.");
+					"Đã chia sẻ! Đăng nhập để nhận link giới thiệu (?ref=...) và tích +10 điểm khi có người truy cập.");
 		}
-		String platform = rawPlatform != null ? rawPlatform.trim().toUpperCase(Locale.ROOT) : "";
-		String targetType = rawTargetType != null ? rawTargetType.trim().toUpperCase(Locale.ROOT) : "";
-		String targetSlug = rawTargetSlug != null ? rawTargetSlug.trim() : "";
-
-		if (!ALLOWED_PLATFORMS.contains(platform) || !ALLOWED_TARGET_TYPES.contains(targetType) || targetSlug.isEmpty()) {
-			throw new BusinessException("INVALID_SHARE_REQUEST", HttpStatus.BAD_REQUEST,
-					"Thông tin chia sẻ không hợp lệ");
-		}
-
 		User user = userRepository.findById(userId)
 				.orElseThrow(() -> new BusinessException("USER_NOT_FOUND", HttpStatus.NOT_FOUND,
 						"Không tìm thấy tài khoản"));
 
+		return new ShareRewardResult(false, 0L, user.getRewardPoints(),
+				"Đã tạo link giới thiệu! Bạn sẽ nhận +" + POINTS_PER_SHARE
+						+ " điểm khi có người khác mở link này (hiện có: " + user.getRewardPoints() + " điểm).");
+	}
+
+	@Transactional
+	public ShareRewardResult recordReferralVisit(
+			Long referrerUserId,
+			Long visitorUserId,
+			String visitorKey,
+			String rawTargetType,
+			String rawTargetSlug
+	) {
+		if (referrerUserId == null || visitorKey == null || visitorKey.isBlank()) {
+			return new ShareRewardResult(false, 0L, 0L, "Link giới thiệu không hợp lệ");
+		}
+		String targetType = rawTargetType != null ? rawTargetType.trim().toUpperCase(Locale.ROOT) : "";
+		String targetSlug = rawTargetSlug != null ? rawTargetSlug.trim() : "";
+		if (!ALLOWED_TARGET_TYPES.contains(targetType) || targetSlug.isEmpty()) {
+			throw new BusinessException("INVALID_REFERRAL_REQUEST", HttpStatus.BAD_REQUEST,
+					"Thông tin trang giới thiệu không hợp lệ");
+		}
+		if (visitorUserId != null && visitorUserId.equals(referrerUserId)) {
+			return new ShareRewardResult(false, 0L, 0L,
+					"Không cộng điểm khi tự mở link giới thiệu của chính mình.");
+		}
+
+		User referrer = userRepository.findById(referrerUserId).orElse(null);
+		if (referrer == null || referrer.isLocked()) {
+			return new ShareRewardResult(false, 0L, 0L, "Tài khoản giới thiệu không khả dụng.");
+		}
+
+		String dedupKey = "REF:" + shortHash(visitorKey);
 		if (rewardRepository.existsByUserIdAndTargetTypeAndTargetSlugAndPlatform(
-				userId, targetType, targetSlug, platform)) {
-			return new ShareRewardResult(false, 0L, user.getRewardPoints(),
-					"Đã chia sẻ! Bạn đã nhận điểm cho mục này trên " + platform + " (tổng: " + user.getRewardPoints() + " điểm).");
+				referrerUserId, targetType, targetSlug, dedupKey)) {
+			return new ShareRewardResult(false, 0L, referrer.getRewardPoints(),
+					"Lượt truy cập này đã được ghi nhận trước đó.");
 		}
 
 		LocalDateTime now = LocalDateTime.now(clock);
 		LocalDateTime startOfDay = LocalDate.now(clock).atStartOfDay();
-		long todayCount = rewardRepository.countByUserIdAndCreatedAtAfter(userId, startOfDay);
+		long todayCount = rewardRepository.countByUserIdAndCreatedAtAfter(referrerUserId, startOfDay);
 		if (todayCount >= MAX_REWARDED_SHARES_PER_DAY) {
-			return new ShareRewardResult(false, 0L, user.getRewardPoints(),
-					"Đã chia sẻ! Bạn đã đạt giới hạn " + MAX_REWARDED_SHARES_PER_DAY + " lượt tích điểm trong hôm nay.");
+			return new ShareRewardResult(false, 0L, referrer.getRewardPoints(),
+					"Người giới thiệu đã đạt giới hạn " + MAX_REWARDED_SHARES_PER_DAY + " lượt tích điểm hôm nay.");
 		}
 
-		user.setRewardPoints(user.getRewardPoints() + POINTS_PER_SHARE);
-		user.setUpdatedAt(now);
-		userRepository.save(user);
+		referrer.setRewardPoints(referrer.getRewardPoints() + POINTS_PER_SHARE);
+		referrer.setUpdatedAt(now);
+		userRepository.save(referrer);
 
 		rewardRepository.save(SocialShareReward.builder()
-				.user(user)
-				.platform(platform)
+				.user(referrer)
+				.platform(dedupKey)
 				.targetType(targetType)
 				.targetSlug(targetSlug)
 				.pointsAwarded(POINTS_PER_SHARE)
 				.createdAt(now)
 				.build());
 
-		auditService.record(userId, user.getEmail(), "LOYALTY", "SOCIAL_SHARE_REWARD",
+		auditService.record(referrerUserId, referrer.getEmail(), "LOYALTY", "REFERRAL_VISIT_REWARD",
 				targetType + ":" + targetSlug, AuditSeverity.INFO,
-				"platform=" + platform + "; +" + POINTS_PER_SHARE + " pts");
+				"visitor=" + dedupKey + "; +" + POINTS_PER_SHARE + " pts");
 
-		return new ShareRewardResult(true, POINTS_PER_SHARE, user.getRewardPoints(),
-				"Chia sẻ thành công! +" + POINTS_PER_SHARE + " điểm thưởng (Tổng: " + user.getRewardPoints() + " điểm).");
+		return new ShareRewardResult(true, POINTS_PER_SHARE, referrer.getRewardPoints(),
+				"Đã ghi nhận lượt truy cập từ link giới thiệu (+" + POINTS_PER_SHARE + " điểm cho người chia sẻ).");
+	}
+
+	private static String shortHash(String input) {
+		try {
+			MessageDigest digest = MessageDigest.getInstance("SHA-256");
+			byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+			return HexFormat.of().formatHex(hash).substring(0, 16);
+		} catch (NoSuchAlgorithmException ex) {
+			throw new IllegalStateException("SHA-256 not available", ex);
+		}
 	}
 
 	@Transactional

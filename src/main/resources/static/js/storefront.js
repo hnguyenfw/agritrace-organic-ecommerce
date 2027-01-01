@@ -1738,73 +1738,89 @@
     });
   }
 
-  // ---- Social Media Sharing & Loyalty Points ----
-  function initSocialShare() {
-    document.querySelectorAll('.at-share-bar').forEach((bar) => {
-      const targetType = bar.dataset.shareType || '';
-      const targetSlug = bar.dataset.shareSlug || '';
+  // ---- Social Media Sharing & Referral Link Loyalty Points ----
+  async function initSocialShare() {
+    const shareBars = document.querySelectorAll('.at-share-bar');
+    if (shareBars.length === 0) return;
+
+    const firstBar = shareBars[0];
+    const urlParams = new URLSearchParams(window.location.search);
+    const refParam = urlParams.get('ref');
+    if (refParam && /^\d+$/.test(refParam)) {
+      const targetType = firstBar.dataset.shareType || '';
+      const targetSlug = firstBar.dataset.shareSlug || '';
+      if (targetType && targetSlug) {
+        try {
+          await apiFetch('/api/social-share/referral-visit', {
+            method: 'POST',
+            body: JSON.stringify({
+              refUserId: Number(refParam),
+              targetType,
+              targetSlug
+            })
+          });
+        } catch {
+          // Non-blocking referral visit tracking
+        }
+      }
+    }
+
+    let myRefCode = null;
+    try {
+      const refRes = await fetch('/api/social-share/my-ref', { headers: { Accept: 'application/json' } });
+      if (refRes.ok) {
+        const payload = await refRes.json();
+        if (payload?.data?.loggedIn && payload?.data?.refCode) {
+          myRefCode = String(payload.data.refCode);
+        }
+      }
+    } catch {
+      myRefCode = null;
+    }
+
+    function buildReferralShareUrl() {
+      const u = new URL(window.location.href);
+      u.searchParams.delete('ref');
+      if (myRefCode) {
+        u.searchParams.set('ref', myRefCode);
+      }
+      return u.toString();
+    }
+
+    shareBars.forEach((bar) => {
       const targetTitle = bar.dataset.shareTitle || document.title;
 
       bar.querySelectorAll('.at-share-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const platform = btn.dataset.platform || 'COPY_LINK';
-          const shareUrl = window.location.href;
-
-          async function claimReward() {
-            try {
-              const res = await apiFetch('/api/social-share/reward', {
-                method: 'POST',
-                body: JSON.stringify({ platform, targetType, targetSlug })
-              });
-              showToast(res.message || res.data?.message || 'Đã ghi nhận chia sẻ!');
-            } catch (err) {
-              showToast(err.message || 'Không thể ghi nhận điểm chia sẻ', true);
-            }
-          }
+          const shareUrl = buildReferralShareUrl();
 
           if (platform === 'FACEBOOK' || platform === 'ZALO') {
             const shareEndpoint = platform === 'FACEBOOK'
               ? `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`
               : `https://sp.zalo.me/share_inline?d=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify({ url: shareUrl, title: targetTitle })))))}`;
 
-            const popup = window.open(shareEndpoint, 'agritrace_share', 'width=600,height=480');
-            if (!popup) {
-              showToast('Trình duyệt đã chặn cửa sổ chia sẻ. Vui lòng cho phép popup để nhận điểm.', true);
-              return;
+            window.open(shareEndpoint, 'agritrace_share', 'width=600,height=480');
+            if (myRefCode) {
+              showToast('Đã tạo link giới thiệu (?ref=' + myRefCode + '). Bạn sẽ nhận +10 điểm khi có người khác mở link này!');
+            } else {
+              showToast('Đăng nhập để tạo link giới thiệu và nhận +10 điểm khi có người khác mở link.');
             }
-
-            const openedAt = Date.now();
-            btn.disabled = true;
-            showToast('Vui lòng hoàn tất chia sẻ trên cửa sổ vừa mở để nhận điểm...');
-
-            const watcher = setInterval(async () => {
-              if (!popup.closed) return;
-              clearInterval(watcher);
-              btn.disabled = false;
-              const elapsedMs = Date.now() - openedAt;
-              if (elapsedMs < 4000) {
-                showToast('Bạn đã đóng cửa sổ quá sớm trước khi hoàn tất chia sẻ nên chưa được cộng điểm.', true);
-                return;
-              }
-              await claimReward();
-            }, 500);
             return;
           }
 
-          let copied = false;
           if (navigator.clipboard && navigator.clipboard.writeText) {
             try {
               await navigator.clipboard.writeText(shareUrl);
-              copied = true;
+              if (myRefCode) {
+                showToast('Đã sao chép link giới thiệu (?ref=' + myRefCode + '). Bạn sẽ nhận +10 điểm khi có người khác truy cập!');
+              } else {
+                showToast('Đã sao chép liên kết. Đăng nhập để nhận link giới thiệu tích điểm!');
+              }
             } catch {
-              copied = false;
+              showToast('Không thể sao chép liên kết vào bộ nhớ tạm.', true);
             }
           }
-          if (!copied) {
-            showToast('Không thể sao chép liên kết vào bộ nhớ tạm.', true);
-            return;
-          }
-          await claimReward();
         });
       });
     });
