@@ -249,6 +249,7 @@ class Bi01DashboardApiEnhancementTests {
 
 		// 6. Monitoring
 		DashboardDtos.MonitoringDto monitoring = adminDashboardService.getMonitoring(from, today, null, null, 20);
+		assertThat(monitoring.extendedSecurityAuditReady()).isTrue();
 		assertThat(monitoring.totalAuditEvents()).isGreaterThanOrEqualTo(3L);
 		assertThat(monitoring.criticalCount()).isGreaterThanOrEqualTo(1L);
 		assertThat(monitoring.warnCount()).isGreaterThanOrEqualTo(1L);
@@ -313,6 +314,32 @@ class Bi01DashboardApiEnhancementTests {
 				p50, p95, max);
 
 		assertThat(p95).as("BI-01 6-month Dashboard API p95 must be < 2000ms").isLessThan(2000L);
+	}
+
+	@Test
+	void monitoringRedactsSensitiveDataAtReadTime() {
+		LocalDate today = LocalDate.now(clock);
+		LocalDateTime now = LocalDateTime.now(clock);
+		AuditLog raw = auditLogRepository.saveAndFlush(AuditLog.builder()
+				.actorEmail(DataSeeder.ADMIN_EMAIL)
+				.module("SECURITY_SANITIZE_TEST")
+				.action("RAW_DEBUG")
+				.targetRef("token=RawToken999")
+				.severity(AuditSeverity.CRITICAL)
+				.details("password=RawLeak123")
+				.createdAt(now)
+				.build());
+		try {
+			DashboardDtos.MonitoringDto monitoring = adminDashboardService.getMonitoring(
+					today.minusDays(1), today, "SECURITY_SANITIZE_TEST", null, 10);
+			assertThat(monitoring.extendedSecurityAuditReady()).isTrue();
+			assertThat(monitoring.recentLogs()).hasSize(1);
+			DashboardDtos.AuditLogItem item = monitoring.recentLogs().get(0);
+			assertThat(item.targetRef()).contains("[REDACTED]").doesNotContain("RawToken999");
+			assertThat(item.details()).contains("[REDACTED]").doesNotContain("RawLeak123");
+		} finally {
+			auditLogRepository.deleteById(raw.getId());
+		}
 	}
 
 	@FunctionalInterface
