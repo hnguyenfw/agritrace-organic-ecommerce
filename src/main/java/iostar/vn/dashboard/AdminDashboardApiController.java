@@ -85,6 +85,16 @@ public class AdminDashboardApiController {
 		return ApiResponse.ok(adminDashboardService.getFunnel(from, to, categoryId));
 	}
 
+	@GetMapping("/marketing")
+	public ApiResponse<DashboardDtos.MarketingAnalyticsDto> marketing(
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+			@RequestParam(required = false) String utmSource,
+			@RequestParam(defaultValue = "ALL") String dataScope
+	) {
+		return ApiResponse.ok(adminDashboardService.getMarketingAnalytics(from, to, utmSource, dataScope));
+	}
+
 	@GetMapping("/blog")
 	public ApiResponse<DashboardDtos.BlogAnalyticsDto> blog(
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

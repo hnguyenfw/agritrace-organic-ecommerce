@@ -205,6 +205,30 @@ public final class DashboardDtos {
 	) {
 	}
 
+	public record MarketingAnalyticsDto(
+			String dataScope,
+			String utmSourceFilter,
+			long totalSessions,
+			long totalEvents,
+			long completedOrders,
+			long netRevenueVnd,
+			double overallConversionRatePercent,
+			List<FunnelStageItem> funnelStages,
+			List<TrafficSourceItem> trafficSources,
+			List<String> availableSources
+	) {
+	}
+
+	public record TrafficSourceItem(
+			String utmSource,
+			long sessions,
+			long purchaseSessions,
+			long completedOrders,
+			double conversionRatePercent,
+			long netRevenueVnd
+	) {
+	}
+
 	public record SaleTypeBreakdownItem(
 			String saleType,
 			long soldQty,

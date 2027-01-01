@@ -1,5 +1,6 @@
 package iostar.vn.web;
 
+import iostar.vn.analytics.AnalyticsTrackingService;
 import iostar.vn.auth.CustomUserDetails;
 import iostar.vn.blog.BlogDtos;
 import iostar.vn.blog.BlogService;
@@ -22,6 +23,7 @@ import iostar.vn.inventory.ProductSupplyService;
 import iostar.vn.order.FefoOrderService;
 import iostar.vn.postpurchase.PostPurchaseDtos;
 import iostar.vn.postpurchase.ReviewService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -55,6 +57,7 @@ public class StorefrontCatalogController {
 	private final FefoOrderService fefoOrderService;
 	private final BlogService blogService;
 	private final TechnicalSeoService technicalSeoService;
+	private final AnalyticsTrackingService analyticsTrackingService;
 	private final ReviewService reviewService;
 	private final ObjectMapper objectMapper;
 	private final Clock clock;
@@ -122,7 +125,12 @@ public class StorefrontCatalogController {
 	}
 
 	@GetMapping("/san-pham/{slug}")
-	public String productDetail(@PathVariable String slug, Model model) {
+	public String productDetail(
+			@PathVariable String slug,
+			@AuthenticationPrincipal CustomUserDetails principal,
+			HttpServletRequest servletRequest,
+			Model model
+	) {
 		Product product;
 		try {
 			product = catalogService.getProductDetailBySlug(slug);
@@ -156,6 +164,11 @@ public class StorefrontCatalogController {
 		BlogDtos.SeoMetadataDto productSeo = technicalSeoService.buildProductSeo(
 				product, images, defaultSku, defaultSkuAvailable, reviewSummary);
 		String jsonLdScript = serializeJsonLd(productSeo);
+
+		analyticsTrackingService.trackProductView(
+				servletRequest,
+				principal != null ? principal.getId() : null,
+				product.getId());
 
 		model.addAttribute("pageTitle", productSeo.title());
 		model.addAttribute("seo", productSeo);

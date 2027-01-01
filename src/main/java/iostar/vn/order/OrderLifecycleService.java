@@ -1,5 +1,6 @@
 package iostar.vn.order;
 
+import iostar.vn.analytics.AnalyticsTrackingService;
 import iostar.vn.cart.SaleType;
 import iostar.vn.catalog.Product;
 import iostar.vn.catalog.ProductSku;
@@ -59,6 +60,7 @@ public class OrderLifecycleService {
 	private final Br175Evaluator br175Evaluator;
 	private final InventoryService inventoryService;
 	private final AuditService auditService;
+	private final AnalyticsTrackingService analyticsTrackingService;
 	private final Clock clock;
 
 	@Transactional
@@ -429,6 +431,7 @@ public class OrderLifecycleService {
 		}
 		order.setUpdatedAt(now);
 		orderRepository.save(order);
+		analyticsTrackingService.recordPurchaseIfCompleted(order);
 
 		auditService.record(actorId, actorEmail, "ORDER", "MARK_DELIVERED",
 				"order:" + order.getOrderCode(), AuditSeverity.INFO,
@@ -467,6 +470,7 @@ public class OrderLifecycleService {
 		if (changed) {
 			order.setUpdatedAt(now);
 			orderRepository.save(order);
+			analyticsTrackingService.recordPurchaseIfCompleted(order);
 			auditService.record(actorId, actorEmail, "ORDER", "COD_COLLECTED",
 					"order:" + order.getOrderCode(), AuditSeverity.INFO,
 					"status=" + order.getOrderStatus() + "; payment=PAID");

@@ -1,5 +1,6 @@
 package iostar.vn.web;
 
+import iostar.vn.analytics.AnalyticsTrackingService;
 import iostar.vn.auth.CustomUserDetails;
 import iostar.vn.auth.User;
 import iostar.vn.auth.UserRepository;
@@ -39,18 +40,24 @@ public class CheckoutController {
 	private final FefoOrderService fefoOrderService;
 	private final VnpayService vnpayService;
 	private final GoogleMapsDistanceService googleMapsDistanceService;
+	private final AnalyticsTrackingService analyticsTrackingService;
 	private final UserRepository userRepository;
 	private final ObjectMapper objectMapper;
 
 	@GetMapping("/thanh-toan")
 	public String checkoutPage(
 			@AuthenticationPrincipal CustomUserDetails principal,
+			HttpServletRequest servletRequest,
 			Model model
 	) {
 		CartDtos.CartView cart = cartService.getCartView(principal.getId());
 		List<CartDtos.CartLineView> selectedLines = cart.items().stream()
 				.filter(CartDtos.CartLineView::selected)
 				.toList();
+
+		if (!selectedLines.isEmpty()) {
+			analyticsTrackingService.trackBeginCheckout(servletRequest, principal.getId());
+		}
 
 		List<Map<String, Object>> linePayload = new ArrayList<>();
 		for (CartDtos.CartLineView line : selectedLines) {
@@ -82,6 +89,9 @@ public class CheckoutController {
 	) {
 		CheckoutDtos.CheckoutResult result = fefoOrderService.placeOrder(principal.getId(), req);
 		Order order = result.order();
+		if (!result.idempotentReplay()) {
+			analyticsTrackingService.linkOrderToCheckout(servletRequest, principal.getId(), order.getId());
+		}
 
 		String paymentUrl = null;
 		if (order.getPaymentMethod() == PaymentMethod.VNPAY

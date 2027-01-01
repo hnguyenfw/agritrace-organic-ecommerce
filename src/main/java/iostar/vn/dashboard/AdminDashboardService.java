@@ -17,6 +17,10 @@ import iostar.vn.order.OrderRepository;
 import iostar.vn.order.OrderStatus;
 import iostar.vn.order.PaymentMethod;
 import iostar.vn.order.ShipmentStatus;
+import iostar.vn.analytics.AnalyticsEvent;
+import iostar.vn.analytics.AnalyticsEventRepository;
+import iostar.vn.analytics.AnalyticsEventType;
+import iostar.vn.order.Order;
 import iostar.vn.payment.PaymentTransactionRepository;
 import iostar.vn.payment.PaymentTransactionStatus;
 import iostar.vn.settings.SystemSettingsService;
@@ -42,6 +46,7 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,6 +76,7 @@ public class AdminDashboardService {
 	private static final Locale VI_LOCALE = Locale.forLanguageTag("vi-VN");
 
 	private final OrderRepository orderRepository;
+	private final AnalyticsEventRepository analyticsEventRepository;
 	private final ProductBatchRepository productBatchRepository;
 	private final InventoryAdjustmentRepository inventoryAdjustmentRepository;
 	private final FlashSaleCampaignRepository flashSaleCampaignRepository;
@@ -580,6 +586,169 @@ public class AdminDashboardService {
 				stages,
 				paymentConversion,
 				saleTypes);
+	}
+
+	@Transactional(readOnly = true)
+	public DashboardDtos.MarketingAnalyticsDto getMarketingAnalytics(
+			LocalDate from,
+			LocalDate to,
+			String utmSource,
+			String dataScope
+	) {
+		DateRange range = resolveDateRange(from, to);
+		String normalizedSource = (utmSource != null && !utmSource.isBlank()) ? utmSource.trim().toLowerCase() : null;
+		String normalizedScope = normalizeDataScope(dataScope);
+		Boolean simulatedFilter = switch (normalizedScope) {
+			case "REAL" -> Boolean.FALSE;
+			case "SIMULATED" -> Boolean.TRUE;
+			default -> null;
+		};
+
+		List<AnalyticsEvent> events = analyticsEventRepository.findFilteredEvents(
+				range.start(), range.endExclusive(), normalizedSource, simulatedFilter);
+
+		// Sequential 5-step unique-session funnel:
+		// PAGE_VIEW -> PRODUCT_VIEW -> ADD_TO_CART -> BEGIN_CHECKOUT -> PURCHASE
+		Map<String, Integer> sessionStage = new LinkedHashMap<>();
+		Set<String> allSessions = new LinkedHashSet<>();
+
+		Map<String, Set<String>> sessionsBySource = new LinkedHashMap<>();
+		Map<String, Set<String>> purchaseSessionsBySource = new LinkedHashMap<>();
+		Map<String, Set<Long>> purchaseOrdersBySource = new LinkedHashMap<>();
+		Set<Long> allPurchaseOrderIds = new LinkedHashSet<>();
+
+		for (AnalyticsEvent ev : events) {
+			String sid = ev.getSessionId();
+			String src = (ev.getUtmSource() != null && !ev.getUtmSource().isBlank())
+					? ev.getUtmSource().toLowerCase()
+					: "direct";
+
+			allSessions.add(sid);
+			sessionsBySource.computeIfAbsent(src, k -> new LinkedHashSet<>()).add(sid);
+
+			int currentStage = sessionStage.getOrDefault(sid, 0);
+			int nextStage = advanceSequentialStage(currentStage, ev.getEventType());
+			sessionStage.put(sid, nextStage);
+
+			if (ev.getEventType() == AnalyticsEventType.PURCHASE && ev.getOrderId() != null) {
+				purchaseSessionsBySource.computeIfAbsent(src, k -> new LinkedHashSet<>()).add(sid);
+				purchaseOrdersBySource.computeIfAbsent(src, k -> new LinkedHashSet<>()).add(ev.getOrderId());
+				allPurchaseOrderIds.add(ev.getOrderId());
+			}
+		}
+
+		// Load COMPLETED orders referenced by PURCHASE events to compute net revenue (subtotalVnd, excluding shipping)
+		Map<Long, Order> completedOrderMap = new HashMap<>();
+		if (!allPurchaseOrderIds.isEmpty()) {
+			for (Order ord : orderRepository.findAllById(allPurchaseOrderIds)) {
+				if (ord.getOrderStatus() == OrderStatus.COMPLETED) {
+					completedOrderMap.put(ord.getId(), ord);
+				}
+			}
+		}
+
+		long s1PageView = countSessionsAtLeast(sessionStage, 1);
+		long s2ProductView = countSessionsAtLeast(sessionStage, 2);
+		long s3AddToCart = countSessionsAtLeast(sessionStage, 3);
+		long s4BeginCheckout = countSessionsAtLeast(sessionStage, 4);
+		long s5Purchase = countSessionsAtLeast(sessionStage, 5);
+
+		List<DashboardDtos.FunnelStageItem> funnelStages = List.of(
+				toFunnelStage("PAGE_VIEW", "Xem trang (Page View)", s1PageView, s1PageView, s1PageView),
+				toFunnelStage("PRODUCT_VIEW", "Xem sản phẩm (Product View)", s2ProductView, s1PageView, s1PageView),
+				toFunnelStage("ADD_TO_CART", "Thêm vào giỏ (Add to Cart)", s3AddToCart, s2ProductView, s1PageView),
+				toFunnelStage("BEGIN_CHECKOUT", "Bắt đầu thanh toán (Begin Checkout)", s4BeginCheckout, s3AddToCart, s1PageView),
+				toFunnelStage("PURCHASE", "Hoàn tất đơn hàng (Purchase)", s5Purchase, s4BeginCheckout, s1PageView)
+		);
+
+		List<DashboardDtos.TrafficSourceItem> trafficSources = new ArrayList<>();
+		long totalNetRevenue = 0L;
+		Set<Long> countedOrderIds = new LinkedHashSet<>();
+
+		for (Map.Entry<String, Set<String>> entry : sessionsBySource.entrySet()) {
+			String src = entry.getKey();
+			long srcSessions = entry.getValue().size();
+			Set<Long> srcOrderIds = purchaseOrdersBySource.getOrDefault(src, Set.of());
+
+			long srcCompletedOrders = 0L;
+			long srcRevenue = 0L;
+			for (Long oid : srcOrderIds) {
+				Order ord = completedOrderMap.get(oid);
+				if (ord != null) {
+					srcCompletedOrders++;
+					srcRevenue += ord.getSubtotalVnd();
+					if (countedOrderIds.add(oid)) {
+						totalNetRevenue += ord.getSubtotalVnd();
+					}
+				}
+			}
+
+			long srcPurchaseSessions = purchaseSessionsBySource.getOrDefault(src, Set.of()).size();
+			trafficSources.add(new DashboardDtos.TrafficSourceItem(
+					src,
+					srcSessions,
+					srcPurchaseSessions,
+					srcCompletedOrders,
+					percent(srcPurchaseSessions, srcSessions),
+					srcRevenue
+			));
+		}
+
+		trafficSources.sort((a, b) -> {
+			int revCmp = Long.compare(b.netRevenueVnd(), a.netRevenueVnd());
+			if (revCmp != 0) {
+				return revCmp;
+			}
+			return Long.compare(b.sessions(), a.sessions());
+		});
+
+		long totalSessions = allSessions.size();
+		long totalCompletedOrders = countedOrderIds.size();
+		double overallConversion = percent(s5Purchase, s1PageView > 0 ? s1PageView : totalSessions);
+
+		return new DashboardDtos.MarketingAnalyticsDto(
+				normalizedScope,
+				normalizedSource,
+				totalSessions,
+				events.size(),
+				totalCompletedOrders,
+				totalNetRevenue,
+				overallConversion,
+				funnelStages,
+				trafficSources,
+				analyticsEventRepository.findDistinctUtmSources()
+		);
+	}
+
+	private static String normalizeDataScope(String dataScope) {
+		if (dataScope == null || dataScope.isBlank()) {
+			return "ALL";
+		}
+		String upper = dataScope.trim().toUpperCase();
+		if ("REAL".equals(upper) || "SIMULATED".equals(upper)) {
+			return upper;
+		}
+		return "ALL";
+	}
+
+	private static int advanceSequentialStage(int currentStage, AnalyticsEventType type) {
+		return switch (type) {
+			case PAGE_VIEW -> Math.max(currentStage, 1);
+			case PRODUCT_VIEW -> currentStage >= 1 ? Math.max(currentStage, 2) : currentStage;
+			case ADD_TO_CART -> currentStage >= 2 ? Math.max(currentStage, 3) : currentStage;
+			case BEGIN_CHECKOUT -> currentStage >= 3 ? Math.max(currentStage, 4) : currentStage;
+			case PURCHASE -> currentStage >= 4 ? 5 : currentStage;
+		};
+	}
+
+	private static long countSessionsAtLeast(Map<String, Integer> sessionStage, int minStage) {
+		long count = 0L;
+		for (int stage : sessionStage.values()) {
+			if (stage >= minStage) {
+				count++;
+			}
+		}
+		return count;
 	}
 
 	@Transactional(readOnly = true)

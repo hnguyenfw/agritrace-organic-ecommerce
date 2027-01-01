@@ -160,6 +160,7 @@ public class DataSeeder {
 
 		private final DataSeeder dataSeeder;
 		private final BlogAndPostPurchaseSeeder blogAndPostPurchaseSeeder;
+		private final AnalyticsDataSeeder analyticsDataSeeder;
 		private final SystemSettingsService systemSettingsService;
 
 		@org.springframework.beans.factory.annotation.Value("${agritrace.seed.load-enabled:true}")
@@ -173,6 +174,7 @@ public class DataSeeder {
 				dataSeeder.seedLoadDatasetIfNeeded();
 			}
 			blogAndPostPurchaseSeeder.seedIfEmpty();
+			analyticsDataSeeder.seedIfEmpty();
 		}
 	}
 

@@ -1,11 +1,13 @@
 package iostar.vn.web;
 
+import iostar.vn.analytics.AnalyticsTrackingService;
 import iostar.vn.auth.CustomUserDetails;
 import iostar.vn.cart.CartDtos;
 import iostar.vn.cart.CartService;
 import iostar.vn.cart.SaleType;
 import iostar.vn.common.ApiResponse;
 import iostar.vn.common.BusinessException;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +31,7 @@ public class CartRestController {
 	public static final int MAX_GUEST_MERGE_ITEMS = 50;
 
 	private final CartService cartService;
+	private final AnalyticsTrackingService analyticsTrackingService;
 
 	public record AddCartItemRequest(Long skuId, SaleType saleType, Long flashSaleId, int qty) {
 	}
@@ -53,13 +56,20 @@ public class CartRestController {
 	@PostMapping("/items")
 	public ResponseEntity<ApiResponse<CartDtos.CartView>> addItem(
 			@AuthenticationPrincipal CustomUserDetails principal,
-			@RequestBody AddCartItemRequest req
+			@RequestBody AddCartItemRequest req,
+			HttpServletRequest servletRequest
 	) {
 		Long userId = requireUserId(principal);
 		if (req == null) {
 			throw new BusinessException("INVALID_REQUEST", HttpStatus.BAD_REQUEST, "Dữ liệu không hợp lệ");
 		}
 		CartDtos.CartView view = cartService.addItem(userId, req.skuId(), req.saleType(), req.flashSaleId(), req.qty());
+		Long productId = view.items().stream()
+				.filter(item -> req.skuId() != null && req.skuId().equals(item.skuId()))
+				.map(CartDtos.CartLineView::productId)
+				.findFirst()
+				.orElse(null);
+		analyticsTrackingService.trackAddToCart(servletRequest, userId, productId);
 		return ResponseEntity.ok(ApiResponse.ok("Đã thêm vào giỏ hàng", view));
 	}
 
