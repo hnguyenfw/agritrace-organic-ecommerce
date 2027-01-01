@@ -65,11 +65,18 @@ public class QrCodeService {
 	}
 
 	public byte[] generateQrPng(String qrToken, int sizePx) {
+		return generateRawQrPng(buildTraceUrl(qrToken), sizePx);
+	}
+
+	public byte[] generateRawQrPng(String content, int sizePx) {
+		if (content == null || content.isBlank()) {
+			throw new BusinessException("INVALID_QR_CONTENT", HttpStatus.BAD_REQUEST,
+					"Nội dung mã QR không được để trống");
+		}
 		if (sizePx < 64 || sizePx > 2048) {
 			throw new BusinessException("INVALID_QR_SIZE", HttpStatus.BAD_REQUEST,
 					"Kích thước mã QR phải trong khoảng 64 đến 2048 pixel");
 		}
-		String content = buildTraceUrl(qrToken);
 		Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
 		hints.put(EncodeHintType.CHARACTER_SET, StandardCharsets.UTF_8.name());
 		hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
@@ -77,7 +84,7 @@ public class QrCodeService {
 
 		try {
 			QRCodeWriter writer = new QRCodeWriter();
-			BitMatrix matrix = writer.encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints);
+			BitMatrix matrix = writer.encode(content.trim(), BarcodeFormat.QR_CODE, sizePx, sizePx, hints);
 			ByteArrayOutputStream out = new ByteArrayOutputStream();
 			MatrixToImageWriter.writeToStream(matrix, "PNG", out);
 			return out.toByteArray();

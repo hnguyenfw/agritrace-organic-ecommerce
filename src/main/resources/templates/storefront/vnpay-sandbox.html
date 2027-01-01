@@ -38,8 +38,33 @@
           </div>
         </div>
 
+        <div style="margin-top:20px;padding:18px;border-radius:14px;border:1px solid #cce3d6;background:#f7fbf9;display:flex;gap:20px;align-items:center;flex-wrap:wrap">
+          <div style="background:#fff;padding:10px;border-radius:12px;border:1px solid #d9e7df;flex-shrink:0;text-align:center">
+            <img th:src="@{/sandbox/vnpay/qr.png(txnRef=${txn.txnRef},size=180)}"
+                 alt="QR thanh toán VNPay"
+                 width="168" height="168"
+                 style="display:block;border-radius:6px" />
+          </div>
+          <div style="flex:1;min-width:220px">
+            <div class="fw-bold" style="color:#174b3b;font-size:1.05rem">Quét mã QR để thanh toán tự động</div>
+            <p class="text-sm text-muted mt-1" style="margin-bottom:10px">
+              Quét mã QR bằng điện thoại (hoặc mở liên kết xác nhận) để giả lập thanh toán — trang này tự động kiểm tra trạng thái mỗi 2 giây và chuyển sang đơn hàng đã thanh toán.
+            </p>
+            <div id="vnpay-qr-status" class="badge badge-warn" style="margin-bottom:12px">
+              Đang chờ thanh toán QR...
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <a th:href="@{/sandbox/vnpay/mobile-confirm(txnRef=${txn.txnRef})}"
+                 target="_blank"
+                 class="btn btn-primary btn-sm">
+                Mở trang xác nhận QR
+              </a>
+            </div>
+          </div>
+        </div>
+
         <p class="text-sm text-muted mt-4" style="margin-bottom:0">
-          Chọn 1 trong 5 kịch bản kiểm thử bên dưới để mô phỏng phản hồi VNPay (IPN, Return URL, QueryDR &amp; Đối soát):
+          Hoặc chọn 1 trong 5 kịch bản kiểm thử bên dưới để mô phỏng phản hồi VNPay (IPN, Return URL, QueryDR &amp; Đối soát):
         </p>
 
         <div class="sim-grid">
@@ -102,6 +127,50 @@
       </div>
     </div>
   </section>
+  <script th:inline="javascript">
+    (function () {
+      const txnRef = /*[[${txn.txnRef}]]*/ '';
+      const statusBadge = document.getElementById('vnpay-qr-status');
+      if (!txnRef || !statusBadge) return;
+
+      let stopped = false;
+      async function pollStatus() {
+        if (stopped) return;
+        try {
+          const res = await fetch('/sandbox/vnpay/status?txnRef=' + encodeURIComponent(txnRef), {
+            headers: { 'Accept': 'application/json' }
+          });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status === 'PAID') {
+            stopped = true;
+            statusBadge.className = 'badge badge-safe';
+            statusBadge.textContent = 'Thanh toán thành công! Đang chuyển hướng...';
+            if (data.returnUrl) {
+              setTimeout(function () { window.location.href = data.returnUrl; }, 600);
+            }
+          } else if (data.status === 'FAILED' || data.status === 'EXPIRED') {
+            stopped = true;
+            statusBadge.className = 'badge badge-danger';
+            statusBadge.textContent = 'Giao dịch đã hủy / thất bại. Đang chuyển hướng...';
+            if (data.returnUrl) {
+              setTimeout(function () { window.location.href = data.returnUrl; }, 600);
+            }
+          }
+        } catch (e) {
+          // ignore transient network errors during polling
+        }
+      }
+
+      const timer = setInterval(function () {
+        if (stopped) {
+          clearInterval(timer);
+          return;
+        }
+        pollStatus();
+      }, 2000);
+    })();
+  </script>
 </th:block>
 </body>
 </html>

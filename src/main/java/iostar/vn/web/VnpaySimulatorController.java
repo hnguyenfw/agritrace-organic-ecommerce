@@ -1,21 +1,31 @@
 package iostar.vn.web;
 
 import iostar.vn.config.HybridProperties;
+import iostar.vn.inventory.QrCodeService;
 import iostar.vn.payment.PaymentTransaction;
 import iostar.vn.payment.PaymentTransactionRepository;
+import iostar.vn.payment.PaymentTransactionStatus;
 import iostar.vn.payment.SimulatorVnpayGateway;
 import iostar.vn.payment.VnpayService;
 import iostar.vn.payment.VnpaySignatureUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriUtils;
+
+import java.nio.charset.StandardCharsets;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -33,6 +43,7 @@ public class VnpaySimulatorController {
 	private final PaymentTransactionRepository paymentTransactionRepository;
 	private final VnpayService vnpayService;
 	private final SimulatorVnpayGateway simulatorVnpayGateway;
+	private final QrCodeService qrCodeService;
 	private final HybridProperties hybridProperties;
 	private final Clock clock;
 
@@ -50,6 +61,75 @@ public class VnpaySimulatorController {
 		model.addAttribute("params", params);
 		model.addAttribute("signatureValid", VnpaySignatureUtil.verifyParams(params, hybridProperties.getVnpay().getHashSecret()));
 		return "storefront/vnpay-sandbox";
+	}
+
+	@GetMapping(value = "/sandbox/vnpay/qr.png", produces = MediaType.IMAGE_PNG_VALUE)
+	public ResponseEntity<byte[]> qrPng(
+			@RequestParam String txnRef,
+			@RequestParam(defaultValue = "220") int size,
+			HttpServletRequest request
+	) {
+		PaymentTransaction txn = paymentTransactionRepository.findByTxnRefWithOrder(txnRef.trim())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch VNPay"));
+		String base = request.getScheme() + "://" + request.getServerName()
+				+ ((request.getServerPort() == 80 || request.getServerPort() == 443) ? "" : ":" + request.getServerPort())
+				+ request.getContextPath();
+		String confirmUrl = base + "/sandbox/vnpay/mobile-confirm?txnRef="
+				+ UriUtils.encodeQueryParam(txn.getTxnRef(), StandardCharsets.UTF_8);
+		int clamped = Math.max(120, Math.min(512, size));
+		byte[] png = qrCodeService.generateRawQrPng(confirmUrl, clamped);
+		return ResponseEntity.ok()
+				.contentType(MediaType.IMAGE_PNG)
+				.cacheControl(CacheControl.noStore())
+				.body(png);
+	}
+
+	@GetMapping("/sandbox/vnpay/mobile-confirm")
+	public String mobileConfirmPage(@RequestParam String txnRef, Model model) {
+		PaymentTransaction txn = paymentTransactionRepository.findByTxnRefWithOrder(txnRef.trim())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch VNPay"));
+		model.addAttribute("txn", txn);
+		model.addAttribute("order", txn.getOrder());
+		return "storefront/vnpay-mobile-confirm";
+	}
+
+	@PostMapping("/sandbox/vnpay/mobile-confirm")
+	public String mobileConfirmPay(
+			@RequestParam String txnRef,
+			@RequestParam(defaultValue = "PAY") String decision,
+			Model model
+	) {
+		PaymentTransaction txn = paymentTransactionRepository.findByTxnRefWithOrder(txnRef.trim())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch VNPay"));
+		if (txn.getStatus() == PaymentTransactionStatus.INITIATED) {
+			boolean pay = "PAY".equalsIgnoreCase(decision);
+			Map<String, String> cb = buildSignedCallback(txn, pay ? "00" : "24", pay ? "00" : "02");
+			vnpayService.handleIpnCallback(cb);
+			txn = paymentTransactionRepository.findByTxnRefWithOrder(txnRef.trim()).orElse(txn);
+		}
+		model.addAttribute("txn", txn);
+		model.addAttribute("order", txn.getOrder());
+		model.addAttribute("confirmed", true);
+		return "storefront/vnpay-mobile-confirm";
+	}
+
+	@GetMapping("/sandbox/vnpay/status")
+	@ResponseBody
+	public ResponseEntity<Map<String, Object>> checkStatus(@RequestParam String txnRef) {
+		PaymentTransaction txn = paymentTransactionRepository.findByTxnRefWithOrder(txnRef.trim())
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy giao dịch VNPay"));
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("txnRef", txn.getTxnRef());
+		body.put("status", txn.getStatus().name());
+		if (txn.getStatus() == PaymentTransactionStatus.PAID) {
+			Map<String, String> cb = buildSignedCallback(txn, "00", "00");
+			body.put("returnUrl", "/payment/vnpay/return?" + VnpaySignatureUtil.buildQueryString(cb));
+		} else if (txn.getStatus() == PaymentTransactionStatus.FAILED
+				|| txn.getStatus() == PaymentTransactionStatus.EXPIRED) {
+			Map<String, String> cb = buildSignedCallback(txn, "24", "02");
+			body.put("returnUrl", "/payment/vnpay/return?" + VnpaySignatureUtil.buildQueryString(cb));
+		}
+		return ResponseEntity.ok(body);
 	}
 
 	@PostMapping("/sandbox/vnpay/action")
