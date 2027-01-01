@@ -1,5 +1,6 @@
 package iostar.vn.seed;
 
+import iostar.vn.auth.Role;
 import iostar.vn.auth.User;
 import iostar.vn.auth.UserRepository;
 import iostar.vn.blog.BlogCategory;
@@ -11,8 +12,13 @@ import iostar.vn.blog.BlogPostRepository;
 import iostar.vn.blog.BlogPostStatus;
 import iostar.vn.blog.BlogPostType;
 import iostar.vn.blog.RecipeData;
+import iostar.vn.cart.SaleType;
+import iostar.vn.catalog.DeliveryGroup;
 import iostar.vn.catalog.Product;
 import iostar.vn.catalog.ProductRepository;
+import iostar.vn.catalog.ProductSku;
+import iostar.vn.catalog.ProductSkuRepository;
+import iostar.vn.catalog.ProductStatus;
 import iostar.vn.order.AllocationStatus;
 import iostar.vn.order.Order;
 import iostar.vn.order.OrderBatchAllocation;
@@ -21,6 +27,9 @@ import iostar.vn.order.OrderItem;
 import iostar.vn.order.OrderItemRepository;
 import iostar.vn.order.OrderRepository;
 import iostar.vn.order.OrderStatus;
+import iostar.vn.order.PaymentMethod;
+import iostar.vn.order.PaymentStatus;
+import iostar.vn.order.ShipmentStatus;
 import iostar.vn.postpurchase.ComplaintBatch;
 import iostar.vn.postpurchase.ComplaintBatchRepository;
 import iostar.vn.postpurchase.ComplaintStatus;
@@ -29,6 +38,7 @@ import iostar.vn.postpurchase.OrderComplaintRepository;
 import iostar.vn.postpurchase.ProductReview;
 import iostar.vn.postpurchase.ProductReviewRepository;
 import iostar.vn.postpurchase.ReviewStatus;
+import iostar.vn.shipping.DeliveryMode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -37,8 +47,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -52,6 +64,7 @@ public class BlogAndPostPurchaseSeeder {
 
 	private final UserRepository userRepository;
 	private final ProductRepository productRepository;
+	private final ProductSkuRepository productSkuRepository;
 	private final OrderRepository orderRepository;
 	private final OrderItemRepository orderItemRepository;
 	private final OrderBatchAllocationRepository allocationRepository;
@@ -234,9 +247,6 @@ public class BlogAndPostPurchaseSeeder {
 		for (Order o : orderRepository.findAll()) {
 			if (o.getOrderStatus() == OrderStatus.COMPLETED && !o.getUser().getId().equals(demoCustomer.getId())) {
 				completedOrders.add(o);
-				if (completedOrders.size() >= 12) {
-					break;
-				}
 			}
 		}
 		if (completedOrders.isEmpty()) {
@@ -260,8 +270,21 @@ public class BlogAndPostPurchaseSeeder {
 			return;
 		}
 
-		// Seed up to 4 reviews covering VISIBLE, HIDDEN, DELETED (respecting UNIQUE(customer_id, product_id))
+		// Seed VISIBLE reviews per product + 1 HIDDEN + 1 DELETED demo review (respecting UNIQUE(customer_id, product_id))
+		List<String> positiveReviewTemplates = List.of(
+				"Nông sản rất tươi, đóng gói cẩn thận và giao hàng đúng hẹn.",
+				"Chất lượng đúng mô tả, quét mã QR truy xuất được rõ lô hàng và nông trại.",
+				"Hương vị tự nhiên, gia đình mình rất yên tâm sử dụng mỗi ngày.",
+				"Giao nhanh trong ngày, sản phẩm giữ nguyên độ tươi ngon như vừa thu hoạch.",
+				"Đóng gói sạch sẽ, thông tin ngày thu hoạch và hạn sử dụng rõ ràng.",
+				"Đã mua nhiều lần ở AgriTrace, chất lượng ổn định và rất đáng tin cậy."
+		);
+		int[] sampleRatings = { 5, 5, 4, 5, 5, 4 };
+
 		Set<String> seenCustomerProduct = new HashSet<>();
+		Map<Long, Integer> visibleCountByProduct = new HashMap<>();
+		boolean seededHidden = false;
+		boolean seededDeleted = false;
 		int reviewCount = 0;
 		List<OrderItem> itemsWithIssued = new ArrayList<>();
 
@@ -274,46 +297,157 @@ public class BlogAndPostPurchaseSeeder {
 				itemsWithIssued.add(item);
 			}
 
-			if (reviewCount >= 4) {
-				continue;
-			}
 			User owner = item.getOrder().getUser();
 			Product product = item.getSku().getProduct();
+			int currentVisible = visibleCountByProduct.getOrDefault(product.getId(), 0);
+			if (currentVisible >= 4 && seededHidden && seededDeleted) {
+				continue;
+			}
 			String key = owner.getId() + ":" + product.getId();
 			if (!seenCustomerProduct.add(key)) {
 				continue;
 			}
 
+			LocalDateTime reviewTime = now.minusHours(2L + (reviewCount * 3L));
 			ProductReview.ProductReviewBuilder rb = ProductReview.builder()
 					.customer(owner)
 					.product(product)
 					.orderItem(item)
 					.editCount(0)
-					.createdAt(now.minusHours(2 + reviewCount))
-					.updatedAt(now.minusHours(2 + reviewCount));
+					.createdAt(reviewTime)
+					.updatedAt(reviewTime);
 
-			if (reviewCount == 0) {
-				rb.rating(5)
-						.content("Nông sản rất tươi, đóng gói cẩn thận và giao hàng đúng hẹn.")
-						.status(ReviewStatus.VISIBLE);
-			} else if (reviewCount == 1) {
-				rb.rating(5)
-						.content("Chất lượng đúng mô tả, truy xuất được rõ lô hàng và nông trại.")
-						.status(ReviewStatus.VISIBLE);
-			} else if (reviewCount == 2) {
+			if (reviewCount >= 2 && !seededHidden) {
 				rb.rating(3)
 						.content("Sản phẩm tạm ổn nhưng cần đóng gói chắc hơn.")
 						.status(ReviewStatus.HIDDEN)
 						.hiddenReason("Nội dung chưa phù hợp quy chuẩn cộng đồng")
 						.hiddenBy(admin)
 						.hiddenAt(now.minusHours(1));
-			} else {
+				seededHidden = true;
+			} else if (reviewCount >= 3 && !seededDeleted) {
 				rb.rating(4)
 						.content("Hàng tươi sạch, sẽ ủng hộ tiếp.")
 						.status(ReviewStatus.DELETED);
+				seededDeleted = true;
+			} else {
+				int idx = reviewCount % positiveReviewTemplates.size();
+				rb.rating(sampleRatings[idx])
+						.content(positiveReviewTemplates.get(idx))
+						.status(ReviewStatus.VISIBLE);
+				visibleCountByProduct.put(product.getId(), currentVisible + 1);
 			}
 			reviewRepository.save(rb.build());
 			reviewCount++;
+		}
+
+		// Ensure every active product has up to 3 VISIBLE customer reviews
+		List<User> customers = userRepository.findAll().stream()
+				.filter(u -> u.getRole() == Role.ROLE_USER && !u.isLocked())
+				.toList();
+		if (!customers.isEmpty()) {
+			List<Product> activeProducts = productRepository.findAll().stream()
+					.filter(p -> p.getStatus() == ProductStatus.ACTIVE)
+					.toList();
+			int targetPerProduct = Math.min(3, customers.size());
+			int syntheticSeq = 1;
+
+			for (Product product : activeProducts) {
+				int currentVisible = visibleCountByProduct.getOrDefault(product.getId(), 0);
+				if (currentVisible >= targetPerProduct) {
+					continue;
+				}
+				List<ProductSku> skus = productSkuRepository.findByProductIdAndActiveTrueOrderByPriceVndAscIdAsc(product.getId());
+				if (skus.isEmpty()) {
+					continue;
+				}
+				ProductSku sku = skus.get(0);
+
+				for (int cIdx = 0; cIdx < customers.size() && currentVisible < targetPerProduct; cIdx++) {
+					User customer = customers.get((product.getId().intValue() + cIdx) % customers.size());
+					String key = customer.getId() + ":" + product.getId();
+					if (!seenCustomerProduct.add(key)) {
+						continue;
+					}
+
+					LocalDateTime orderTime = now.minusDays(2L + (syntheticSeq % 14)).minusHours(syntheticSeq % 8);
+					String orderCode = "AT-REV-" + String.format("%05d", syntheticSeq++);
+					Order order = Order.builder()
+							.orderCode(orderCode)
+							.user(customer)
+							.idempotencyKey("IDEM-" + orderCode)
+							.cartHash("HASH-" + orderCode)
+							.orderStatus(OrderStatus.COMPLETED)
+							.paymentMethod(PaymentMethod.COD)
+							.paymentStatus(PaymentStatus.PAID)
+							.deliveryMode(product.getDeliveryGroup() == DeliveryGroup.FRESH
+									? DeliveryMode.FRESH_SAME_DAY : DeliveryMode.STANDARD_GHN)
+							.shipmentStatus(ShipmentStatus.DELIVERED)
+							.recipientName(customer.getFullName())
+							.recipientPhone(customer.getPhone() != null ? customer.getPhone() : "0901000999")
+							.provinceId(202)
+							.provinceName("TP. Hồ Chí Minh")
+							.districtId(1454)
+							.districtName("Quận 1")
+							.wardCode("21201")
+							.wardName("Phường Bến Nghé")
+							.addressLine("12 Nguyễn Huệ")
+							.containsFresh(product.getDeliveryGroup() == DeliveryGroup.FRESH)
+							.totalWeightGrams(sku.getWeightGrams())
+							.subtotalVnd(sku.getPriceVnd())
+							.shippingFeeVnd(0)
+							.totalAmountVnd(sku.getPriceVnd())
+							.carrierLabel("AgriTrace Express")
+							.paidAt(orderTime.plusHours(1))
+							.confirmedAt(orderTime.plusMinutes(20))
+							.packingStartedAt(orderTime.plusHours(1))
+							.shippedAt(orderTime.plusHours(2))
+							.deliveredAt(orderTime.plusHours(5))
+							.completedAt(orderTime.plusHours(6))
+							.stockDeducted(true)
+							.stockReleased(false)
+							.createdAt(orderTime)
+							.updatedAt(orderTime.plusHours(6))
+							.build();
+
+					OrderItem orderItem = OrderItem.builder()
+							.order(order)
+							.sku(sku)
+							.saleType(SaleType.REGULAR)
+							.lineKey("REV:" + sku.getId())
+							.productNameSnapshot(product.getName())
+							.skuCodeSnapshot(sku.getSkuCode())
+							.variantNameSnapshot(sku.getVariantName())
+							.unitSnapshot(sku.getUnit())
+							.deliveryGroupSnapshot(product.getDeliveryGroup())
+							.weightGramsSnapshot(sku.getWeightGrams())
+							.quantity(1)
+							.unitPriceVnd(sku.getPriceVnd())
+							.lineTotalVnd(sku.getPriceVnd())
+							.build();
+					order.getItems().add(orderItem);
+					Order savedOrder = orderRepository.save(order);
+					OrderItem savedItem = savedOrder.getItems().get(0);
+
+					int tplIdx = (product.getId().intValue() + currentVisible + reviewCount) % positiveReviewTemplates.size();
+					LocalDateTime reviewTime = orderTime.plusHours(8);
+					reviewRepository.save(ProductReview.builder()
+							.customer(customer)
+							.product(product)
+							.orderItem(savedItem)
+							.rating(sampleRatings[tplIdx])
+							.content(positiveReviewTemplates.get(tplIdx))
+							.status(ReviewStatus.VISIBLE)
+							.editCount(0)
+							.createdAt(reviewTime)
+							.updatedAt(reviewTime)
+							.build());
+
+					currentVisible++;
+					reviewCount++;
+				}
+				visibleCountByProduct.put(product.getId(), currentVisible);
+			}
 		}
 
 		// Seed up to 3 complaints covering IN_REVIEW, OPEN, RESOLVED linked to real ISSUED allocations
