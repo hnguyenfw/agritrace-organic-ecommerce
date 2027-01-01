@@ -904,25 +904,67 @@
       supplyBySku = {};
     }
 
+    const traceDataEl = document.getElementById('pdp-trace-by-sku-data');
+    const traceListEl = document.getElementById('pdp-qr-trace-list');
+    let traceBySku = {};
+    if (traceDataEl) {
+      try {
+        traceBySku = JSON.parse(traceDataEl.textContent || '{}');
+      } catch {
+        traceBySku = {};
+      }
+    }
+
     function renderSupplyForSku(skuId) {
       const farms = supplyBySku[String(skuId)] || [];
       if (farms.length === 0) {
         supplyListEl.innerHTML =
           '<div class="pdp-v2-supply-empty">Quy cách này hiện chưa có lô hàng đang mở bán.</div>';
-        return;
+      } else {
+        supplyListEl.innerHTML = farms.map((sf) => {
+          const certs = sf.certificationLabels || [];
+          const certsHtml = certs.length > 0
+            ? certs.map((c) => `<span class="pdp-v2-cert-pill">${escapeHtml(c)}</span>`).join('')
+            : '<span class="pdp-v2-cert-none">Chưa có chứng nhận hiển thị</span>';
+          return `
+            <div class="pdp-v2-supply-row">
+              <div class="pdp-v2-supply-farm">${escapeHtml(sf.farmName)}</div>
+              <div class="pdp-v2-supply-certs">${certsHtml}</div>
+            </div>`;
+        }).join('');
       }
 
-      supplyListEl.innerHTML = farms.map((sf) => {
-        const certs = sf.certificationLabels || [];
-        const certsHtml = certs.length > 0
-          ? certs.map((c) => `<span class="pdp-v2-cert-pill">${escapeHtml(c)}</span>`).join('')
-          : '<span class="pdp-v2-cert-none">Chưa có chứng nhận hiển thị</span>';
-        return `
-          <div class="pdp-v2-supply-row">
-            <div class="pdp-v2-supply-farm">${escapeHtml(sf.farmName)}</div>
-            <div class="pdp-v2-supply-certs">${certsHtml}</div>
-          </div>`;
-      }).join('');
+      if (traceListEl) {
+        const batches = traceBySku[String(skuId)] || [];
+        if (batches.length === 0) {
+          traceListEl.innerHTML =
+            '<div class="pdp-v2-supply-empty">Quy cách này hiện chưa có mã QR lô hàng đang mở bán.</div>';
+        } else {
+          traceListEl.innerHTML = batches.map((tb) => {
+            const token = encodeURIComponent(tb.qrToken || '');
+            const harvestHtml = tb.harvestDate
+              ? `<div class="text-xs text-muted">Thu hoạch: ${escapeHtml(tb.harvestDate)}</div>`
+              : '';
+            return `
+              <div style="display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--border-soft);border-radius:12px;background:#f8fbf9">
+                <img src="/qr/${token}.png?size=120" alt="QR ${escapeHtml(tb.batchCode || '')}" width="82" height="82"
+                     style="border-radius:8px;border:1px solid #d9e6df;background:#fff;flex-shrink:0" />
+                <div style="min-width:0;flex:1">
+                  <div class="fw-bold text-sm">${escapeHtml(tb.batchCode || '')}</div>
+                  ${harvestHtml}
+                  <div class="text-xs mt-1" style="word-break:break-all;color:#1b4d3e">
+                    Mã: <code>${escapeHtml(tb.qrToken || '')}</code>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+                    <a href="/truy-xuat/${token}" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:0.75rem">Tra cứu QR</a>
+                    <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:0.75rem"
+                            onclick="navigator.clipboard?.writeText('${escapeHtml(tb.qrToken || '')}');this.textContent='Đã chép';setTimeout(()=>this.textContent='Sao chép mã',1500)">Sao chép mã</button>
+                  </div>
+                </div>
+              </div>`;
+          }).join('');
+        }
+      }
     }
 
     document.addEventListener('pdp:sku-changed', (e) => {

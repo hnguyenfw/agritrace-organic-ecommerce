@@ -194,6 +194,41 @@
             </div>
           </div>
         </div>
+
+        <div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--border-soft)">
+          <h3 class="pdp-v2-panel-title" style="font-size:1.05rem;margin-bottom:4px">Mã QR truy xuất nguồn gốc</h3>
+          <p class="pdp-v2-panel-sub" style="margin-bottom:12px">Quét mã QR hoặc mở hộ chiếu lô hàng để xem nhật ký canh tác, chứng nhận và ngày thu hoạch.</p>
+          <div id="pdp-qr-trace-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px">
+            <div class="pdp-v2-supply-empty" th:if="${initialTraceBatches == null or #lists.isEmpty(initialTraceBatches)}">
+              Quy cách này hiện chưa có mã QR lô hàng đang mở bán.
+            </div>
+            <div th:each="tb : ${initialTraceBatches}"
+                 style="display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--border-soft);border-radius:12px;background:#f8fbf9">
+              <img th:src="@{'/qr/' + ${tb.qrToken} + '.png?size=120'}"
+                   th:alt="'QR ' + ${tb.batchCode}"
+                   width="82" height="82"
+                   style="border-radius:8px;border:1px solid #d9e6df;background:#fff;flex-shrink:0" />
+              <div style="min-width:0;flex:1">
+                <div class="fw-bold text-sm" th:text="${tb.batchCode}">LOT-001</div>
+                <div class="text-xs text-muted" th:if="${tb.harvestDate != null}"
+                     th:text="'Thu hoạch: ' + ${#temporals.format(tb.harvestDate, 'dd/MM/yyyy')}">Thu hoạch</div>
+                <div class="text-xs mt-1" style="word-break:break-all;color:#1b4d3e">
+                  Mã: <code th:text="${tb.qrToken}">QR-TOKEN</code>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+                  <a th:href="@{'/truy-xuat/' + ${tb.qrToken}}" class="btn btn-primary btn-sm" style="padding:4px 10px;font-size:0.75rem">
+                    Tra cứu QR
+                  </a>
+                  <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:0.75rem"
+                          th:attr="data-copy-qr=${tb.qrToken}"
+                          onclick="navigator.clipboard?.writeText(this.dataset.copyQr);this.textContent='Đã chép';setTimeout(()=>this.textContent='Sao chép mã',1500)">
+                    Sao chép mã
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Tab 3: Đánh giá -->
@@ -266,6 +301,7 @@
   </section>
 
   <script id="pdp-supply-by-sku-data" type="application/json" th:utext="${supplyBySkuJson}">{}</script>
+  <script id="pdp-trace-by-sku-data" type="application/json" th:utext="${traceBatchesBySkuJson}">{}</script>
 </th:block>
 </body>
 </html>

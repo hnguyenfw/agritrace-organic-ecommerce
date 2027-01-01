@@ -160,26 +160,7 @@ public class ProductSupplyService {
 			return result;
 		}
 
-		// Collect sellable batches: regular SAFE + active near-expiry Flash Sale
-		Map<Long, ProductBatch> sellableByBatchId = new LinkedHashMap<>();
-
-		List<ProductBatch> regularBatches = productBatchRepository
-				.findSellableRegularBatchesByProductIds(List.of(product.getId()), BatchStatus.SAFE);
-		for (ProductBatch batch : regularBatches) {
-			sellableByBatchId.put(batch.getId(), batch);
-		}
-
-		List<FlashSaleCampaign> activeFlash = flashSaleService.findActiveCampaignsForProduct(product.getId());
-		for (FlashSaleCampaign campaign : activeFlash) {
-			ProductBatch batch = campaign.getBatch();
-			if (batch == null || batch.getSku() == null || !batch.getSku().isActive() || !batch.getFarm().isActive()) {
-				continue;
-			}
-			if (flashSaleService.getSaleAvailable(campaign, batch) > 0) {
-				sellableByBatchId.putIfAbsent(batch.getId(), batch);
-			}
-		}
-
+		Map<Long, ProductBatch> sellableByBatchId = collectSellableBatchesForProduct(product.getId());
 		if (sellableByBatchId.isEmpty()) {
 			return result;
 		}
@@ -214,6 +195,67 @@ public class ProductSupplyService {
 			result.put(entry.getKey(), farms);
 		}
 		return result;
+	}
+
+	@Transactional(readOnly = true)
+	public Map<Long, List<BatchCertView>> getTraceBatchesBySkuForProduct(Product product) {
+		Map<Long, List<BatchCertView>> result = new LinkedHashMap<>();
+		if (product == null || product.getId() == null) {
+			return result;
+		}
+
+		Map<Long, ProductBatch> sellableByBatchId = collectSellableBatchesForProduct(product.getId());
+		if (sellableByBatchId.isEmpty()) {
+			return result;
+		}
+
+		Set<Long> flashBatchIds = new LinkedHashSet<>();
+		for (FlashSaleCampaign campaign : flashSaleService.findActiveCampaignsForProduct(product.getId())) {
+			if (campaign.getBatch() != null && flashSaleService.getSaleAvailable(campaign, campaign.getBatch()) > 0) {
+				flashBatchIds.add(campaign.getBatch().getId());
+			}
+		}
+
+		for (ProductBatch batch : sellableByBatchId.values()) {
+			Long skuId = batch.getSku().getId();
+			List<String> certLabels = farmService.findValidCertificationsForBatch(
+							batch.getFarm(), product, batch.getHarvestDate())
+					.stream()
+					.map(c -> c.getType().getDisplayName())
+					.distinct()
+					.toList();
+			result.computeIfAbsent(skuId, ignored -> new ArrayList<>())
+					.add(new BatchCertView(
+							batch.getBatchCode(),
+							batch.getQrToken(),
+							batch.getHarvestDate(),
+							flashBatchIds.contains(batch.getId()),
+							certLabels
+					));
+		}
+		return result;
+	}
+
+	private Map<Long, ProductBatch> collectSellableBatchesForProduct(Long productId) {
+		Map<Long, ProductBatch> sellableByBatchId = new LinkedHashMap<>();
+
+		List<ProductBatch> regularBatches = productBatchRepository
+				.findSellableRegularBatchesByProductIds(List.of(productId), BatchStatus.SAFE);
+		for (ProductBatch batch : regularBatches) {
+			sellableByBatchId.put(batch.getId(), batch);
+		}
+
+		List<FlashSaleCampaign> activeFlash = flashSaleService.findActiveCampaignsForProduct(productId);
+		for (FlashSaleCampaign campaign : activeFlash) {
+			ProductBatch batch = campaign.getBatch();
+			if (batch == null || batch.getSku() == null || !batch.getSku().isActive() || !batch.getFarm().isActive()) {
+				continue;
+			}
+			if (flashSaleService.getSaleAvailable(campaign, batch) > 0) {
+				sellableByBatchId.putIfAbsent(batch.getId(), batch);
+			}
+		}
+		return sellableByBatchId;
 	}
 
 	private String formatFarmLabel(Collection<String> farmNames) {

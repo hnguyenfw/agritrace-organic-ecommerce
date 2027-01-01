@@ -154,6 +154,11 @@ public class StorefrontCatalogController {
 		List<ProductSupplyService.SkuFarmSupplyView> initialSupplyFarms = skus.isEmpty()
 				? List.of()
 				: supplyBySku.getOrDefault(skus.get(0).getId(), List.of());
+		Map<Long, List<ProductSupplyService.BatchCertView>> traceBatchesBySku =
+				productSupplyService.getTraceBatchesBySkuForProduct(product);
+		List<ProductSupplyService.BatchCertView> initialTraceBatches = skus.isEmpty()
+				? List.of()
+				: traceBatchesBySku.getOrDefault(skus.get(0).getId(), List.of());
 
 		PostPurchaseDtos.PublicReviewPageDto reviewSummary =
 				reviewService.listPublicProductReviews(product.getId(), 0, 5);
@@ -181,6 +186,8 @@ public class StorefrontCatalogController {
 		model.addAttribute("flashSaleService", flashSaleService);
 		model.addAttribute("initialSupplyFarms", initialSupplyFarms);
 		model.addAttribute("supplyBySkuJson", toJson(supplyBySku));
+		model.addAttribute("initialTraceBatches", initialTraceBatches);
+		model.addAttribute("traceBatchesBySkuJson", toJson(traceBatchesBySku));
 		model.addAttribute("reviewSummary", reviewSummary);
 		return "storefront/product-detail";
 	}
