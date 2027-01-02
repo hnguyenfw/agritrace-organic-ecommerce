@@ -2979,3 +2979,19 @@ a[href] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.support-inbox-responder {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #526056;
+}
+
+.support-ctx-items {
+  margin: 4px 0 8px;
+  padding-left: 16px;
+  font-size: 12px;
+  color: #202820;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

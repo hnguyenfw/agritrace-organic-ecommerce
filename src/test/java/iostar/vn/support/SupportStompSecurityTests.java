@@ -350,6 +350,11 @@ class SupportStompSecurityTests {
 				new UsernamePasswordAuthenticationToken(adminDetails, null, adminDetails.getAuthorities()));
 
 		sessionRegistry.registerSession(admin.getId(), adminSession);
+		// Transport open alone does NOT mark admin online before STOMP CONNECT validation
+		assertThat(supportPresenceService.isAdminOnline()).isFalse();
+
+		// Validated admin presence activation flips online -> true
+		sessionRegistry.activateAdminPresence(adminSession.getId());
 		assertThat(supportPresenceService.currentPresence())
 				.isEqualTo(new SupportDtos.PresencePayload(true, "07:00–21:00"));
 
@@ -410,18 +415,71 @@ class SupportStompSecurityTests {
 				new UsernamePasswordAuthenticationToken(adminDetails, null, adminDetails.getAuthorities()));
 
 		sessionRegistry.registerSession(admin.getId(), alreadyClosed);
+		sessionRegistry.activateAdminPresence(alreadyClosed.getId());
 		assertThat(supportPresenceService.isAdminOnline()).isFalse();
 
-		// Flip open -> closed right after the initial open check inside registerSession
+		// Flip open -> closed right after the initial open check inside activateAdminPresence
 		AtomicBoolean openState = new AtomicBoolean(true);
 		WebSocketSession closingMidRegister = mock(WebSocketSession.class);
 		when(closingMidRegister.getId()).thenReturn("ws-admin-closing-" + suffix);
-		when(closingMidRegister.isOpen()).thenAnswer(inv -> openState.getAndSet(false));
+		when(closingMidRegister.isOpen()).thenReturn(true);
 		when(closingMidRegister.getPrincipal()).thenReturn(
 				new UsernamePasswordAuthenticationToken(adminDetails, null, adminDetails.getAuthorities()));
 
 		sessionRegistry.registerSession(admin.getId(), closingMidRegister);
 		assertThat(supportPresenceService.isAdminOnline()).isFalse();
+
+		when(closingMidRegister.isOpen()).thenAnswer(inv -> openState.getAndSet(false));
+		sessionRegistry.activateAdminPresence(closingMidRegister.getId());
+		assertThat(supportPresenceService.isAdminOnline()).isFalse();
+	}
+
+	@Test
+	void adminPresenceActivatesOnlyAfterValidStompConnectCsrfCheck() {
+		String rawToken = "raw-adm-csrf-" + suffix;
+		CsrfToken expectedToken = new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", rawToken);
+		CustomUserDetails adminDetails = CustomUserDetails.from(admin);
+		String wsSessionId = "ws-admin-connect-" + suffix;
+
+		WebSocketSession adminSession = mock(WebSocketSession.class);
+		when(adminSession.getId()).thenReturn(wsSessionId);
+		when(adminSession.isOpen()).thenReturn(true);
+		when(adminSession.getPrincipal()).thenReturn(
+				new UsernamePasswordAuthenticationToken(adminDetails, null, adminDetails.getAuthorities()));
+
+		sessionRegistry.registerSession(admin.getId(), adminSession);
+		assertThat(supportPresenceService.isAdminOnline()).isFalse();
+
+		// Invalid CSRF CONNECT must keep admin offline
+		StompHeaderAccessor badAccessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+		badAccessor.setSessionId(wsSessionId);
+		badAccessor.setUser(new UsernamePasswordAuthenticationToken(adminDetails, null, adminDetails.getAuthorities()));
+		Map<String, Object> attrs = new HashMap<>();
+		attrs.put(SupportHandshakeInterceptor.ATTR_CSRF_TOKEN, expectedToken);
+		badAccessor.setSessionAttributes(attrs);
+		badAccessor.setNativeHeader("X-CSRF-TOKEN", "wrong-token");
+		badAccessor.setLeaveMutable(true);
+		Message<byte[]> badConnect = MessageBuilder.createMessage(new byte[0], badAccessor.getMessageHeaders());
+		assertThatThrownBy(() -> channelInterceptor.preSend(badConnect, dummyChannel))
+				.isInstanceOf(AccessDeniedException.class);
+		assertThat(supportPresenceService.isAdminOnline()).isFalse();
+
+		// Valid XOR-masked CSRF CONNECT activates admin presence
+		XorCsrfTokenRequestAttributeHandler handler = new XorCsrfTokenRequestAttributeHandler();
+		MockHttpServletRequest maskReq = new MockHttpServletRequest();
+		handler.handle(maskReq, new MockHttpServletResponse(), () -> expectedToken);
+		CsrfToken maskedToken = (CsrfToken) maskReq.getAttribute(CsrfToken.class.getName());
+		assertThat(maskedToken).isNotNull();
+
+		StompHeaderAccessor goodAccessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+		goodAccessor.setSessionId(wsSessionId);
+		goodAccessor.setUser(new UsernamePasswordAuthenticationToken(adminDetails, null, adminDetails.getAuthorities()));
+		goodAccessor.setSessionAttributes(attrs);
+		goodAccessor.setNativeHeader("X-CSRF-TOKEN", maskedToken.getToken());
+		goodAccessor.setLeaveMutable(true);
+		Message<byte[]> goodConnect = MessageBuilder.createMessage(new byte[0], goodAccessor.getMessageHeaders());
+		channelInterceptor.preSend(goodConnect, dummyChannel);
+		assertThat(supportPresenceService.isAdminOnline()).isTrue();
 	}
 
 	private User saveUser(String fullName, String email, Role role, LocalDateTime now) {

@@ -2,6 +2,14 @@
 
 Tài liệu đặc tả ngắn phục vụ tích hợp Dashboard Frontend và viết báo cáo Chương 5, Chương 6.
 
+**Mã nguồn triển khai:**
+- [AnalyticsEvent.java](../src/main/java/iostar/vn/analytics/AnalyticsEvent.java)
+- [AnalyticsEventRepository.java](../src/main/java/iostar/vn/analytics/AnalyticsEventRepository.java)
+- [AnalyticsTrackingService.java](../src/main/java/iostar/vn/analytics/AnalyticsTrackingService.java)
+- [AnalyticsWebInterceptor.java](../src/main/java/iostar/vn/analytics/AnalyticsWebInterceptor.java)
+- [AnalyticsDataSeeder.java](../src/main/java/iostar/vn/analytics/AnalyticsDataSeeder.java)
+- [AdminDashboardService.java](../src/main/java/iostar/vn/dashboard/AdminDashboardService.java)
+
 ## 1. Cấu trúc bảng `analytics_events`
 
 Không bổ sung cột Marketing vào bảng `orders`. Toàn bộ sự kiện hành vi và nguồn Traffic (UTM) được lưu tập trung trong 1 bảng `analytics_events`:
@@ -10,18 +18,18 @@ Không bổ sung cột Marketing vào bảng `orders`. Toàn bộ sự kiện h�
 |---|---|---|---|
 | `id` | `BIGINT` | PK, AUTO_INCREMENT | Khóa chính |
 | `event_type` | `VARCHAR(24)` | NOT NULL | `PAGE_VIEW`, `PRODUCT_VIEW`, `ADD_TO_CART`, `BEGIN_CHECKOUT`, `PURCHASE` |
-| `session_id` | `VARCHAR(64)` | NOT NULL | UUID phiên khách truy cập (`AT_VISITOR_SESSION_ID` lưu trong `HttpSession`, bền vững qua bước đăng nhập) |
+| `session_id` | `VARCHAR(64)` | NOT NULL | UUID phiên khách truy cập lưu qua cookie `HttpOnly` `at_vid` (maxAge `86400s`), không tạo `HttpSession` cho khách vãng lai |
 | `user_id` | `BIGINT` | NULL | ID khách hàng (nếu đã đăng nhập) |
 | `product_id` | `BIGINT` | NULL | ID sản phẩm (`PRODUCT_VIEW`, `ADD_TO_CART`) |
 | `order_id` | `BIGINT` | NULL | ID đơn hàng (`BEGIN_CHECKOUT` sau khi đặt đơn và `PURCHASE` khi đơn `COMPLETED`) |
 | `page_path` | `VARCHAR(255)` | NULL | Đường dẫn trang / endpoint phát sinh sự kiện |
-| `utm_source` | `VARCHAR(80)` | NOT NULL, DEFAULT `'direct'` | Nguồn Traffic (`google`, `facebook`, `zalo`, `blog`, `direct`...) |
-| `utm_medium` | `VARCHAR(80)` | NOT NULL, DEFAULT `'none'` | Kênh (`organic`, `cpc`, `social`, `referral`, `none`) |
+| `utm_source` | `VARCHAR(80)` | NOT NULL, mặc định Java `'direct'` (`@Builder.Default`) | Nguồn Traffic (`google`, `facebook`, `zalo`, `tiktok`, `blog`, `direct`...) |
+| `utm_medium` | `VARCHAR(80)` | NOT NULL, mặc định Java `'none'` (`@Builder.Default`) | Kênh (`organic`, `cpc`, `social`, `referral`, `none`) |
 | `utm_campaign` | `VARCHAR(120)` | NULL | Tên chiến dịch UTM (nếu có) |
 | `referrer` | `VARCHAR(255)` | NULL | URL trang giới thiệu |
-| `device_type` | `VARCHAR(20)` | NOT NULL, DEFAULT `'DESKTOP'` | `MOBILE`, `TABLET`, `DESKTOP` (từ `User-Agent`) |
-| `is_simulated` | `BOOLEAN` | NOT NULL, DEFAULT `FALSE` | `true`: dữ liệu mô phỏng lịch sử; `false`: tương tác thực tế |
-| `created_at` | `DATETIME` | NOT NULL | Thời điểm phát sinh sự kiện (với `PURCHASE` = `orders.completed_at`) |
+| `device_type` | `VARCHAR(20)` | NOT NULL, mặc định Java `'DESKTOP'` (`@Builder.Default`) | `MOBILE`, `TABLET`, `DESKTOP` (từ `User-Agent`) |
+| `is_simulated` | `BOOLEAN` | NOT NULL, mặc định Java `FALSE` (`@Builder.Default`) | `true`: dữ liệu mô phỏng lịch sử; `false`: tương tác thực tế *(các default này đặt qua `@Builder.Default` phía Java, không khai báo DDL SQL `DEFAULT`)* |
+| `created_at` | `DATETIME` | NOT NULL | Thời điểm phát sinh sự kiện (với `PURCHASE` = `orders.completed_at`, fallback `LocalDateTime.now(clock)` nếu null) |
 
 **Index:**
 - `idx_analytics_type_created (event_type, created_at)`
@@ -33,17 +41,17 @@ Không bổ sung cột Marketing vào bảng `orders`. Toàn bộ sự kiện h�
 
 ## 2. Luồng Tracking & Attribution
 
-1. **Định danh phiên (`session_id`):** Khởi tạo UUID `AT_VISITOR_SESSION_ID` trong `HttpSession`. Nhờ Spring Security giữ lại attribute khi đổi `JSESSIONID` lúc đăng nhập, chuỗi sự kiện từ khách vãng lai đến lúc đặt hàng không bị đứt đoạn.
+1. **Định danh phiên (`session_id`):** [AnalyticsTrackingService.java](../src/main/java/iostar/vn/analytics/AnalyticsTrackingService.java) **không tạo `HttpSession` cho khách ẩn danh** (`request.getSession(false)`), mà lưu UUID và thông tin UTM vào 2 cookie `HttpOnly` (`at_vid`, `at_utm`, maxAge `86400s`), giúp chuỗi sự kiện bền vững qua bước đăng nhập mà vẫn giữ bất biến zero-session cho Guest.
 2. **Last Non-Direct Attribution trong phiên:**
-   - Nếu URL có `utm_source` → cập nhật `(utm_source, utm_medium, utm_campaign)` vào `HttpSession`.
+   - Nếu URL có `utm_source` → cập nhật `(utm_source, utm_medium, utm_campaign)` vào cookie `at_utm`.
    - Nếu URL không có UTM nhưng phiên đã có nguồn khác `direct` → giữ nguyên nguồn UTM hiện tại của phiên.
-   - Nếu phiên chưa có UTM → suy diễn từ `Referer` (`google` → `google/organic`, `facebook/zalo/tiktok` → `social`, `/blog` → `blog/referral`), mặc định `direct/none`.
+   - Nếu phiên chưa có UTM → suy diễn từ `Referer` (`google` → `google/organic`, `facebook/zalo/tiktok` → `social`, `/blog` **chỉ khi host trùng `serverName`** → `blog/referral`, mọi host ngoài khác → `(host, "referral")`), mặc định `direct/none`.
 3. **5 điểm ghi nhận sự kiện (tái sử dụng kiến trúc hiện có):**
-   - `PAGE_VIEW`: `AnalyticsWebInterceptor` cho các request `GET` trang Storefront (loại trừ `/admin`, `/api`, static assets).
+   - `PAGE_VIEW`: [AnalyticsWebInterceptor.java](../src/main/java/iostar/vn/analytics/AnalyticsWebInterceptor.java) cho các request `GET` trang Storefront (loại trừ `/admin`, `/api`, `/sitemap.xml`, `/robots.txt`, `/qr`, `/ws`, `/error`, `/h2-console`, `/payment`, `/sandbox`, static assets và các request `X-Requested-With: XMLHttpRequest`).
    - `PRODUCT_VIEW`: `StorefrontCatalogController.productDetail(...)`.
    - `ADD_TO_CART`: `CartRestController.addItem(...)`.
    - `BEGIN_CHECKOUT`: `CheckoutController.checkoutPage(...)`; khi `CheckoutController.placeOrder(...)` tạo đơn thành công sẽ gắn `order_id` vào bản ghi `BEGIN_CHECKOUT` chưa liên kết gần nhất của phiên (hoặc tạo bản ghi mới nếu phiên đặt nhiều đơn, không ghi đè đơn trước).
-   - `PURCHASE`: `OrderLifecycleService` (`markDelivered` & `confirmCodCollected`) khi đơn chuyển sang `OrderStatus.COMPLETED`. Tra lại `BEGIN_CHECKOUT` theo `order_id` để giữ đúng `session_id` & UTM của khách, ghi 1 lần duy nhất (chống trùng theo `(PURCHASE, order_id)`), `created_at = order.completedAt`.
+   - `PURCHASE`: `OrderLifecycleService` (`markDelivered` & `confirmCodCollected`) khi đơn chuyển sang `OrderStatus.COMPLETED`. Tra lại `BEGIN_CHECKOUT` theo `order_id` để giữ đúng `session_id` & UTM của khách (fallback `"order-" + order.getId()` nếu không tìm thấy `BEGIN_CHECKOUT`, fallback `LocalDateTime.now(clock)` nếu `completedAt == null`), ghi 1 lần duy nhất (chống trùng theo `(PURCHASE, order_id)`).
 
 ---
 

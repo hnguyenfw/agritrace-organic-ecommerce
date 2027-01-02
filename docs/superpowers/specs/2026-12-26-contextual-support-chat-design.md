@@ -2,7 +2,7 @@
 
 - **Author:** hoang nguyen
 - **Date:** 2026-12-26
-- **Status:** Draft — Chờ phê duyệt
+- **Status:** Implemented
 - **Module / Package:** `iostar.vn.support`
 - **Quy mô công việc:** Project (phân hệ dọc hoàn chỉnh: CSDL, bảo mật WebSocket/STOMP, REST API, Storefront Widget + 3 điểm khởi tạo gắn ngữ cảnh + login `next`, Admin Inbox `/admin/ho-tro`, kiểm thử tự động & hồi quy)
 
@@ -83,18 +83,20 @@ Bổ sung phân hệ **Chat Chăm sóc Khách hàng (CSKH) thời gian thực g�
   - `PRODUCT`: tra cứu theo `productId`, phải tồn tại và có `status == ACTIVE` (nếu không -> `404`).
   - `BATCH`: tra cứu theo `batchId` hoặc `qrToken`, chỉ cần tồn tại (cho phép ngay cả khi lô `EXPIRED`/`RECALLED` hoặc sản phẩm `INACTIVE` để khách quét QR vẫn báo sự cố được).
   - `GENERAL`: không cần khóa tham chiếu.
-  - Nếu đã có hội thoại khớp `(customer_id, active_context_key)` -> trả lại hội thoại đó (`reused = true`). Nếu chưa -> tạo mới trạng thái `OPEN`. Khi 2 request đồng thời gây `DataIntegrityViolationException` -> tra cứu lại trong giao dịch mới và trả về bản ghi vừa tạo (idempotent).
+  - Nếu đã có hội thoại khớp `(customer_id, active_context_key)` -> trả lại hội thoại đó (idempotent). Nếu chưa -> tạo mới trạng thái `OPEN`. Khi 2 request đồng thời gây `DataIntegrityViolationException` -> tra cứu lại trong giao dịch mới và trả về bản ghi vừa tạo. *(HTTP response trả trực tiếp `ConversationSummaryDto`, không bọc trường `reused`.)*
 - **Máy trạng thái hội thoại** *(được củng cố theo CUJ 2; các chi tiết biên là đề xuất đã tự chốt)*:
   - Tạo mới -> `OPEN`.
   - Admin gửi tin nhắn -> **giữ nguyên trạng thái hiện tại** (Admin chủ động đổi sang `WAITING_CUSTOMER` hoặc `RESOLVED` qua nút điều khiển, khớp CUJ 2).
   - Admin được chuyển tự do: `OPEN <-> WAITING_CUSTOMER`, `OPEN -> RESOLVED`, `WAITING_CUSTOMER -> RESOLVED`.
   - Khách gửi tin khi hội thoại đang `WAITING_CUSTOMER` -> tự động chuyển về `OPEN`.
   - Hội thoại đã `RESOLVED`: không cho gửi thêm tin nhắn (`CONVERSATION_RESOLVED`). Khách mở hỗ trợ lại từ widget hoặc Đơn/Sản phẩm/QR sẽ tạo ca mới.
-  - Admin mở lại (`RESOLVED -> OPEN`): chỉ cho phép nếu khách **chưa có** ca đang mở khác cùng `active_context_key`; nếu đã có -> trả `409 CONFLICT` (nêu rõ mã hội thoại đang mở).
+  - Admin mở lại (`RESOLVED -> OPEN`): chỉ cho phép nếu khách **chưa có** ca đang mở khác cùng `active_context_key`; nếu đã có -> trả `409 CONFLICT` (nêu rõ mã hội thoại đang mở). Chuyển thẳng `RESOLVED -> WAITING_CUSTOMER` bị từ chối với `400 INVALID_STATUS_TRANSITION`.
 
 ### 5.2 Đính kèm ảnh minh chứng *(Tác giả chốt Q2-B; gắn sở hữu metadata là đề xuất đã tự chốt)*
-- Endpoint `POST /api/support/conversations/{id}/attachments` (multipart/form-data, field `file`, `<= 5MB`, yêu cầu đăng nhập + CSRF HTTP chuẩn):
-  - Kiểm tra người gọi là chủ hội thoại (`customer.id == userId`) hoặc `ROLE_ADMIN`, và hội thoại chưa `RESOLVED`.
+- **Endpoint tách biệt rõ phân quyền** (multipart/form-data, field `file`, `<= 5MB`, yêu cầu đăng nhập + CSRF HTTP chuẩn):
+  - Khách hàng (`ROLE_USER`, kiểm tra chủ sở hữu): `POST /api/support/conversations/{id}/attachments` (các endpoint `/api/support/**` cố ý truyền cứng `Role.ROLE_USER` để chặn Admin thao tác nhầm qua đường dẫn của khách).
+  - Quản trị viên (`ROLE_ADMIN`, `@PreAuthorize("hasRole('ADMIN')")`): `POST /api/admin/support/conversations/{id}/attachments`.
+  - Cả hai đều kiểm tra hội thoại chưa `RESOLVED`.
   - Gọi trực tiếp `storageGateway.upload(file, "support")` (tái sử dụng kiểm tra `<= 5MB`, đuôi `jpg/jpeg/png/webp`, magic bytes, chống path traversal cho cả 2 chế độ `local` và `cloudinary`).
   - **[Đề xuất đã tự chốt — Chống gắn chéo ảnh giữa các hội thoại]:** Lưu một bản ghi metadata nhẹ vào bảng `support_attachments (conversation_id, uploader_user_id, attachment_url, original_filename, size_bytes, created_at)` ngay sau khi `StorageGateway.upload(...)` thành công. Khi client gửi frame STOMP `/app/support/send` có `attachmentUrl`, server xác minh `attachmentUrl` tồn tại trong `support_attachments` thuộc đúng `conversationId` đó (và thuộc `uploader_user_id == sender.id`), đồng thời chỉ chấp nhận URL khớp mẫu hợp lệ của `StorageGateway` (không chấp nhận URL ngoài, `..`, `javascript:`, `data:`). Ảnh vẫn phục vụ trực tiếp qua URL của `StorageGateway` theo đúng đánh đổi đã chốt ở Q2-B.
 - Mỗi tin nhắn hợp lệ phải có ít nhất `content` (sau `trim()`, `1..2000` ký tự) hoặc `attachmentUrl` hợp lệ (hoặc cả hai -> `messageType = TEXT_IMAGE`).
@@ -115,7 +117,7 @@ Bổ sung phân hệ **Chat Chăm sóc Khách hàng (CSKH) thời gian thực g�
   - Khi khách gửi tin lúc `adminOnline == false` và `conversation.offlineNoticeSent == false`: trong cùng luồng xử lý, server tự chèn thêm 1 `SupportMessage` (`senderRole = SYSTEM`, `messageType = SYSTEM_NOTICE`, `senderDisplayName = "Hệ thống AgriTrace"`) báo hiện chưa có nhân viên trực và khung giờ hỗ trợ `07:00–21:00`, đồng thời đặt `offlineNoticeSent = true` (reset về `false` ngay khi có bất kỳ Admin nào gửi tin nhắn phản hồi để tránh lặp thông báo khi khách gửi nhiều câu liên tiếp).
 - **Nhãn phân loại sự cố (`SupportIssueCategory` trên `support_conversations`):**
   - Giá trị: `GENERAL` (*Tư vấn chung*), `ORDER_PAYMENT` (*Đơn hàng & Thanh toán VNPay*), `DELIVERY_FRESH` (*Giao hàng & Vùng FRESH*), `QUALITY_DAMAGE` (*Chất lượng / Hàng dập hỏng*), `TRACE_QR` (*Truy xuất QR & Hạn sử dụng*).
-  - Mặc định khi mở ca mới theo ngữ cảnh (`ORDER -> ORDER_PAYMENT`, `BATCH -> TRACE_QR`, `PRODUCT`/`GENERAL -> GENERAL`); khách chọn được lúc mở ca và Admin phân loại lại được qua `PATCH /api/admin/support/conversations/{id}/category`. Không tạo bảng khiếu nại `FR-083` riêng.
+  - Mặc định khi mở ca mới theo ngữ cảnh (`ORDER -> ORDER_PAYMENT`, `BATCH -> TRACE_QR`, `PRODUCT`/`GENERAL -> GENERAL`); Admin phân loại lại được qua `PATCH /api/admin/support/conversations/{id}/category` (ghi `AuditLog` action `UPDATE_CATEGORY`). Không tạo bảng khiếu nại `FR-083` riêng.
 
 ### 5.4 Kiến trúc bảo mật, Thu hồi phiên & Bất biến Guest
 - **HTTP (`SecurityConfig`):**
@@ -127,22 +129,22 @@ Bổ sung phân hệ **Chat Chăm sóc Khách hàng (CSKH) thời gian thực g�
     - `AuthController.loginPage(@RequestParam(required = false) String next, Model model)` chỉ giữ `next` khi vượt qua kiểm tra `SafeRedirectUtil.sanitize(next)`: bắt đầu bằng đúng một dấu `/` (không `//`), không chứa `\`, `\r`, `\n`, không trỏ về `/dang-nhap` hoặc `/dang-xuat`, độ dài `<= 500`. Giá trị hợp lệ được đặt vào `<input type="hidden" name="next">` trong `storefront/login.html`.
     - `SecurityConfig.loginFailureHandler` giữ lại `?next=...` khi redirect về `/dang-nhap?error&next=...` để khách không mất trang quay lại nếu gõ nhầm mật khẩu một lần.
     - `SecurityConfig.roleBasedSuccessHandler`: với `ROLE_USER`, nếu `next` hợp lệ và **không** bắt đầu bằng `/admin` -> redirect về `next`, ngược lại về `/`. Với `ROLE_ADMIN`, nếu `next` hợp lệ và bắt đầu bằng `/admin` -> redirect về `next`, ngược lại về `/admin/dashboard`.
-    - Khi Guest bấm nút hỗ trợ gắn ngữ cảnh trên trang Sản phẩm (`/san-pham/{slug}`) hoặc Hộ chiếu QR (`/truy-xuat/{qrToken}`), `next` mang thêm query `?openSupport=1`; khi quay lại trang sau đăng nhập thành công, `support-widget.js` nhận thấy `openSupport=1` sẽ tự mở widget với ngữ cảnh của trang đó và xóa tham số khỏi URL bằng `history.replaceState`.
+    - Khi Guest bấm nút hỗ trợ gắn ngữ cảnh trên trang Sản phẩm (`/san-pham/{slug}`) hoặc Hộ chiếu QR (`/truy-xuat/{qrToken}`), `next` mang thêm query `?openSupport=1&supportContext=<TYPE>`; khi quay lại trang sau đăng nhập thành công, `support-widget.js` nhận thấy `openSupport=1` (và `supportContext`) sẽ tự mở widget với ngữ cảnh tương ứng của trang đó và xóa tham số khỏi URL bằng `history.replaceState`.
 - **Bất biến Guest (`request.getSession(false) == null`):**
   - Template `layout/storefront.html` chỉ đọc `isAuthenticated` / `isAdmin` từ `GlobalModelAdvice` (không truy cập `HttpSession` hay `CsrfToken`).
   - `support-widget.js` kiểm tra `document.body.dataset.authenticated === 'true'`; khi `false` tuyệt đối không gọi `/api/csrf`, không gọi `/api/support/**`, không mở WebSocket.
   - `SupportHandshakeInterceptor` chỉ gọi `servletRequest.getSession(false)` để lấy thuộc tính `CsrfToken` đã có của phiên đã đăng nhập, không bao giờ gọi `getSession(true)`.
 - **STOMP `SupportStompChannelInterceptor` (đăng ký ở `configureClientInboundChannel`):**
-  - Mọi frame `CONNECT`, `SUBSCRIBE`, `SEND` đều đọc `CustomUserDetails` từ `StompHeaderAccessor.getUser()` (Authentication gắn tại HTTP handshake) và **truy vấn trực tiếp `UserRepository.findById(principal.getId())`** để kiểm tra: tồn tại, `!user.isLocked()`, và `user.getSessionVersion() == principal.getSessionVersion()`.
+  - Mọi frame `CONNECT`, `STOMP` (STOMP 1.2), `SUBSCRIBE`, `SEND` đều đọc `CustomUserDetails` từ `StompHeaderAccessor.getUser()` (nếu thiếu -> ghi `STOMP_UNAUTHENTICATED` mức `WARNING` và chặn) và **truy vấn trực tiếp `UserRepository.findById(principal.getId())`** để kiểm tra: tồn tại, `!user.isLocked()`, và `user.getSessionVersion() == principal.getSessionVersion()`.
   - Nếu phiên bị thu hồi/khóa: ghi `AuditLog` (`module="SUPPORT_WS"`, `action="STOMP_SESSION_REVOKED"`, `severity=WARNING`), gọi `SupportWebSocketSessionRegistry.closeSessionsForUser(userId, CloseStatus.POLICY_VIOLATION)` và ném ngoại lệ chặn frame.
-  - **`CONNECT`:** Xác thực CSRF header từ `connectHeaders` khớp với `CsrfToken` của phiên (hỗ trợ cả token đã mask XOR của Spring Security 7 thông qua `XorCsrfTokenRequestAttributeHandler` / `CsrfTokenRequestAttributeHandler` so khớp đúng với token phát từ `/api/csrf`). Thiếu hoặc sai -> từ chối kết nối + ghi `AuditLog` (`WARNING`).
+  - **`CONNECT` / `STOMP`:** Xác thực CSRF header từ `connectHeaders` khớp với `CsrfToken` của phiên (hỗ trợ cả token đã mask XOR của Spring Security 7 thông qua `XorCsrfTokenRequestAttributeHandler`). Thiếu hoặc sai -> từ chối kết nối + ghi `AuditLog` (`action="STOMP_CSRF_DENIED"`, `WARNING`). **Admin presence chỉ được kích hoạt (`activateAdminPresence`) sau khi frame `CONNECT`/`STOMP` hợp lệ qua hết các bước kiểm tra CSRF & DB.**
   - **`SUBSCRIBE` (default-deny):**
     - `ROLE_USER` chỉ được đăng ký: `/user/queue/support`, `/user/queue/support/errors`, `/topic/support/presence`.
     - `ROLE_ADMIN` chỉ được đăng ký: `/topic/admin/support`, `/user/queue/support`, `/user/queue/support/errors`, `/topic/support/presence`.
     - Mọi đích khác (đặc biệt `/topic/admin/**` từ `ROLE_USER`, `/user/<người-khác>/**`, wildcard không hợp lệ) -> từ chối + ghi `AuditLog` (`module="SUPPORT_WS"`, `action="STOMP_SUBSCRIBE_DENIED"`, `severity=WARNING`).
   - **`SEND` (default-deny):**
-    - Chỉ chấp nhận đích `/app/support/send` và `/app/support/read`. Mọi đích khác -> từ chối + ghi `AuditLog` (`WARNING`).
-    - Quyền sở hữu `conversationId`: với `ROLE_USER`, bắt buộc `conversation.customer.id == principal.id`; nếu vi phạm -> từ chối, ghi `AuditLog` (`module="SUPPORT_WS"`, `action="STOMP_IDOR_DENIED"`, `severity=WARNING`) và đẩy lỗi gọn `{ code: "FORBIDDEN", message: "..." }` về `/user/queue/support/errors`.
+    - Chỉ chấp nhận đích `/app/support/send` và `/app/support/read`. Mọi đích khác -> từ chối + ghi `AuditLog` (`action="STOMP_SEND_DENIED"`, `WARNING`).
+    - Quyền sở hữu `conversationId`: với `ROLE_USER`, bắt buộc `conversation.customer.id == principal.id`; nếu vi phạm -> ghi `AuditLog` (`module="SUPPORT_WS"`, `action="STOMP_IDOR_DENIED"`, `severity=WARNING`), đẩy lỗi `{ code: "FORBIDDEN", message: "...", conversationId }` về `/user/queue/support/errors`, và ném `AccessDeniedException`.
 - **Chủ động ngắt WebSocket khi thu hồi phiên (Proactive Revocation):**
   - `AuthService` phát `UserSessionRevokedEvent(Long userId)` (qua `ApplicationEventPublisher`) trong `setUserLocked(..., true)`, `changeUserRole`, `changePassword`, `resetPassword` (chạy sau khi commit giao dịch qua `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)` hoặc listener trực tiếp để bảo đảm DB đã cập nhật).
   - `SupportWebSocketSessionRegistry` (thu thập `WebSocketSession` qua `WebSocketHandlerDecoratorFactory`) đóng toàn bộ socket đang mở của `userId` bằng `CloseStatus.POLICY_VIOLATION` và cập nhật lại `adminOnline` nếu user là Admin.
@@ -228,7 +230,7 @@ erDiagram
   - `idx_support_att_conv_url (conversation_id, attachment_url)` — xác minh quyền sử dụng `attachmentUrl` khi gửi tin.
 
 #### Quy tắc đồng thời & tính nhất quán
-- **Khóa dòng hội thoại khi gửi tin (`PESSIMISTIC_WRITE`):** Trong transaction gửi tin (`SupportChatService.sendMessage`), lấy `SupportConversation` bằng `findByIdForUpdate(conversationId)` trước khi kiểm tra trạng thái, chèn `SupportMessage` (và `SYSTEM_NOTICE` nếu ngoại tuyến), cập nhật `last_message_id`, `last_message_preview`, `last_message_at`, `status` (`WAITING_CUSTOMER -> OPEN` khi khách nhắn), `last_admin_responder_*` và tăng `admin_unread_count` / `customer_unread_count`. Cách này loại bỏ hoàn toàn mất cập nhật (lost update) trên bộ đếm và preview khi 2 bên hoặc 2 Admin thao tác đồng thời.
+- **Khóa dòng hội thoại khi gửi tin (`PESSIMISTIC_WRITE`):** Trong transaction gửi tin (`SupportChatService.sendMessage`), lấy `SupportConversation` bằng `findByIdForUpdate(conversationId)` trước khi kiểm tra trạng thái, chèn `SupportMessage` (và `SYSTEM_NOTICE` nếu ngoại tuyến), cập nhật `last_message_id` (lấy `systemNotice.getId()` nếu có tin hệ thống chèn cùng transaction để không tụt sau `markRead`), `last_message_preview`, `last_message_at`, `status` (`WAITING_CUSTOMER -> OPEN` khi khách nhắn), `last_admin_responder_*` và tăng `admin_unread_count` / `customer_unread_count`. Cách này loại bỏ hoàn toàn mất cập nhật (lost update) trên bộ đếm và preview khi 2 bên hoặc 2 Admin thao tác đồng thời.
 - **Đánh dấu đã đọc tiến tịnh (`markRead`):** Khóa dòng hội thoại `findByIdForUpdate(conversationId)`, nâng `last_read_message_id = max(hiện tại, requestedLastReadId)` (không bao giờ lùi ngược), rồi tính lại chính xác `unread_count = countByConversationIdAndIdGreaterThanAndSenderRole(conversationId, newLastReadId, oppositeRole)`. Sau khi commit, đẩy sự kiện `READ_SYNC` (lên `/topic/admin/support` để các Admin khác đồng bộ về 0 ngay lập tức, và lên `/user/queue/support` để đồng bộ badge đa tab của khách).
 - **Đồng bộ sau reconnect (CUJ 5):** STOMP client cấu hình `reconnectDelay: 3000`. Ngay trong callback `onConnect`, client gọi `GET .../messages?afterId=<lastKnownId>&limit=50` cho hội thoại đang mở và tải lại danh sách/badge, hợp nhất tin nhắn theo `Map<id, message>` sắp xếp tăng dần theo `id` (loại trùng hoàn toàn).
 
@@ -247,11 +249,12 @@ erDiagram
 | Method & Path | Mục đích | Ghi chú chính |
 |---|---|---|
 | `GET /admin/ho-tro` | Trang hộp thư CSKH (Thymeleaf) | Hỗ trợ `?conversationId=...` để mở thẳng hội thoại |
-| `GET /api/admin/support/conversations?status=&issueCategory=&q=&page=0&size=20` | Danh sách hộp thư phân trang + bộ lọc | Hỗ trợ lọc `status`, `issueCategory`, tìm theo mã ca / tên khách / mã đơn / mã lô; trả kèm `totalUnread` |
-| `GET /api/admin/support/conversations/{id}` | Chi tiết hội thoại + Panel ngữ cảnh vận hành | `ORDER`: 3 trạng thái, tổng tiền, danh sách item & lô FEFO kèm `BatchStatus` thực tế từ `BatchStatusResolver`, link `/admin/don-hang/{id}`. `BATCH`: mã lô, nông trại, HSD, trạng thái thực tế, link `/admin/lo-hang?tab=batches&batchId=...` và `/truy-xuat/{qrToken}`. `PRODUCT`: tên, nhóm `FRESH`/`STANDARD`, link `/san-pham/{slug}` |
+| `GET /api/admin/support/conversations?status=&issueCategory=&q=&page=0&size=20` | Danh sách hộp thư phân trang + bộ lọc | Hỗ trợ lọc `status`, `issueCategory` *(giữ alias tương thích ngược `category`)*, tìm theo mã ca / tên khách / email khách / mã đơn / mã lô; trả kèm `totalUnread` |
+| `GET /api/admin/support/conversations/{id}` | Chi tiết hội thoại + Panel ngữ cảnh vận hành | `ORDER`: 3 trạng thái, tổng tiền, danh sách item (`items`) & lô FEFO (`allocations`) kèm `BatchStatus` thực tế từ `BatchStatusResolver`, link `/admin/don-hang/{id}`. `BATCH`: mã lô, nông trại, HSD, trạng thái thực tế, link `/admin/lo-hang?tab=batches&batchId=...` và `/truy-xuat/{qrToken}`. `PRODUCT`: tên, nhóm `FRESH`/`STANDARD`, link `/san-pham/{slug}` |
 | `GET /api/admin/support/conversations/{id}/messages?beforeId=&afterId=&limit=30` | Lịch sử & đồng bộ tin nhắn | Giống endpoint khách, cho phép mọi `ROLE_ADMIN` |
-| `PATCH /api/admin/support/conversations/{id}/status` | Chuyển trạng thái `OPEN` / `WAITING_CUSTOMER` / `RESOLVED` | Ghi `AuditLog` (`INFO`), broadcast `CONVERSATION_UPDATED` lên `/topic/admin/support` và `/user/queue/support` của khách |
-| `PATCH /api/admin/support/conversations/{id}/category` | Đổi nhãn phân loại sự cố (`issueCategory`) | Broadcast `CONVERSATION_UPDATED` lên `/topic/admin/support` |
+| `POST /api/admin/support/conversations/{id}/attachments` | Upload ảnh minh chứng phía Admin `<= 5MB` | Giống endpoint khách, khóa bởi `ROLE_ADMIN` |
+| `PATCH /api/admin/support/conversations/{id}/status` | Chuyển trạng thái `OPEN` / `WAITING_CUSTOMER` / `RESOLVED` | Chặn `RESOLVED -> WAITING_CUSTOMER` (`400 INVALID_STATUS_TRANSITION`); ghi `AuditLog` (`INFO`), broadcast `CONVERSATION_UPDATED` lên `/topic/admin/support` và `/user/queue/support` của khách |
+| `PATCH /api/admin/support/conversations/{id}/category` | Đổi nhãn phân loại sự cố (`issueCategory`) | Ghi `AuditLog` (`UPDATE_CATEGORY`), broadcast `CONVERSATION_UPDATED` lên `/topic/admin/support` |
 | `GET /api/admin/support/canned-replies` | Danh sách mẫu trả lời nhanh | Bộ mẫu cố định tiếng Việt cho nghiệp vụ AgriTrace |
 
 #### Kênh STOMP (`/ws/support`)
@@ -260,26 +263,27 @@ erDiagram
   - `/app/support/read`: `{ conversationId, lastReadMessageId }`
 - **Server -> Client:**
   - `/user/queue/support`: `{ eventType: "MESSAGE_CREATED" | "CONVERSATION_UPDATED" | "READ_SYNC", conversation, message?, systemNotice?, totalUnread }`
-  - `/topic/admin/support`: `{ eventType: "CONVERSATION_CREATED" | "MESSAGE_CREATED" | "CONVERSATION_UPDATED" | "READ_SYNC", conversation, message?, systemNotice? }`
+  - `/topic/admin/support`: `{ eventType: "CONVERSATION_CREATED" | "MESSAGE_CREATED" | "CONVERSATION_UPDATED" | "READ_SYNC", conversation, message?, systemNotice?, totalUnread }`
   - `/topic/support/presence`: `{ adminOnline: boolean, supportHours: "07:00–21:00" }`
   - `/user/queue/support/errors`: `{ code, message, conversationId? }`
 
 ### 5.7 Bề mặt giao diện (UI/UX)
 - **Storefront (`layout/storefront.html` + `support-widget.js`):**
   - Nút chat nổi góc dưới phải (`#support-chat-fab`) kèm badge tổng tin chưa đọc (ẩn khi 0 hoặc Guest).
-  - **Guest:** hiển thị khung chào kèm giờ trực `07:00–21:00` và nút *"Đăng nhập để chat với AgriTrace"* trỏ `/dang-nhap?next=<currentUrl>`.
+  - **Guest:** hiển thị khung chào kèm giờ trực `07:00–21:00` và nút *"Đăng nhập để bắt đầu trò chuyện"* trỏ `/dang-nhap?next=<currentUrl>`.
   - **`ROLE_ADMIN` đang xem Storefront** *(đề xuất đã tự chốt)*: hiển thị hộp nhắc chuyển sang `/admin/ho-tro` thay vì tự mở ca hỗ trợ như khách hàng.
-  - **`ROLE_USER`:** 2 màn hình gọn trong widget: (1) Danh sách ca hỗ trợ + nút *"Hỗ trợ mới"* (chọn nhanh chủ đề), (2) Khung chat chi tiết có thẻ ngữ cảnh ghim đầu khung, chấm trạng thái `Đang có nhân viên trực` / `Ngoài giờ trực · 07:00–21:00`, nút *"Tải tin nhắn cũ hơn"*, preview ảnh trước khi gửi, nhấn ảnh mở phóng to.
-  - **3 nút khởi tạo gắn ngữ cảnh:**
-    - `storefront/order-detail.html`: *"Cần hỗ trợ về đơn này"* (`data-support-context="ORDER"`, `data-order-id`, `data-order-code`).
-    - `storefront/product-detail.html`: *"Hỏi tư vấn về sản phẩm này"* (`data-support-context="PRODUCT"`, `data-product-id`).
-    - `storefront/trace-passport.html`: *"Cần hỗ trợ về lô hàng này"* (`data-support-context="BATCH"`, `data-batch-id`, `data-batch-code`, `data-qr-token`).
+  - **`ROLE_USER`:** Khởi tạo `/api/support/bootstrap` + kết nối STOMP ngay khi tải trang (giữ `panel.hidden = true`) để badge chưa đọc cập nhật realtime; gồm 2 màn hình gọn trong widget: (1) Danh sách ca hỗ trợ + nút *"Hỗ trợ mới"* (mở ca `GENERAL`, chưa thêm selector chọn `issueCategory`), (2) Khung chat chi tiết có thẻ ngữ cảnh ghim đầu khung, chấm trạng thái `Trực tuyến` / `Ngoại tuyến`, nút *"Tải tin nhắn cũ hơn"*, preview ảnh trước khi gửi, nhấn ảnh mở tab mới (`target="_blank"`).
+  - **3 nút khởi tạo gắn ngữ cảnh:** *(nhãn CTA thực tế hiển thị trên Storefront, hỗ trợ `data-support-context`)*
+    - `storefront/order-detail.html` (`data-support-context="ORDER"`, `data-order-id`, `data-order-code`).
+    - `storefront/product-detail.html` (`data-support-context="PRODUCT"`, `data-product-id`).
+    - `storefront/trace-passport.html` (`data-support-context="BATCH"`, `data-batch-id`, `data-batch-code`, `data-qr-token`).
 - **Admin Portal (`layout/admin.html` + `admin/support.html` + `admin-support.js`):**
-  - Thêm mục *"Hỗ trợ khách hàng"* (`/admin/ho-tro`) vào nhóm *"Bán hàng & Vận hành"* trên sidebar kèm badge tổng số tin chưa đọc.
+  - Thêm mục *"Hỗ trợ khách hàng"* (`/admin/ho-tro`) vào nhóm *"Bán hàng & Vận hành"* trên sidebar kèm badge tổng số tin chưa đọc. *(Ghi chú: layout dùng chung `layout/admin.html` vẫn nạp `chart.js@4.4.7` từ `cdn.jsdelivr.net` và Google Fonts từ CSS.)*
+  - `admin-support.js` subscribe `/topic/admin/support` và `/user/queue/support/errors` (không subscribe `/topic/support/presence`).
   - Bố cục 3 cột trên desktop (thu gọn responsive trên màn nhỏ):
-    1. Cột trái: lọc trạng thái (`Tất cả`, `OPEN`, `WAITING_CUSTOMER`, `RESOLVED`), lọc `issueCategory`, ô tìm kiếm, danh sách hội thoại thời gian thực (preview, tên Admin phản hồi gần nhất, badge chưa đọc, chip ngữ cảnh).
+    1. Cột trái: lọc trạng thái (`Tất cả`, `OPEN`, `WAITING_CUSTOMER`, `RESOLVED`), lọc `issueCategory`, ô tìm kiếm (server tìm mã ca/tên/email/mã đơn/mã lô), danh sách hội thoại thời gian thực (preview, tên Admin phản hồi gần nhất `lastAdminResponderName`, badge chưa đọc, chip ngữ cảnh).
     2. Cột giữa: thanh tiêu đề hội thoại + bộ đổi trạng thái + bộ đổi `issueCategory`, luồng tin nhắn thời gian thực (cuộn lên tải cũ hơn, xem ảnh), dải chip mẫu trả lời nhanh, ô nhập + nút chọn ảnh.
-    3. Cột phải: **Panel ngữ cảnh vận hành** hiển thị thông tin khách + tóm tắt Đơn hàng (3 badge trạng thái + bảng lô FEFO) / Lô QR / Sản phẩm kèm link mở tab mới (`target="_blank"`) sang `/admin/don-hang/{id}` hoặc `/admin/lo-hang`.
+    3. Cột phải: **Panel ngữ cảnh vận hành** hiển thị thông tin khách + tóm tắt Đơn hàng (3 badge trạng thái + danh sách sản phẩm `items` + bảng lô FEFO `allocations`) / Lô QR / Sản phẩm kèm link mở tab mới (`target="_blank"`) sang `/admin/don-hang/{id}` hoặc `/admin/lo-hang`.
 
 ---
 
@@ -317,3 +321,72 @@ erDiagram
 - Chi tiết bố cục CSS, spacing, responsive breakpoints và SVG icons (phải kế thừa đúng design tokens của `storefront.css`/`admin.css`, hỗ trợ `aria-*`, không dùng CDN).
 - Nội dung chi tiết 6–8 mẫu câu trả lời nhanh tiếng Việt sát nghiệp vụ AgriTrace (`FRESH` nội thành TP.HCM, đơn VNPay chờ đối soát, tra cứu QR/FEFO, xử lý hàng dập hỏng, cảm ơn & đóng ca).
 - Cách chia lớp cụ thể trong package `iostar.vn.support` và cấu trúc chi tiết các test case cho 5 CUJ, bảo mật STOMP, đồng thời (chống trùng hội thoại & atomic unread), upload ảnh và chạy hồi quy toàn bộ test suite hiện có.
+
+---
+
+## 8. Danh sách liên kết mã nguồn triển khai (Source File Map)
+
+### 8.1 Tài liệu liên quan
+- Kế hoạch triển khai: [2026-12-26-contextual-support-chat.md](../plans/2026-12-26-contextual-support-chat.md)
+- Cấu hình dependency (`spring-boot-starter-websocket`): [pom.xml](../../../pom.xml)
+
+### 8.2 Backend — Package `iostar.vn.support`
+- **Entities & Enums:**
+  - [SupportConversation.java](../../../src/main/java/iostar/vn/support/SupportConversation.java)
+  - [SupportMessage.java](../../../src/main/java/iostar/vn/support/SupportMessage.java)
+  - [SupportAttachment.java](../../../src/main/java/iostar/vn/support/SupportAttachment.java)
+  - [SupportContextType.java](../../../src/main/java/iostar/vn/support/SupportContextType.java)
+  - [SupportConversationStatus.java](../../../src/main/java/iostar/vn/support/SupportConversationStatus.java)
+  - [SupportIssueCategory.java](../../../src/main/java/iostar/vn/support/SupportIssueCategory.java)
+  - [SupportMessageType.java](../../../src/main/java/iostar/vn/support/SupportMessageType.java)
+  - [SupportSenderRole.java](../../../src/main/java/iostar/vn/support/SupportSenderRole.java)
+- **Repositories:**
+  - [SupportConversationRepository.java](../../../src/main/java/iostar/vn/support/SupportConversationRepository.java)
+  - [SupportMessageRepository.java](../../../src/main/java/iostar/vn/support/SupportMessageRepository.java)
+  - [SupportAttachmentRepository.java](../../../src/main/java/iostar/vn/support/SupportAttachmentRepository.java)
+- **Service, Presence & DTOs:**
+  - [SupportChatService.java](../../../src/main/java/iostar/vn/support/SupportChatService.java)
+  - [SupportPresenceService.java](../../../src/main/java/iostar/vn/support/SupportPresenceService.java)
+  - [SupportDtos.java](../../../src/main/java/iostar/vn/support/SupportDtos.java)
+- **WebSocket / STOMP Security & Controllers:**
+  - [SupportWebSocketConfig.java](../../../src/main/java/iostar/vn/support/SupportWebSocketConfig.java)
+  - [SupportHandshakeInterceptor.java](../../../src/main/java/iostar/vn/support/SupportHandshakeInterceptor.java)
+  - [SupportCsrfValidator.java](../../../src/main/java/iostar/vn/support/SupportCsrfValidator.java)
+  - [SupportStompChannelInterceptor.java](../../../src/main/java/iostar/vn/support/SupportStompChannelInterceptor.java)
+  - [SupportWebSocketSessionRegistry.java](../../../src/main/java/iostar/vn/support/SupportWebSocketSessionRegistry.java)
+  - [SupportStompController.java](../../../src/main/java/iostar/vn/support/SupportStompController.java)
+- **REST API Controllers:**
+  - [SupportCustomerApiController.java](../../../src/main/java/iostar/vn/support/SupportCustomerApiController.java)
+  - [SupportAdminApiController.java](../../../src/main/java/iostar/vn/support/SupportAdminApiController.java)
+
+### 8.3 Backend — Tích hợp Auth, Config & MVC
+- [AdminSupportController.java](../../../src/main/java/iostar/vn/web/AdminSupportController.java)
+- [SafeRedirectUtil.java](../../../src/main/java/iostar/vn/auth/SafeRedirectUtil.java)
+- [UserSessionRevokedEvent.java](../../../src/main/java/iostar/vn/auth/UserSessionRevokedEvent.java)
+- [AuthService.java](../../../src/main/java/iostar/vn/auth/AuthService.java)
+- [AuthController.java](../../../src/main/java/iostar/vn/web/AuthController.java)
+- [SecurityConfig.java](../../../src/main/java/iostar/vn/config/SecurityConfig.java)
+- [GlobalModelAdvice.java](../../../src/main/java/iostar/vn/config/GlobalModelAdvice.java)
+
+### 8.4 Frontend — Templates, JS & CSS
+- **Templates (Thymeleaf):**
+  - [layout/storefront.html](../../../src/main/resources/templates/layout/storefront.html)
+  - [layout/admin.html](../../../src/main/resources/templates/layout/admin.html)
+  - [admin/support.html](../../../src/main/resources/templates/admin/support.html)
+  - [storefront/login.html](../../../src/main/resources/templates/storefront/login.html)
+  - [storefront/order-detail.html](../../../src/main/resources/templates/storefront/order-detail.html)
+  - [storefront/product-detail.html](../../../src/main/resources/templates/storefront/product-detail.html)
+  - [storefront/trace-passport.html](../../../src/main/resources/templates/storefront/trace-passport.html)
+- **JavaScript & CSS:**
+  - [stomp.umd.min.js](../../../src/main/resources/static/js/vendor/stomp.umd.min.js)
+  - [support-widget.js](../../../src/main/resources/static/js/support-widget.js)
+  - [admin-support.js](../../../src/main/resources/static/js/admin-support.js)
+  - [storefront.css](../../../src/main/resources/static/css/storefront.css)
+  - [admin.css](../../../src/main/resources/static/css/admin.css)
+
+### 8.5 Kiểm thử tự động
+- [SafeRedirectAndRevocationTests.java](../../../src/test/java/iostar/vn/auth/SafeRedirectAndRevocationTests.java)
+- [SupportPersistenceAndConcurrencyTests.java](../../../src/test/java/iostar/vn/support/SupportPersistenceAndConcurrencyTests.java)
+- [SupportStompSecurityTests.java](../../../src/test/java/iostar/vn/support/SupportStompSecurityTests.java)
+- [SupportApiAndWebMvcTests.java](../../../src/test/java/iostar/vn/support/SupportApiAndWebMvcTests.java)
+- [SupportWebSocketIntegrationTests.java](../../../src/test/java/iostar/vn/support/SupportWebSocketIntegrationTests.java)

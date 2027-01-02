@@ -248,19 +248,21 @@ public class BlogService {
 			Integer page,
 			Integer size
 	) {
+		PageRequest pageRequest = toPageRequest(page, size);
 		Long categoryId = null;
 		if (!isBlank(categorySlug)) {
 			BlogCategory category = blogCategoryRepository.findBySlug(categorySlug.trim())
 					.orElse(null);
 			if (category == null || !category.isActive()) {
-				return new BlogDtos.PostPageDto(List.of(), 0, DEFAULT_PAGE_SIZE, 0, 0, false, false);
+				return new BlogDtos.PostPageDto(
+						List.of(), pageRequest.getPageNumber(), pageRequest.getPageSize(), 0, 0, false, false);
 			}
 			categoryId = category.getId();
 		}
 
 		LocalDateTime now = LocalDateTime.now(clock);
 		Page<BlogPost> result = blogPostRepository.findPublicPosts(
-				BlogPostStatus.PUBLISHED, now, categoryId, postType, toPageRequest(page, size));
+				BlogPostStatus.PUBLISHED, now, categoryId, postType, pageRequest);
 		return toPostPageDto(result);
 	}
 

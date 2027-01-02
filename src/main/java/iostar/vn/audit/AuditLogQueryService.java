@@ -31,6 +31,7 @@ public class AuditLogQueryService {
 	static final Set<String> AUTH_FAILURE_ACTIONS = Set.of(
 			"LOGIN_FAIL",
 			"ACCESS_DENIED",
+			"LOCK_USER",
 			"LOCK_ACCOUNT"
 	);
 
@@ -43,6 +44,7 @@ public class AuditLogQueryService {
 	static final Set<String> PAYMENT_RECONCILIATION_ACTIONS = Set.of(
 			"VNPAY_IPN_AMOUNT_MISMATCH",
 			"VNPAY_LATE_SUCCESS_IPN",
+			"VNPAY_QUERYDR_RECONCILE",
 			"VNPAY_QUERYDR_RECONCILIATION",
 			"VNPAY_QUERYDR_RETRY_SCHEDULED",
 			"VNPAY_QUERYDR_BAD_SIGNATURE",

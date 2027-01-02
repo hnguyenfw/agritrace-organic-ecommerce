@@ -871,6 +871,15 @@ public class DataSeeder {
 	@Transactional
 	public void seedLoadDatasetIfNeeded() {
 		systemSettingsService.ensureDefaults();
+		boolean hadDataBefore = userRepository.count() > 0
+				|| productRepository.count() > 0
+				|| productBatchRepository.count() > 0
+				|| orderRepository.count() > 0;
+		boolean hasDemoMarker = userRepository.findByEmailIgnoreCase(ADMIN_EMAIL).isPresent();
+		if (hadDataBefore && !hasDemoMarker) {
+			log.warn("DataSeeder: skipping load dataset because existing non-demo data is present.");
+			return;
+		}
 		seedIfEmpty();
 
 		long existingUsers = userRepository.count();
@@ -1316,7 +1325,7 @@ public class DataSeeder {
 					} else {
 						status = OrderStatus.FAILED;
 						shipStatus = ShipmentStatus.DELIVERY_FAILED;
-						payStatus = PaymentStatus.UNPAID;
+						payStatus = (method == PaymentMethod.VNPAY) ? PaymentStatus.PAID : PaymentStatus.UNPAID;
 						confirmedAt = clampToNow(createdAt.plusMinutes(10), now);
 						shippedAt = clampToNow(createdAt.plusHours(6), now);
 						failedAt = clampToNow(createdAt.plusHours(24 + rng.nextInt(24)), now);

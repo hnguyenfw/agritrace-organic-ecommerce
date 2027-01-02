@@ -509,7 +509,7 @@ public class SupportChatService {
 			conv.setLastAdminResponderName(truncate(sender.getFullName(), 120));
 		}
 
-		conv.setLastMessageId(savedMsg.getId());
+		conv.setLastMessageId(systemNotice != null ? systemNotice.getId() : savedMsg.getId());
 		conv.setLastMessagePreview(content != null ? truncate(content, MAX_PREVIEW_LENGTH) : IMAGE_ONLY_PREVIEW);
 		conv.setLastMessageAt(now);
 		conv.setUpdatedAt(now);
@@ -619,6 +619,13 @@ public class SupportChatService {
 				conv.setResolvedByAdmin(adminUser);
 			} else {
 				if (oldStatus == SupportConversationStatus.RESOLVED) {
+					if (newStatus != SupportConversationStatus.OPEN) {
+						throw new BusinessException(
+								"INVALID_STATUS_TRANSITION",
+								HttpStatus.BAD_REQUEST,
+								"Hội thoại đã hoàn tất chỉ có thể mở lại sang trạng thái Đang mở (OPEN)"
+						);
+					}
 					String contextKey = SupportConversation.buildActiveContextKey(
 							conv.getContextType(),
 							conv.getOrder() != null ? conv.getOrder().getId() : null,

@@ -523,6 +523,29 @@ class SupportApiAndWebMvcTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.status").value("RESOLVED"));
 
+		// Direct RESOLVED -> WAITING_CUSTOMER is disallowed -> 400 INVALID_STATUS_TRANSITION
+		mockMvc.perform(patch("/api/admin/support/conversations/{id}/status", convId)
+						.with(user(adminPrincipal))
+						.with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"status":"WAITING_CUSTOMER"}
+								"""))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.success").value(false))
+				.andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+
+		// Reopen RESOLVED -> OPEN -> 200
+		mockMvc.perform(patch("/api/admin/support/conversations/{id}/status", convId)
+						.with(user(adminPrincipal))
+						.with(csrf())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"status":"OPEN"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.status").value("OPEN"));
+
 		// PATCH category QUALITY_DAMAGE -> 200 and broadcasts to admin topic only
 		clearInvocations(messagingTemplate);
 		mockMvc.perform(patch("/api/admin/support/conversations/{id}/category", convId)
@@ -541,6 +564,21 @@ class SupportApiAndWebMvcTests {
 		verify(messagingTemplate, never()).convertAndSendToUser(eq(customer1.getEmail()), eq("/queue/support"), any(Object.class));
 		assertThat(catEvt.getValue().eventType()).isEqualTo("CONVERSATION_UPDATED");
 		assertThat(catEvt.getValue().conversation().issueCategory()).isEqualTo(SupportIssueCategory.QUALITY_DAMAGE);
+
+		// Filter by primary issueCategory param and legacy category alias
+		mockMvc.perform(get("/api/admin/support/conversations")
+						.param("issueCategory", "QUALITY_DAMAGE")
+						.with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalElements").value(1))
+				.andExpect(jsonPath("$.data.items[0].id").value(convId));
+
+		mockMvc.perform(get("/api/admin/support/conversations")
+						.param("category", "QUALITY_DAMAGE")
+						.with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalElements").value(1))
+				.andExpect(jsonPath("$.data.items[0].id").value(convId));
 
 		// GET canned replies -> 200 non-empty list
 		mockMvc.perform(get("/api/admin/support/canned-replies").with(user(adminPrincipal)))
@@ -797,7 +835,15 @@ class SupportApiAndWebMvcTests {
 				.doesNotContain("table-wrap")
 				.doesNotContain("/topic/support/presence")
 				.contains("searchParams.get('conversationId')")
-				.contains("selectConversation(");
+				.contains("selectConversation(")
+				.contains("o.items")
+				.contains("lastAdminResponderName")
+				.contains("params.set('issueCategory'");
+
+		String widgetJs = mockMvc.perform(get("/js/support-widget.js"))
+				.andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(widgetJs).contains("} else {\n    ensureInitialized().catch(() => {");
 
 		SupportDtos.OpenConversationResult opened = supportChatService.openOrReuseConversation(
 				customer1.getId(),
@@ -808,6 +854,29 @@ class SupportApiAndWebMvcTests {
 						.with(user(adminPrincipal)))
 				.andExpect(status().isOk())
 				.andExpect(view().name("admin/support"));
+	}
+
+	@Test
+	void offlineSystemNoticeAdvancesLastMessageIdAndMarkReadDoesNotClampBackward() {
+		SupportDtos.OpenConversationResult opened = supportChatService.openOrReuseConversation(
+				customer1.getId(),
+				new SupportDtos.OpenConversationRequest(SupportContextType.GENERAL, null, null, null, null, null, null));
+		long convId = opened.conversation().id();
+
+		SupportDtos.MessageDispatchResult dispatch = supportChatService.sendMessage(
+				customer1.getId(), Role.ROLE_USER,
+				new SupportDtos.SendMessageCommand(convId, "Cần hỗ trợ ngoài giờ", null, null, "off-sys-1"));
+		assertThat(dispatch.systemNotice()).isNotNull();
+		long noticeId = dispatch.systemNotice().id();
+		assertThat(noticeId).isGreaterThan(dispatch.message().id());
+
+		SupportConversation reloaded = supportConversationRepository.findById(convId).orElseThrow();
+		assertThat(reloaded.getLastMessageId()).isEqualTo(noticeId);
+
+		SupportDtos.ReadSyncResult readSync = supportChatService.markRead(
+				admin.getId(), Role.ROLE_ADMIN, convId, noticeId);
+		assertThat(readSync.lastReadMessageId()).isEqualTo(noticeId);
+		assertThat(readSync.adminUnreadCount()).isZero();
 	}
 
 	private void cleanSupportTables() {

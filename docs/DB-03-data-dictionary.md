@@ -2,6 +2,11 @@
 
 - **Issue:** `#10` (`DB-03`) | **Package:** `iostar.vn.blog` | **Branch:** `feature/DB-03-blog-seo-database`
 - **Cơ chế quản lý schema:** JPA/Hibernate (`spring.jpa.hibernate.ddl-auto=update` trên MySQL 8, `create-drop` trên H2 `MODE=MySQL`), dùng `Long` ID với `GenerationType.IDENTITY` đồng nhất với toàn bộ entity hiện có (`User`, `Product`, `Category`, `Order`).
+- **Mã nguồn Entities & Repositories:**
+  - [BlogCategory.java](../src/main/java/iostar/vn/blog/BlogCategory.java), [BlogCategoryRepository.java](../src/main/java/iostar/vn/blog/BlogCategoryRepository.java)
+  - [BlogPost.java](../src/main/java/iostar/vn/blog/BlogPost.java), [BlogPostRepository.java](../src/main/java/iostar/vn/blog/BlogPostRepository.java)
+  - [BlogPostProduct.java](../src/main/java/iostar/vn/blog/BlogPostProduct.java), [BlogPostProductRepository.java](../src/main/java/iostar/vn/blog/BlogPostProductRepository.java)
+  - [RecipeData.java](../src/main/java/iostar/vn/blog/RecipeData.java), [BlogPostType.java](../src/main/java/iostar/vn/blog/BlogPostType.java), [BlogPostStatus.java](../src/main/java/iostar/vn/blog/BlogPostStatus.java)
 
 ---
 
@@ -135,7 +140,7 @@ erDiagram
 - **Quy tắc bàn giao cho BE-03:**
   - `ARTICLE`: ép `recipeData = null`.
   - `RECIPE` ở `DRAFT`: cho phép `recipeData = null` hoặc chưa hoàn chỉnh.
-  - `RECIPE` khi xuất bản (`PUBLISHED`): BE-03 kiểm tra `servings > 0`, `prepTimeMinutes >= 0`, `cookTimeMinutes >= 0`, `ingredients` & `instructions` khác rỗng và không chứa phần tử trắng, và khuyến nghị có `coverImageUrl` hợp lệ để sinh JSON-LD `schema.org/Recipe`.
+  - `RECIPE` khi xuất bản (`PUBLISHED`): [BlogService.java](../src/main/java/iostar/vn/blog/BlogService.java) tự động làm sạch và loại bỏ phần tử trắng trong `ingredients`/`instructions` qua `cleanStringList(...)`, rồi kiểm tra `servings > 0`, `prepTimeMinutes >= 0`, `cookTimeMinutes >= 0`, `ingredients` & `instructions` sau làm sạch khác rỗng, và **bắt buộc** có `coverImageUrl` hợp lệ (`400 INVALID_RECIPE_COVER`) để sinh JSON-LD `schema.org/Recipe`.
 
 ---
 

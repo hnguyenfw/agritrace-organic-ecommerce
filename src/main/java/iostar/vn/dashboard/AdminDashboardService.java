@@ -5,6 +5,7 @@ import iostar.vn.catalog.CategoryRepository;
 import iostar.vn.catalog.DeliveryGroup;
 import iostar.vn.common.AuditLog;
 import iostar.vn.common.AuditLogRepository;
+import iostar.vn.common.AuditService;
 import iostar.vn.common.AuditSeverity;
 import iostar.vn.common.BusinessException;
 import iostar.vn.farm.FarmRepository;
@@ -929,7 +930,7 @@ public class AdminDashboardService {
 		long recalledBatchCount = productBatchRepository.countByStatus(BatchStatus.RECALLED);
 
 		return new DashboardDtos.MonitoringDto(
-				false,
+				true,
 				totalAuditEvents,
 				criticalCount,
 				warnCount,
@@ -1019,8 +1020,8 @@ public class AdminDashboardService {
 				log.getAction(),
 				log.getSeverity().name(),
 				log.getActorEmail(),
-				log.getTargetRef(),
-				log.getDetails(),
+				AuditService.sanitize(log.getTargetRef(), 160),
+				AuditService.sanitize(log.getDetails(), 4000),
 				log.getCreatedAt());
 	}
 

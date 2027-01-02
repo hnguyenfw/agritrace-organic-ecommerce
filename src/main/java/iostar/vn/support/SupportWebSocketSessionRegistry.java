@@ -83,7 +83,6 @@ public class SupportWebSocketSessionRegistry implements WebSocketHandlerDecorato
 			return;
 		}
 		String sessionId = session.getId();
-		boolean becameOnline = false;
 		synchronized (registryLock) {
 			if (!session.isOpen()) {
 				return;
@@ -92,10 +91,33 @@ public class SupportWebSocketSessionRegistry implements WebSocketHandlerDecorato
 					.put(sessionId, session);
 			sessionToUserId.put(sessionId, userId);
 
-			CustomUserDetails principal = extractPrincipal(session.getPrincipal());
-			if (principal != null && principal.getRole() == Role.ROLE_ADMIN) {
-				becameOnline = presenceService.registerAdminSession(sessionId);
+			if (!session.isOpen()) {
+				removeSessionLocked(sessionId);
 			}
+		}
+	}
+
+	public void activateAdminPresence(String sessionId) {
+		if (sessionId == null || sessionId.isBlank()) {
+			return;
+		}
+		boolean becameOnline = false;
+		synchronized (registryLock) {
+			Long userId = sessionToUserId.get(sessionId);
+			if (userId == null) {
+				return;
+			}
+			Map<String, WebSocketSession> userSessions = sessionsByUserId.get(userId);
+			WebSocketSession session = userSessions != null ? userSessions.get(sessionId) : null;
+			if (session == null || !session.isOpen()) {
+				removeSessionLocked(sessionId);
+				return;
+			}
+			CustomUserDetails principal = extractPrincipal(session.getPrincipal());
+			if (principal == null || principal.getRole() != Role.ROLE_ADMIN) {
+				return;
+			}
+			becameOnline = presenceService.registerAdminSession(sessionId);
 			if (!session.isOpen()) {
 				removeSessionLocked(sessionId);
 				if (presenceService.unregisterSession(sessionId)) {

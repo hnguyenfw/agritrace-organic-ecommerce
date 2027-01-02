@@ -10,12 +10,13 @@
 
 | File | Vai trò |
 |---|---|
-| `static/css/storefront.css` | CSS kế thừa cho các trang Storefront chưa redesign *(không xóa hàng loạt)* |
-| `static/css/v2/tokens.css` | Toàn bộ CSS Custom Properties (`--at-*`), `.at-container` (max `1440px`), `.at-editorial-font` |
-| `static/css/v2/components.css` | Button, Input/Select, Badge, Responsive Grids, Product Card, Category Card, Blog Card, Breadcrumb, Pagination, Empty/Error/Loading States |
-| `static/css/v2/layout.css` | Global Header 3 tầng, Global Footer, Mobile Navigation Dialog, Cart Drawer, Toast |
-| `static/css/v2/home.css` | Các section đặc thù của Homepage (Hero, Flash Sale strip, Farm/QR section) |
-| `static/css/v2/blog.css` | Editorial Blog Home (`/blog`), Recipe Magazine Hub (`/blog?type=RECIPE`), Article Listing, Recipe/Article Detail (`/blog/{slug}`) và dải Sản phẩm liên quan (`#related-products`) |
+| [static/css/storefront.css](../src/main/resources/static/css/storefront.css) | CSS kế thừa cho các trang Storefront chưa redesign *(không xóa hàng loạt)* |
+| [static/css/v2/tokens.css](../src/main/resources/static/css/v2/tokens.css) | Toàn bộ CSS Custom Properties (`--at-*`), `.at-container` (max `1440px`), `.at-editorial-font` |
+| [static/css/v2/components.css](../src/main/resources/static/css/v2/components.css) | Button, Input/Select, Badge, Responsive Grids, Product Card, Category Card, Blog Card, Breadcrumb, Pagination, Empty/Error/Loading States |
+| [static/css/v2/layout.css](../src/main/resources/static/css/v2/layout.css) | Global Header 3 tầng, Global Footer, Mobile Navigation Dialog, Cart Drawer, Toast |
+| [static/css/v2/home.css](../src/main/resources/static/css/v2/home.css) | Các section đặc thù của Homepage (Hero, Flash Sale strip, Farm/QR section) |
+| [static/css/v2/blog.css](../src/main/resources/static/css/v2/blog.css) | Editorial Blog Home (`/blog`), Recipe Magazine Hub (`/blog?type=RECIPE`), Article Listing, Recipe/Article Detail (`/blog/{slug}`), Admin Preview Banner, Share Bar và dải Sản phẩm liên quan (`#related-products`) |
+| [static/css/v2/post-purchase.css](../src/main/resources/static/css/v2/post-purchase.css) | Styles cho Đánh giá sản phẩm, Khiếu nại đơn hàng và modal hậu mãi trên Storefront (1300+ dòng, nạp tại [layout/storefront.html](../src/main/resources/templates/layout/storefront.html)) |
 
 ### Quy ước BEM rút gọn
 - Block: `.at-<component>` (ví dụ `.at-product-card`, `.at-btn`, `.at-badge`).
@@ -32,14 +33,22 @@
 | Token | Giá trị | Mục đích |
 |---|---|---|
 | `--at-primary` | `#174B3B` | Thương hiệu chính, nút Primary, Announcement Bar, Footer |
+| `--at-primary-hover` | `#123B2E` | Trạng thái hover của nút/liên kết Primary |
 | `--at-secondary` | `#2C9C71` | Nút Secondary, điểm nhấn thương hiệu, icon xác nhận |
+| `--at-secondary-hover` | `#23815D` | Trạng thái hover của nút/liên kết Secondary |
 | `--at-soft-green` | `#EDF7F1` | Nền nhẹ danh mục, trạng thái hover, badge còn hàng |
 | `--at-surface` | `#FFFFFF` | Nền thẻ, header, drawer, modal |
 | `--at-canvas` | `#F7F8F5` | Nền trang chính |
 | `--at-text` | `#202820` | Chữ chính (độ tương phản cao trên `#FFFFFF` và `#F7F8F5`) |
+| `--at-text-muted` | `#526056` | Chữ phụ, metadata, mô tả ngắn |
+| `--at-text-soft` | `#6A786E` | Chữ phụ nhẹ, placeholder, caption |
 | `--at-border` | `#DDE4DD` | Viền thẻ và đường chia nhẹ |
+| `--at-border-strong` | `#B9C7BC` | Viền nhấn khi focus/hover hoặc phân tách rõ |
 | `--at-sale` | `#C62828` | Giá Flash Sale, badge giảm giá, trạng thái hết hàng/lỗi |
-| `--at-warning-bg` | `#FFF1D6` | Nền khu vực Flash Sale cận hạn, badge cận hạn & công thức |
+| `--at-sale-bg` | `#FDECEC` | Nền nhẹ cho badge giảm giá / hết hàng / cảnh báo lỗi |
+| `--at-warning-bg` | `#FFF1D6` | Nền khu vực Flash Sale cận hạn, badge cận hạn, banner xem trước & công thức |
+| `--at-warning-text` | `#7A4B00` | Chữ tương phản trên nền `--at-warning-bg` |
+| `--at-warning-border` | `#F2D29B` | Viền khu vực/banner cảnh báo `--at-warning-bg` |
 
 ### 2.2 Typography & Layout
 
@@ -55,6 +64,8 @@
   - Caption: `12px` (`--at-text-caption`)
 - **Spacing scale:** `4px`, `8px`, `12px`, `16px`, `24px`, `32px`, `48px` (`--at-space-1` đến `--at-space-12`).
 - **Radii & Controls:** Card `8px`, Button/Input `6px`, chiều cao control chính tối thiểu `44px`, khoảng cách thẻ `16px`, container tối đa `1440px`.
+- **Elevation (Shadow tokens):** `--at-shadow-xs` (`0 1px 2px rgba(23, 75, 59, 0.06)`), `--at-shadow-sm` (`0 4px 12px rgba(23, 75, 59, 0.08)`), `--at-shadow-md` (`0 10px 28px rgba(23, 75, 59, 0.14)`).
+- **Z-index layers:** `--at-z-header: 40`, `--at-z-dropdown: 50`, `--at-z-drawer: 80`, `--at-z-toast: 100`.
 
 ### 2.3 Responsive Breakpoints
 
@@ -74,7 +85,7 @@
 | **Button** | `.at-btn`, `--primary`, `--secondary`, `--outline`, `--sale`, `--sm`, `--block` | Default, Hover, Focus-visible, `:disabled` |
 | **Form Controls** | `.at-input`, `.at-select`, `.at-search-form` | Focus ring, placeholder, chiều cao `>= 44px` |
 | **Badge** | `.at-badge`, `--sale`, `--near-expiry`, `--in-stock`, `--out-of-stock`, `--fresh`, `--recipe`, `--article` | Giá sốc, cận hạn, tồn kho, loại bài viết |
-| **Product Card** | `fragments/product-card.html :: standardCard(p, skuMeta)` & `flashSaleCard(fs, saleAvailable)` | Thường, Flash Sale cận hạn, Tạm hết hàng, thiếu ảnh (fallback SVG), tên dài (2-line clamp), 1 SKU (quick-add) vs nhiều SKU (`Chọn quy cách`) |
+| **Product Card** | [fragments/product-card.html](../src/main/resources/templates/fragments/product-card.html) `:: standardCard(p, skuMeta)` & `flashSaleCard(fs, saleAvailable)` | Thường, Flash Sale cận hạn, Tạm hết hàng, thiếu ảnh (fallback SVG), tên dài (2-line clamp), 1 SKU (quick-add) vs nhiều SKU (`Chọn quy cách`) |
 | **Category Card** | `.at-category-card` | Có ảnh / fallback icon lá |
 | **Blog Card** | `.at-blog-card` | `ARTICLE` / `RECIPE`, font tiêu đề `Lora`, excerpt 2 dòng |
 | **Navigation Helpers** | `.at-breadcrumb`, `.at-pagination` | Dùng cho Catalog, Blog List, Blog Detail |
@@ -84,8 +95,8 @@
 
 ## 4. DOM Contract bắt buộc (tương thích `storefront.js`)
 
-Khi xây dựng hoặc mở rộng bất kỳ trang nào sử dụng `layout/storefront.html`, **phải giữ nguyên** các hook sau:
-- `body[data-authenticated]`, `body[data-user-id]`
+Khi xây dựng hoặc mở rộng bất kỳ trang nào sử dụng [layout/storefront.html](../src/main/resources/templates/layout/storefront.html), **phải giữ nguyên** các hook sau:
+- `body[data-authenticated]`, `body[data-user-id]`, `body[data-is-admin]` *(dùng cho [support-widget.js](../src/main/resources/static/js/support-widget.js) phân nhánh Guest / Customer / Admin)*
 - `#open-mobile-menu`, `#close-mobile-menu`, `#mobile-menu-dialog`
 - `#open-cart-drawer`, `#close-cart-drawer`, `#cart-drawer-backdrop`, `#cart-drawer-body`
 - `#header-cart-count`, `#drawer-cart-count`, `#drawer-cart-subtotal`
@@ -108,5 +119,6 @@ Khi xây dựng hoặc mở rộng bất kỳ trang nào sử dụng `layout/sto
    - **Recipe:** Hero 2 cột `.at-detail-hero` (ảnh món ăn + hộp thông tin `.at-recipe-info-box` nền `--at-soft-green` chứa mô tả, `prepTimeMinutes`, `cookTimeMinutes`, `servings`, CTA `Xem nguyên liệu có tại AgriTrace` cuộn tới `#related-products`), 2 cột `Nguyên liệu` & `Cách thực hiện` (`.at-recipe-columns`, số bước `.at-step-num`).
    - **Article:** Cột đọc `.at-article-wrap` tối đa `820px`, font tiêu đề `Lora`, nội dung HTML an toàn `.at-article-content`.
    - **Sản phẩm liên quan (`#related-products`):** `.at-related-band` + `.at-related-grid` (3 cột desktop, 1 cột mobile), phân biệt `Còn hàng` và `Tạm hết hàng`, ẩn sản phẩm `INACTIVE`.
-5. **Admin Blog (`/admin/blog`, `/admin/blog/{id}`):**
-   - Dùng 100% Admin Design System (`layout/admin.html`, `admin.css`) + `static/js/admin-blog.js` gọi trực tiếp API BE-03 (`/api/admin/blog/**`).
+5. **Admin Blog (`/admin/blog`, `/admin/blog/{id}`, `/admin/blog/{id}/preview`):**
+   - Dùng 100% Admin Design System ([layout/admin.html](../src/main/resources/templates/layout/admin.html), [admin.css](../src/main/resources/static/css/admin.css)) + [admin-blog.js](../src/main/resources/static/js/admin-blog.js) gọi trực tiếp API BE-03 (`/api/admin/blog/**`).
+   - Template [storefront/blog-detail.html](../src/main/resources/templates/storefront/blog-detail.html) dùng hoàn toàn class `.at-*` (`.at-preview-banner`, `.at-share-bar`, `.at-share-bar__label`, `.at-btn`) — không còn inline `style="..."` hoặc class cũ `.btn`/`.text-xs`.

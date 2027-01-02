@@ -255,4 +255,28 @@ class AdminAuditLogTests {
 						.with(user(adminPrincipal)))
 				.andExpect(status().isBadRequest());
 	}
+
+	@Test
+	void lockUserAndVnpayQueryDrReconcileAreCountedAndFiltered() throws Exception {
+		auditService.record(adminPrincipal.getId(), adminPrincipal.getEmail(), "AUTH", "LOCK_USER",
+				"user:" + customerPrincipal.getId(), AuditSeverity.WARNING, "Khóa tài khoản vi phạm");
+		auditService.record(null, "SYSTEM_JOB", "PAYMENT", "VNPAY_QUERYDR_RECONCILE",
+				"txn:VNP-QDR-001", AuditSeverity.CRITICAL, "Đối soát QueryDR lỗi mạng lần 2");
+
+		mockMvc.perform(get("/api/admin/audit-logs")
+						.param("paymentCategory", "PAYMENT_RECONCILIATION")
+						.with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.totalElements").value(1))
+				.andExpect(jsonPath("$.data.items[0].action").value("VNPAY_QUERYDR_RECONCILE"))
+				.andExpect(jsonPath("$.data.items[0].paymentCategory").value("PAYMENT_RECONCILIATION"));
+
+		mockMvc.perform(get("/api/admin/audit-logs/summary")
+						.param("from", today.toString())
+						.param("to", today.toString())
+						.with(user(adminPrincipal)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.authFailureCount").value(1))
+				.andExpect(jsonPath("$.data.paymentReconciliationCount").value(1));
+	}
 }

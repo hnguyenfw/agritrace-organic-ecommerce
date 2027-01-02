@@ -282,6 +282,7 @@
               <span>${escapeHtml(conv.issueCategoryLabel || '')}</span>
               <span>${escapeHtml(formatTime(conv.lastMessageAt || conv.updatedAt || conv.createdAt))}</span>
             </div>
+            ${conv.lastAdminResponderName ? `<div class="support-inbox-responder">Phản hồi: ${escapeHtml(conv.lastAdminResponderName)}</div>` : ''}
           </button>`;
       }).join('');
       listEl.querySelectorAll('[data-conv-id]').forEach((btn) => {
@@ -398,6 +399,16 @@
 
     if (detail.orderContext) {
       const o = detail.orderContext;
+      const items = Array.isArray(o.items) ? o.items : [];
+      const itemRows = items.length
+        ? `<ul class="support-ctx-items">${items.map((it) => `
+            <li>
+              <strong>${escapeHtml(it.productName || '')}</strong>
+              ${it.variantName ? ` · ${escapeHtml(it.variantName)}` : ''}
+              <span class="font-mono"> ×${escapeHtml(it.quantity)}</span>
+              <span class="font-mono"> (${escapeHtml(formatVnd(it.lineTotalVnd))})</span>
+            </li>`).join('')}</ul>`
+        : '';
       const allocs = Array.isArray(o.allocations) ? o.allocations : [];
       const allocRows = allocs.length
         ? `<div class="table-scroll support-fefo-wrap">
@@ -452,6 +463,7 @@
           </div>
           <div class="support-ctx-kv">Tổng tiền: <strong class="font-mono">${escapeHtml(formatVnd(o.totalAmountVnd))}</strong></div>
           <div class="support-ctx-kv">Ngày đặt: ${escapeHtml(formatTime(o.createdAt))}</div>
+          ${items.length ? `<div class="support-ctx-subtitle">Sản phẩm trong đơn</div>${itemRows}` : ''}
           <div class="support-ctx-subtitle">Phân bổ lô FEFO</div>
           ${allocRows}
         </div>`);
@@ -554,7 +566,7 @@
     params.set('page', String(page));
     params.set('size', '20');
     if (state.filters.status) params.set('status', state.filters.status);
-    if (state.filters.category) params.set('category', state.filters.category);
+    if (state.filters.category) params.set('issueCategory', state.filters.category);
     if (state.filters.q) params.set('q', state.filters.q);
 
     const data = await apiJson('/api/admin/support/conversations?' + params.toString());

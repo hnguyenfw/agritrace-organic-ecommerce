@@ -154,6 +154,32 @@ class DataSeederValidationTests {
 
 	@Test
 	@Transactional
+	void seedLoadDatasetIfNeededDoesNotPolluteNonEmptyRealDatabase() {
+		LocalDateTime now = LocalDateTime.now(clock);
+		userRepository.save(User.builder()
+				.fullName("Real Production User")
+				.email("real.loadguard@example.com")
+				.passwordHash("encoded-hash")
+				.phone("0988000222")
+				.role(Role.ROLE_USER)
+				.locked(false)
+				.sessionVersion(1)
+				.createdAt(now)
+				.updatedAt(now)
+				.build());
+
+		dataSeeder.seedLoadDatasetIfNeeded();
+
+		assertThat(userRepository.count()).isEqualTo(1);
+		assertThat(userRepository.findByEmailIgnoreCase("real.loadguard@example.com")).isPresent();
+		assertThat(userRepository.findByEmailIgnoreCase(DataSeeder.ADMIN_EMAIL)).isEmpty();
+		assertThat(productRepository.count()).isZero();
+		assertThat(productBatchRepository.count()).isZero();
+		assertThat(orderRepository.count()).isZero();
+	}
+
+	@Test
+	@Transactional
 	void loadDatasetMeetsAllData01ScaleIntegrityAndKpiReconciliationCriteria() {
 		// Seed and verify idempotency
 		dataSeeder.seedLoadDatasetIfNeeded();
@@ -394,6 +420,15 @@ class DataSeederValidationTests {
 				if (order.getPaymentStatus() == PaymentStatus.PAID) {
 					assertThat(txn.getStatus()).isEqualTo(PaymentTransactionStatus.PAID);
 				}
+				if (order.getOrderStatus() == OrderStatus.FAILED
+						&& order.getShipmentStatus() == ShipmentStatus.DELIVERY_FAILED) {
+					assertThat(order.getPaymentStatus())
+							.as("Shipped VNPAY DELIVERY_FAILED order %s must be PAID", order.getOrderCode())
+							.isEqualTo(PaymentStatus.PAID);
+					assertThat(txn.getStatus())
+							.as("Shipped VNPAY DELIVERY_FAILED txn %s must be PAID", txn.getTxnRef())
+							.isEqualTo(PaymentTransactionStatus.PAID);
+				}
 			}
 
 			orderStatusCounts.merge(order.getOrderStatus(), 1L, Long::sum);
@@ -479,8 +514,9 @@ class DataSeederValidationTests {
 				.filter(o -> o.getOrderStatus() == OrderStatus.FAILED
 						&& o.getShipmentStatus() == ShipmentStatus.DELIVERY_FAILED
 						&& o.isStockDeducted()
-						&& !o.getCreatedAt().isBefore(rangeStart)
-						&& o.getCreatedAt().isBefore(rangeEndExclusive))
+						&& o.getFailedAt() != null
+						&& !o.getFailedAt().isBefore(rangeStart)
+						&& o.getFailedAt().isBefore(rangeEndExclusive))
 				.flatMap(o -> o.getItems().stream())
 				.mapToLong(OrderItem::getQuantity)
 				.sum();

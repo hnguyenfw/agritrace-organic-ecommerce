@@ -2,8 +2,8 @@
 
 ## 1. Phạm vi kiểm chứng
 - **Issue:** `#1` — `[DATA-01] Transactional Dataset Validation`
-- **Seeder:** `src/main/java/iostar/vn/seed/DataSeeder.java`
-- **Bộ kiểm thử tự động:** `src/test/java/iostar/vn/seed/DataSeederValidationTests.java` và `src/test/java/iostar/vn/EndToEndMvpAcceptanceTests.java`
+- **Seeder:** [DataSeeder.java](../src/main/java/iostar/vn/seed/DataSeeder.java) (kết hợp `blogAndPostPurchaseSeeder.seedIfEmpty()`, `analyticsDataSeeder.seedIfEmpty()` và `dataSeeder.seedVouchersIfNeeded()` trong `StartupRunner`)
+- **Bộ kiểm thử tự động:** [DataSeederValidationTests.java](../src/test/java/iostar/vn/seed/DataSeederValidationTests.java) và [EndToEndMvpAcceptanceTests.java](../src/test/java/iostar/vn/EndToEndMvpAcceptanceTests.java)
 - **Mục tiêu:** Đảm bảo tập dữ liệu giao dịch 6 tháng đạt quy mô **30 người dùng (phân quyền), 88 sản phẩm (172 SKU), 220 lô, 480 đơn trên 10 tỉnh/thành**, nhất quán SKU / chứng nhận / nhật ký canh tác / hạn dùng / `H/R/F/A` / trạng thái đơn–thanh toán–vận chuyển (`COMPLETED` phải `DELIVERED` và `PAID`), không quan hệ mồ côi, không ghi đè dữ liệu thực, có xu hướng tăng trưởng 6 tháng rõ rệt và đối soát được 6 KPI.
 
 ---
@@ -43,13 +43,13 @@
 |---|---:|---|---|
 | `COMPLETED` | 345 | 100% `DELIVERED` | 100% `PAID` |
 | `CANCELLED` | 70 | 100% `CANCELLED` | `UNPAID` (COD) / `FAILED`, `REFUNDED`, `REFUND_PENDING` (VNPay) |
-| `FAILED` | 41 | `DELIVERY_FAILED` / `CANCELLED` | `UNPAID` / `FAILED` |
+| `FAILED` | 41 | `DELIVERY_FAILED` / `CANCELLED` | `PAID` (VNPay đã xuất giao) / `UNPAID` (COD) / `FAILED` |
 | `SHIPPING` | 9 | 100% `DELIVERING` | `PAID` (VNPay) / `UNPAID` (COD) |
 | `CONFIRMED` | 8 | `NOT_CREATED` | `PAID` (VNPay) / `UNPAID` (COD) |
 | `PACKING` | 4 | `NOT_CREATED` | `PAID` (VNPay) / `UNPAID` (COD) |
 | `PACKED` | 1 | `READY_TO_PICK` | `UNPAID` (COD) |
 | `PENDING` | 2 | `NOT_CREATED` | `UNPAID` (COD) / `PENDING` (VNPay QueryDR demo) |
-| **Tổng** | **480** | **Xu hướng tăng rõ 6 tháng** (`2026-06` -> `2026-12`: 2, 37, 54, 68, 89, 108, 122) | **100% nhất quán** |
+| **Tổng** | **480** | **Xu hướng tăng rõ trong 6 tháng gần nhất** *(nhãn tháng động theo `LocalDateTime.now(clock)`, ví dụ lần chạy 2026-12: `2026-06` -> `2026-12`: 2, 37, 54, 68, 89, 108, 122)* | **100% nhất quán** |
 
 ---
 
@@ -57,13 +57,13 @@
 
 Trong quá trình kiểm chứng `DataSeeder.java`, đã phát hiện và khắc phục **7 vấn đề toàn vẹn**:
 
-1. **Bảo vệ dữ liệu thực (`seedIfEmpty`):** Mở rộng guard kiểm tra thêm `categoryRepository`, `productRepository`, `orderRepository` (không chỉ `userRepository`) để đảm bảo không bao giờ chèn dữ liệu mẫu khi DB đã có dữ liệu thực.
+1. **Bảo vệ dữ liệu thực (`seedIfEmpty` & `seedLoadDatasetIfNeeded`):** `seedIfEmpty()` kiểm tra cả `userRepository`, `categoryRepository`, `productRepository`, `orderRepository`. `seedLoadDatasetIfNeeded()` kiểm tra trước xem DB đã có dữ liệu hay chưa và có marker demo (`ADMIN_EMAIL`) hay không — nếu DB đã có dữ liệu thực không phải demo thì bỏ qua hoàn toàn, không chèn dữ liệu `LOAD-*`.
 2. **Ràng buộc `H/R/F/A` trên đơn `load-seed`:** Trước đây các đơn `CONFIRMED`/`PACKING` tạo `OrderBatchAllocation(RESERVED)` trên lô ngẫu nhiên (kể cả lô hết hạn/đã hủy) nhưng không cộng `batch.reservedQty`. Đã sửa chỉ phân bổ `RESERVED` từ lô `LOAD-LOT-*` còn khả dụng (`SAFE`/`NEAR_EXPIRY`, `freeQty >= qty`) và cập nhật `batch.reservedQty` khớp 100% tổng `RESERVED` allocation (`R == A`, `F = H - R >= 0`).
 3. **Lỗi `issuedQty` âm:** Trước đây `received` sinh trong `[40, 99]` trong khi `onHand` sinh trong `[20, 54]` dẫn tới `issued = received - onHand` bị âm (`-4`). Đã nâng `received = 60 + rng.nextInt(60)` đảm bảo `issued >= 0` và `onHand + issued <= received`.
 4. **Lỗi ngày thu hoạch sau ngày hết hạn (`harvestDate > expiryDate`):** Ở các lô `EXPIRED`/`DISPOSED` trong `seedLoadDatasetIfNeeded()`, `harvestDate` sinh ngẫu nhiên độc lập với `expiryDate`. Đã tính `harvestDate` lùi từ `expiryDate` để mọi lô luôn thỏa `harvestDate < expiryDate` và `disposedAt >= expiryDate`.
 5. **Đủ nhật ký canh tác & phiếu tiêu hủy cho toàn bộ 180 lô:** Bổ sung `CultivationLog` (`HARVESTING`, version 1) cho 38 lô mặc định và 135 lô `load-seed` chưa có nhật ký; bổ sung `InventoryAdjustment(EXPIRED_DISPOSED)` cho 9 lô `DISPOSED` của `load-seed`.
 6. **Nhất quán giao hàng tươi sống (`FRESH` vs `DeliveryMode`):** Sửa `ORD-DEMO-006` và các đơn `load-seed` chứa sản phẩm `FRESH` không dùng `STANDARD_GHN` mà tự động dùng `FRESH_SAME_DAY`.
-7. **Nhất quán `PaymentTransaction` & `AllocationStatus`:** Tạo đầy đủ `PaymentTransaction` cho toàn bộ đơn `VNPAY` trong `load-seed` (`PAID`/`FAILED` khớp `order.paymentStatus` và `totalAmountVnd`); gán `AllocationStatus.DAMAGED_WRITTEN_OFF` cho các đơn `FAILED` (`DELIVERY_FAILED`).
+7. **Nhất quán `PaymentTransaction` & `AllocationStatus`:** Tạo đầy đủ `PaymentTransaction` cho toàn bộ đơn `VNPAY` trong `load-seed` (`PAID`/`FAILED` khớp `order.paymentStatus` và `totalAmountVnd`); gán `AllocationStatus.DAMAGED_WRITTEN_OFF` cho các đơn `FAILED` (`DELIVERY_FAILED`) và đặt `payStatus = PAID` + `PaymentTransactionStatus.PAID` cho đơn `VNPAY` đã xuất giao nhưng giao thất bại. `DataSeederValidationTests` cũng lọc `KPI-006` theo `o.getFailedAt()` khớp đúng `OrderRepository`.
 
 ---
 
@@ -95,7 +95,8 @@ Tự động chạy khi khởi động ứng dụng (`agritrace.seed.enabled=tru
 ```
 
 ### 5.2 Khởi tạo tập dữ liệu chuẩn 6 tháng (30 users / 88 SP / 220 lô / 480 đơn)
-Kích hoạt profile `load-seed` (idempotent — chạy lại nhiều lần không tạo trùng, không ghi đè dữ liệu thực):
+Kích hoạt profile `load-seed` (idempotent — chạy lại nhiều lần không tạo trùng; tự bỏ qua nếu DB đã có dữ liệu thực không mang marker demo `admin@agritrace.vn`):
+*(Ngoài ra `StartupRunner` còn gọi `blogAndPostPurchaseSeeder.seedIfEmpty()`, `analyticsDataSeeder.seedIfEmpty()` và `dataSeeder.seedVouchersIfNeeded()`.)*
 ```powershell
 # Trên MySQL
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=load-seed"
