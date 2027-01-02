@@ -27,6 +27,7 @@ import iostar.vn.farm.FarmCertificationRepository;
 import iostar.vn.farm.FarmRepository;
 import iostar.vn.flashsale.FlashSaleCampaign;
 import iostar.vn.flashsale.FlashSaleCampaignRepository;
+import iostar.vn.flashsale.FlashSaleService;
 import iostar.vn.inventory.AdjustmentReason;
 import iostar.vn.inventory.BatchStatus;
 import iostar.vn.inventory.CultivationLog;
@@ -180,7 +181,42 @@ public class DataSeeder {
 			blogAndPostPurchaseSeeder.seedIfEmpty();
 			analyticsDataSeeder.seedIfEmpty();
 			dataSeeder.seedVouchersIfNeeded();
+			dataSeeder.reconcileSeededFlashSalePricesIfNeeded();
 		}
+	}
+
+	@Transactional
+	public int reconcileSeededFlashSalePricesIfNeeded() {
+		LocalDateTime now = LocalDateTime.now(clock);
+		List<FlashSaleCampaign> updated = new ArrayList<>();
+		for (FlashSaleCampaign c : flashSaleCampaignRepository.findAllWithDetails()) {
+			if (!isSeededFlashSaleCampaign(c)) {
+				continue;
+			}
+			long expectedPrice = FlashSaleService.calculateSalePriceVnd(
+					c.getBatch().getSku().getPriceVnd(), c.getDiscountPercent());
+			if (c.getSalePriceVnd() != expectedPrice) {
+				c.setSalePriceVnd(expectedPrice);
+				c.setUpdatedAt(now);
+				updated.add(c);
+			}
+		}
+		if (!updated.isEmpty()) {
+			flashSaleCampaignRepository.saveAll(updated);
+			log.info("DataSeeder: reconciled {} seeded Flash Sale campaign prices.", updated.size());
+		}
+		return updated.size();
+	}
+
+	private static boolean isSeededFlashSaleCampaign(FlashSaleCampaign c) {
+		if (c == null || c.getBatch() == null) {
+			return false;
+		}
+		String batchCode = c.getBatch().getBatchCode();
+		String title = c.getTitle();
+		boolean isCuratedSeed = batchCode != null && batchCode.startsWith("AT-") && batchCode.contains("-FS-");
+		boolean isLoadSeed = title != null && title.startsWith("[FS-6M]");
+		return isCuratedSeed || isLoadSeed;
 	}
 
 	@Transactional
@@ -685,13 +721,13 @@ public class DataSeeder {
 
 		// 9. Four active Flash Sale campaigns on NEAR_EXPIRY batches
 		FlashSaleCampaign fs1 = saveFlashSale(b.get("fs-xl"), "Giải cứu xà lách thủy canh tươi sáng",
-				30, 20000, 20, 2, 6, 3, now.minusHours(2), now.plusHours(22), now);
+				30, 20, 2, 6, 3, now.minusHours(2), now.plusHours(22), now);
 		FlashSaleCampaign fs2 = saveFlashSale(b.get("fs-tl"), "Flash Sale thanh long ruột đỏ ngọt mát",
-				25, 36000, 18, 0, 5, 3, now.minusHours(2), now.plusHours(22), now);
+				25, 18, 0, 5, 3, now.minusHours(2), now.plusHours(22), now);
 		FlashSaleCampaign fs3 = saveFlashSale(b.get("fs-xo"), "Ưu đãi xoài cát Chu chín cây trong ngày",
-				35, 44000, 16, 0, 4, 2, now.minusHours(2), now.plusHours(22), now);
+				35, 16, 0, 4, 2, now.minusHours(2), now.plusHours(22), now);
 		FlashSaleCampaign fs4 = saveFlashSale(b.get("fs-st25"), "Trợ giá gạo ST25 Sóc Trăng lô cận hạn",
-				20, 71000, 25, 0, 8, 2, now.minusHours(2), now.plusHours(22), now);
+				20, 25, 0, 8, 2, now.minusHours(2), now.plusHours(22), now);
 
 		// 10. Two InventoryAdjustments (DAMAGED + EXPIRED_DISPOSED for KPI-006)
 		saveAdjustment("ADJ-SEED-001", b.get("disp-2"), AdjustmentReason.DAMAGED, -4, 4, 0,
@@ -720,7 +756,7 @@ public class DataSeeder {
 		Order ordComp3 = createOrder(customer, "ORD-DEMO-003", OrderStatus.COMPLETED, PaymentMethod.COD, PaymentStatus.PAID,
 				DeliveryMode.FRESH_SAME_DAY, ShipmentStatus.DELIVERED, 0, now.minusDays(9), now.minusDays(8),
 				true, false, null, "Đơn có sản phẩm Flash Sale");
-		addOrderLine(ordComp3, s.get("xl-250"), b.get("fs-xl"), SaleType.FLASH_SALE, fs1, 2, 20000, AllocationStatus.ISSUED, now.minusDays(9));
+		addOrderLine(ordComp3, s.get("xl-250"), b.get("fs-xl"), SaleType.FLASH_SALE, fs1, 2, fs1.getSalePriceVnd(), AllocationStatus.ISSUED, now.minusDays(9));
 		addOrderLine(ordComp3, s.get("st25-5000"), b.get("safe-st25-5"), SaleType.REGULAR, null, 2, 215000, AllocationStatus.ISSUED, now.minusDays(9));
 		finalizeAndSaveOrder(ordComp3);
 
@@ -782,7 +818,7 @@ public class DataSeeder {
 		Order ordPendCod = createOrder(customer, "ORD-DEMO-010", OrderStatus.PENDING, PaymentMethod.COD, PaymentStatus.UNPAID,
 				DeliveryMode.WAREHOUSE_PICKUP, ShipmentStatus.NOT_CREATED, 0, now.minusHours(1), null,
 				false, false, null, "Chờ xác nhận đơn COD");
-		addOrderLine(ordPendCod, s.get("xl-250"), b.get("fs-xl"), SaleType.FLASH_SALE, fs1, 2, 20000, AllocationStatus.RESERVED, now.minusHours(1));
+		addOrderLine(ordPendCod, s.get("xl-250"), b.get("fs-xl"), SaleType.FLASH_SALE, fs1, 2, fs1.getSalePriceVnd(), AllocationStatus.RESERVED, now.minusHours(1));
 		finalizeAndSaveOrder(ordPendCod);
 
 		Order ordPendVnp = createOrder(customer, "ORD-DEMO-011", OrderStatus.PENDING, PaymentMethod.VNPAY, PaymentStatus.PENDING,
@@ -1583,7 +1619,7 @@ public class DataSeeder {
 			ProductBatch batch = eligible.get((i * 7) % eligible.size());
 			long basePrice = batch.getSku().getPriceVnd();
 			int discount = 20 + (i % 4) * 5;
-			long salePrice = Math.max(10000L, Math.round((basePrice * (100 - discount) / 100.0) / 1000.0) * 1000L);
+			long salePrice = FlashSaleService.calculateSalePriceVnd(basePrice, discount);
 			LocalDateTime startAt = now.minusDays(startDaysAgo[i]);
 			LocalDateTime endAt = startAt.plusDays(durationDays[i]);
 			boolean isActive = !endAt.isBefore(now);
@@ -2067,10 +2103,11 @@ public class DataSeeder {
 	}
 
 	private FlashSaleCampaign saveFlashSale(
-			ProductBatch batch, String title, int discountPercent, long salePriceVnd,
+			ProductBatch batch, String title, int discountPercent,
 			int quotaQty, int reservedQty, int soldQty, int maxQtyPerUser,
 			LocalDateTime startAt, LocalDateTime endAt, LocalDateTime now
 	) {
+		long salePriceVnd = FlashSaleService.calculateSalePriceVnd(batch.getSku().getPriceVnd(), discountPercent);
 		return flashSaleCampaignRepository.save(FlashSaleCampaign.builder()
 				.batch(batch)
 				.title(title)

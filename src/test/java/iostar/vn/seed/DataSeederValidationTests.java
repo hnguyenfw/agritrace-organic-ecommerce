@@ -17,6 +17,9 @@ import iostar.vn.farm.Farm;
 import iostar.vn.farm.FarmCertification;
 import iostar.vn.farm.FarmCertificationRepository;
 import iostar.vn.farm.FarmRepository;
+import iostar.vn.flashsale.FlashSaleCampaign;
+import iostar.vn.flashsale.FlashSaleCampaignRepository;
+import iostar.vn.flashsale.FlashSaleService;
 import iostar.vn.inventory.AdjustmentReason;
 import iostar.vn.inventory.BatchStatus;
 import iostar.vn.inventory.CultivationLog;
@@ -95,6 +98,9 @@ class DataSeederValidationTests {
 
 	@Autowired
 	private ProductBatchRepository productBatchRepository;
+
+	@Autowired
+	private FlashSaleCampaignRepository flashSaleCampaignRepository;
 
 	@Autowired
 	private CultivationLogRepository cultivationLogRepository;
@@ -499,6 +505,27 @@ class DataSeederValidationTests {
 		assertThat(summary.kpi004ExpiredUndisposedBatches()).isEqualTo(expectedExpiredUndisposed);
 		assertThat(summary.kpi006LossQty()).isEqualTo(expectedAdjLossQty + expectedFailedLossQty);
 		assertThat(expectedFsSoldQty).isGreaterThan(0L);
+
+		// Every seeded Flash Sale campaign (curated + [FS-6M]) must match FlashSaleService.calculateSalePriceVnd
+		List<FlashSaleCampaign> seededCampaigns = flashSaleCampaignRepository.findAllWithDetails();
+		assertThat(seededCampaigns).hasSizeGreaterThanOrEqualTo(12);
+		for (FlashSaleCampaign c : seededCampaigns) {
+			long expectedSalePrice = FlashSaleService.calculateSalePriceVnd(
+					c.getBatch().getSku().getPriceVnd(), c.getDiscountPercent());
+			assertThat(c.getSalePriceVnd())
+					.as("Flash Sale '%s' (%s, base=%d, -%d%%)", c.getTitle(), c.getBatch().getBatchCode(),
+							c.getBatch().getSku().getPriceVnd(), c.getDiscountPercent())
+					.isEqualTo(expectedSalePrice);
+		}
+		// Reconciliation must be a no-op when prices already match, and fix any legacy mismatch
+		assertThat(dataSeeder.reconcileSeededFlashSalePricesIfNeeded()).isZero();
+		FlashSaleCampaign sampleFs = seededCampaigns.get(0);
+		long expectedSamplePrice = sampleFs.getSalePriceVnd();
+		sampleFs.setSalePriceVnd(expectedSamplePrice - 300L);
+		flashSaleCampaignRepository.saveAndFlush(sampleFs);
+		assertThat(dataSeeder.reconcileSeededFlashSalePricesIfNeeded()).isEqualTo(1);
+		assertThat(flashSaleCampaignRepository.findById(sampleFs.getId()).orElseThrow().getSalePriceVnd())
+				.isEqualTo(expectedSamplePrice);
 
 		// KPI-004 must NOT change when changing date filter
 		DashboardDtos.SummaryDto shortSummary = adminDashboardService.getSummary(today.minusDays(6), today, null);
