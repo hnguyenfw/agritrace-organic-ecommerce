@@ -444,11 +444,11 @@ class DataSeederValidationTests {
 				.longValue();
 
 		long expectedOnHand = batches.stream()
-				.filter(b -> b.getStatus() != BatchStatus.DISPOSED)
+				.filter(b -> b.getStatus() != BatchStatus.DISPOSED && b.getStatus() != BatchStatus.RECALLED)
 				.mapToLong(ProductBatch::getOnHandQty)
 				.sum();
 		long expectedFree = batches.stream()
-				.filter(b -> b.getStatus() != BatchStatus.DISPOSED)
+				.filter(b -> b.getStatus() != BatchStatus.DISPOSED && b.getStatus() != BatchStatus.RECALLED)
 				.mapToLong(ProductBatch::getFreeQty)
 				.sum();
 		long expectedNearExpiry = batches.stream()

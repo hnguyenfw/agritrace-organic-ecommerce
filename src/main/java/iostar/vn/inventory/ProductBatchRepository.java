@@ -178,8 +178,8 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
 
 	@Query("""
 			SELECT
-				COALESCE(SUM(CASE WHEN b.status <> :disposed THEN (b.onHandQty - b.reservedQty) ELSE 0 END), 0),
-				COALESCE(SUM(CASE WHEN b.status <> :disposed THEN b.onHandQty ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled) THEN (b.onHandQty - b.reservedQty) ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled) THEN b.onHandQty ELSE 0 END), 0),
 				COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled)
 				                   AND b.onHandQty > 0
 				                   AND b.expiryDate >= :today
