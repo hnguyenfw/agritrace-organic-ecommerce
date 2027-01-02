@@ -4,6 +4,12 @@ import iostar.vn.auth.CustomUserDetails;
 import iostar.vn.auth.Role;
 import iostar.vn.auth.User;
 import iostar.vn.auth.UserRepository;
+import iostar.vn.blog.BlogCategory;
+import iostar.vn.blog.BlogCategoryRepository;
+import iostar.vn.blog.BlogPost;
+import iostar.vn.blog.BlogPostRepository;
+import iostar.vn.blog.BlogPostStatus;
+import iostar.vn.blog.BlogPostType;
 import iostar.vn.catalog.Category;
 import iostar.vn.catalog.CategoryRepository;
 import iostar.vn.catalog.DeliveryGroup;
@@ -23,8 +29,12 @@ import iostar.vn.order.Order;
 import iostar.vn.order.OrderLifecycleService;
 import iostar.vn.order.OrderRepository;
 import iostar.vn.order.OrderStatus;
+import iostar.vn.order.PaymentMethod;
+import iostar.vn.order.PaymentStatus;
+import iostar.vn.order.ShipmentStatus;
 import iostar.vn.seed.AnalyticsDataSeeder;
 import iostar.vn.seed.DataSeeder;
+import iostar.vn.shipping.DeliveryMode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -91,6 +101,10 @@ class MarketingTrackingAnalyticsTests {
 	private FarmRepository farmRepository;
 	@Autowired
 	private ProductBatchRepository batchRepository;
+	@Autowired
+	private BlogCategoryRepository blogCategoryRepository;
+	@Autowired
+	private BlogPostRepository blogPostRepository;
 	@Autowired
 	private Clock clock;
 
@@ -287,5 +301,143 @@ class MarketingTrackingAnalyticsTests {
 				today.minusDays(179), today, null, "REAL");
 		assertThat(realOnly.totalEvents()).isZero();
 		assertThat(realOnly.completedOrders()).isZero();
+	}
+
+	@Test
+	void blogAnalyticsNeverUsesHashCodeFallbackAndEnforcesPrePurchaseLastTouch() {
+		LocalDateTime now = LocalDateTime.now(clock);
+		LocalDate today = now.toLocalDate();
+
+		User author = userRepository.save(User.builder()
+				.fullName("Blog Author")
+				.email("blog-author-" + UUID.randomUUID() + "@agritrace.vn")
+				.passwordHash("hash")
+				.role(Role.ROLE_ADMIN)
+				.locked(false)
+				.sessionVersion(1)
+				.createdAt(now)
+				.updatedAt(now)
+				.build());
+		User buyer = userRepository.save(User.builder()
+				.fullName("Blog Buyer")
+				.email("blog-buyer-" + UUID.randomUUID() + "@agritrace.vn")
+				.passwordHash("hash")
+				.role(Role.ROLE_USER)
+				.locked(false)
+				.sessionVersion(1)
+				.createdAt(now)
+				.updatedAt(now)
+				.build());
+
+		BlogCategory cat = blogCategoryRepository.save(BlogCategory.builder()
+				.name("Công thức test")
+				.slug("cong-thuc-test-" + UUID.randomUUID().toString().substring(0, 6))
+				.active(true)
+				.createdAt(now)
+				.updatedAt(now)
+				.build());
+
+		BlogPost postA = savePublishedPost(cat, author, "post-a-" + UUID.randomUUID().toString().substring(0, 6), "Bài A", now);
+		BlogPost postB = savePublishedPost(cat, author, "post-b-" + UUID.randomUUID().toString().substring(0, 6), "Bài B", now);
+		BlogPost postC = savePublishedPost(cat, author, "post-c-" + UUID.randomUUID().toString().substring(0, 6), "Bài C", now);
+
+		// Order 1: utm_source=blog, viewed only /blog hub (no specific post) -> channel-level only, 0 post attribution
+		Order ordChannelOnly = saveCompletedOrder(buyer, "ORD-BLOG-CH-" + UUID.randomUUID().toString().substring(0, 6), 150_000L, now.minusMinutes(20));
+		analyticsEventRepository.saveAll(List.of(
+				AnalyticsEvent.builder().eventType(AnalyticsEventType.PAGE_VIEW).sessionId("sid-blog-hub").pagePath("/blog")
+						.utmSource("blog").utmMedium("referral").deviceType("DESKTOP").simulated(false).createdAt(now.minusMinutes(30)).build(),
+				AnalyticsEvent.builder().eventType(AnalyticsEventType.PAGE_VIEW).sessionId("sid-blog-hub").pagePath("/blog/cong-thuc")
+						.utmSource("blog").utmMedium("referral").deviceType("DESKTOP").simulated(false).createdAt(now.minusMinutes(25)).build(),
+				AnalyticsEvent.builder().eventType(AnalyticsEventType.PURCHASE).sessionId("sid-blog-hub").orderId(ordChannelOnly.getId())
+						.pagePath("/tai-khoan/don-hang").utmSource("blog").utmMedium("referral").deviceType("DESKTOP").simulated(false).createdAt(now.minusMinutes(20)).build()
+		));
+
+		// Order 2: viewed postA (-30m) -> postB (-20m) -> PURCHASE (-10m) -> postC (-1m, AFTER purchase!)
+		// Must attribute to postB ONLY (last-touch BEFORE purchase), NOT postA and NOT postC
+		Order ordPrePurchase = saveCompletedOrder(buyer, "ORD-BLOG-LT-" + UUID.randomUUID().toString().substring(0, 6), 250_000L, now.minusMinutes(10));
+		analyticsEventRepository.saveAll(List.of(
+				AnalyticsEvent.builder().eventType(AnalyticsEventType.PAGE_VIEW).sessionId("sid-last-touch").pagePath("/blog/" + postA.getSlug())
+						.utmSource("google").utmMedium("organic").deviceType("MOBILE").simulated(false).createdAt(now.minusMinutes(30)).build(),
+				AnalyticsEvent.builder().eventType(AnalyticsEventType.PAGE_VIEW).sessionId("sid-last-touch").pagePath("/blog/" + postB.getSlug())
+						.utmSource("google").utmMedium("organic").deviceType("MOBILE").simulated(false).createdAt(now.minusMinutes(20)).build(),
+				AnalyticsEvent.builder().eventType(AnalyticsEventType.PURCHASE).sessionId("sid-last-touch").orderId(ordPrePurchase.getId())
+						.pagePath("/tai-khoan/don-hang").utmSource("google").utmMedium("organic").deviceType("MOBILE").simulated(false).createdAt(now.minusMinutes(10)).build(),
+				AnalyticsEvent.builder().eventType(AnalyticsEventType.PAGE_VIEW).sessionId("sid-last-touch").pagePath("/blog/" + postC.getSlug())
+						.utmSource("google").utmMedium("organic").deviceType("MOBILE").simulated(false).createdAt(now.minusMinutes(1)).build()
+		));
+
+		DashboardDtos.BlogAnalyticsDto blogDto = adminDashboardService.getBlogAnalytics(today.minusDays(1), today);
+
+		// Only 3 valid post page views (postA, postB, postC); /blog and /blog/cong-thuc must NOT be counted as post views
+		assertThat(blogDto.totalViews()).isEqualTo(3L);
+		// Channel total includes both ordChannelOnly (utm_source=blog) and ordPrePurchase (assisted by postB)
+		assertThat(blogDto.attributedOrders()).isEqualTo(2L);
+		assertThat(blogDto.attributedRevenueVnd()).isEqualTo(400_000L);
+
+		DashboardDtos.BlogTopPostItem itemA = blogDto.topPosts().stream().filter(p -> p.postId().equals(postA.getId())).findFirst().orElseThrow();
+		DashboardDtos.BlogTopPostItem itemB = blogDto.topPosts().stream().filter(p -> p.postId().equals(postB.getId())).findFirst().orElseThrow();
+		DashboardDtos.BlogTopPostItem itemC = blogDto.topPosts().stream().filter(p -> p.postId().equals(postC.getId())).findFirst().orElseThrow();
+
+		assertThat(itemA.views()).isEqualTo(1L);
+		assertThat(itemA.attributedOrders()).isZero();
+		assertThat(itemA.attributedRevenueVnd()).isZero();
+
+		assertThat(itemB.views()).isEqualTo(1L);
+		assertThat(itemB.attributedOrders()).isEqualTo(1L);
+		assertThat(itemB.attributedRevenueVnd()).isEqualTo(250_000L);
+
+		assertThat(itemC.views()).isEqualTo(1L);
+		assertThat(itemC.attributedOrders()).isZero();
+		assertThat(itemC.attributedRevenueVnd()).isZero();
+	}
+
+	private BlogPost savePublishedPost(BlogCategory cat, User author, String slug, String title, LocalDateTime now) {
+		return blogPostRepository.save(BlogPost.builder()
+				.category(cat)
+				.author(author)
+				.postType(BlogPostType.ARTICLE)
+				.status(BlogPostStatus.PUBLISHED)
+				.title(title)
+				.slug(slug)
+				.excerpt("Tóm tắt " + title)
+				.content("<p>Nội dung " + title + "</p>")
+				.publishedAt(now.minusDays(1))
+				.createdAt(now.minusDays(1))
+				.updatedAt(now.minusDays(1))
+				.build());
+	}
+
+	private Order saveCompletedOrder(User buyer, String code, long subtotalVnd, LocalDateTime completedAt) {
+		return orderRepository.save(Order.builder()
+				.orderCode(code)
+				.user(buyer)
+				.idempotencyKey("IDEM-" + code)
+				.cartHash("HASH-" + code)
+				.orderStatus(OrderStatus.COMPLETED)
+				.paymentMethod(PaymentMethod.COD)
+				.paymentStatus(PaymentStatus.PAID)
+				.deliveryMode(DeliveryMode.FRESH_SAME_DAY)
+				.shipmentStatus(ShipmentStatus.DELIVERED)
+				.recipientName(buyer.getFullName())
+				.recipientPhone("0909123456")
+				.provinceId(202)
+				.provinceName("TP. Hồ Chí Minh")
+				.districtId(1454)
+				.districtName("Quận 1")
+				.wardCode("21201")
+				.wardName("Phường Bến Nghé")
+				.addressLine("12 Nguyễn Huệ")
+				.containsFresh(true)
+				.totalWeightGrams(500)
+				.subtotalVnd(subtotalVnd)
+				.shippingFeeVnd(0L)
+				.totalAmountVnd(subtotalVnd)
+				.carrierLabel("AgriTrace Express")
+				.completedAt(completedAt)
+				.stockDeducted(true)
+				.stockReleased(false)
+				.createdAt(completedAt.minusMinutes(15))
+				.updatedAt(completedAt)
+				.build());
 	}
 }

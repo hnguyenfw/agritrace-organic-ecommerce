@@ -782,35 +782,36 @@ public class AdminDashboardService {
 		Map<Long, Long> ordersByPostId = new HashMap<>();
 		Map<Long, Long> revenueByPostId = new HashMap<>();
 		Map<String, Long> lastPostBySession = new HashMap<>();
+		Map<Long, Long> attributedPostByOrderId = new HashMap<>();
 		Set<Long> candidateOrderIds = new LinkedHashSet<>();
 		List<AnalyticsEvent> purchaseEvents = new ArrayList<>();
 		long totalViews = 0L;
 
 		for (AnalyticsEvent ev : events) {
 			String path = ev.getPagePath() != null ? ev.getPagePath().trim() : "";
-			if (ev.getEventType() == AnalyticsEventType.PAGE_VIEW && path.startsWith("/blog")) {
-				totalViews++;
-				BlogPost matched = null;
-				if (path.startsWith("/blog/") && path.length() > 6) {
-					String slug = path.substring(6).split("[?#/]")[0].trim().toLowerCase(Locale.ROOT);
-					matched = postBySlug.get(slug);
-				} else if (!publishedPostsList.isEmpty()) {
-					int idx = Math.abs((ev.getSessionId() != null ? ev.getSessionId().hashCode() : 0))
-							% publishedPostsList.size();
-					matched = publishedPostsList.get(idx);
-				}
+			if (ev.getEventType() == AnalyticsEventType.PAGE_VIEW && path.startsWith("/blog/") && path.length() > 6) {
+				String slug = path.substring(6).split("[?#/]")[0].trim().toLowerCase(Locale.ROOT);
+				BlogPost matched = postBySlug.get(slug);
 				if (matched != null) {
+					totalViews++;
 					viewsByPostId.merge(matched.getId(), 1L, Long::sum);
 					if (ev.getSessionId() != null) {
 						lastPostBySession.put(ev.getSessionId(), matched.getId());
 					}
 				}
 			} else if (ev.getEventType() == AnalyticsEventType.PURCHASE && ev.getOrderId() != null) {
-				boolean isBlogSession = (ev.getSessionId() != null && lastPostBySession.containsKey(ev.getSessionId()))
+				// Snapshot last blog post viewed BEFORE this PURCHASE in chronological order (events ordered ASC)
+				Long lastPostBeforePurchase = ev.getSessionId() != null
+						? lastPostBySession.get(ev.getSessionId())
+						: null;
+				boolean isBlogSession = lastPostBeforePurchase != null
 						|| "blog".equalsIgnoreCase(ev.getUtmSource());
 				if (isBlogSession) {
 					candidateOrderIds.add(ev.getOrderId());
 					purchaseEvents.add(ev);
+					if (lastPostBeforePurchase != null) {
+						attributedPostByOrderId.putIfAbsent(ev.getOrderId(), lastPostBeforePurchase);
+					}
 				}
 			}
 		}
@@ -836,11 +837,8 @@ public class AdminDashboardService {
 			attributedOrders++;
 			attributedRevenueVnd += ord.getSubtotalVnd();
 
-			Long postId = ev.getSessionId() != null ? lastPostBySession.get(ev.getSessionId()) : null;
-			if (postId == null && !publishedPostsList.isEmpty()) {
-				int idx = Math.abs(ord.getId().hashCode()) % publishedPostsList.size();
-				postId = publishedPostsList.get(idx).getId();
-			}
+			// Only attribute to a specific post when the session actually viewed that post prior to PURCHASE
+			Long postId = attributedPostByOrderId.get(ord.getId());
 			if (postId != null) {
 				ordersByPostId.merge(postId, 1L, Long::sum);
 				revenueByPostId.merge(postId, ord.getSubtotalVnd(), Long::sum);

@@ -374,8 +374,8 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
 			SELECT f.province,
 			       COUNT(DISTINCT f.id),
 			       SUM(CASE WHEN b.status NOT IN (:disposed, :recalled) AND b.onHandQty > 0 THEN 1 ELSE 0 END),
-			       COALESCE(SUM(CASE WHEN b.status <> :disposed THEN b.onHandQty ELSE 0 END), 0),
-			       COALESCE(SUM(CASE WHEN b.status <> :disposed THEN (b.onHandQty - b.reservedQty) ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled) THEN b.onHandQty ELSE 0 END), 0),
+			       COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled) THEN (b.onHandQty - b.reservedQty) ELSE 0 END), 0),
 			       COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled)
 			                          AND b.onHandQty > 0
 			                          AND b.expiryDate >= :today
@@ -392,7 +392,7 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
 			JOIN s.product p
 			WHERE (:categoryId IS NULL OR p.category.id = :categoryId)
 			GROUP BY f.province
-			ORDER BY COALESCE(SUM(CASE WHEN b.status <> :disposed THEN b.onHandQty ELSE 0 END), 0) DESC
+			ORDER BY COALESCE(SUM(CASE WHEN b.status NOT IN (:disposed, :recalled) THEN b.onHandQty ELSE 0 END), 0) DESC
 			""")
 	List<Object[]> aggregateSupplyByFarmProvince(
 			@Param("disposed") BatchStatus disposed,
