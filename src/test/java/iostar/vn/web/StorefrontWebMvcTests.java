@@ -341,7 +341,7 @@ class StorefrontWebMvcTests {
 	}
 
 	@Test
-	void vnpaySimulatorRendersAllFiveButtons() throws Exception {
+	void vnpaySimulatorRendersQrSectionWithoutScenarioButtons() throws Exception {
 		CheckoutDtos.CheckoutResult result = fefoOrderService.placeOrder(
 				testCustomer.getId(),
 				new CheckoutDtos.CheckoutRequest(
@@ -360,11 +360,15 @@ class StorefrontWebMvcTests {
 				.andReturn().getResponse().getContentAsString();
 
 		assertThat(html)
-				.contains("1. Thanh toán thành công (IPN + Return)")
-				.contains("2. Thành công nhưng trễ IPN")
-				.contains("3. Khách hủy / thanh toán thất bại")
-				.contains("4. Bỏ dở không thanh toán")
-				.contains("5. Giả lập lỗi mạng / lệch số tiền QueryDR");
+				.contains("/sandbox/vnpay/qr.png")
+				.contains("/sandbox/vnpay/mobile-confirm")
+				.contains("Quét mã QR để thanh toán tự động")
+				.doesNotContain("sim-grid")
+				.doesNotContain("1. Thanh toán thành công (IPN + Return)")
+				.doesNotContain("2. Thành công nhưng trễ IPN")
+				.doesNotContain("3. Khách hủy / thanh toán thất bại")
+				.doesNotContain("4. Bỏ dở không thanh toán")
+				.doesNotContain("5. Giả lập lỗi mạng / lệch số tiền QueryDR");
 	}
 
 	@Test
