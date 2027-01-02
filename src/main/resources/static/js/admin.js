@@ -1114,10 +1114,11 @@
     var bulletList = document.getElementById('lifecycle-bullet-list');
     if (bulletList) {
       var rows = [
-        { key: 'EXPIRED_LE_0', label: '≤ 0 ngày (Đã hết hạn)', color: '#dc2626', targetPct: 5 },
-        { key: 'DAYS_1_2', label: '1–2 ngày (Cận hạn khẩn)', color: '#ea580c', targetPct: 15 },
-        { key: 'DAYS_3_7', label: '3–7 ngày (Cận hạn theo dõi)', color: '#f59e0b', targetPct: 30 },
-        { key: 'DAYS_GT_7', label: '> 7 ngày (An toàn)', color: '#16a34a', targetPct: 75 }
+        { key: 'EXPIRED', label: 'Đã hết hạn (< 0 ngày)', color: '#dc2626', targetPct: 5 },
+        { key: '0_2_DAYS', label: '0–2 ngày (Cận hạn khẩn)', color: '#ea580c', targetPct: 10 },
+        { key: '3_7_DAYS', label: '3–7 ngày (Cận hạn theo dõi)', color: '#f59e0b', targetPct: 20 },
+        { key: '8_30_DAYS', label: '8–30 ngày (Ổn định)', color: '#2563eb', targetPct: 30 },
+        { key: 'OVER_30_DAYS', label: '> 30 ngày (An toàn dài hạn)', color: '#16a34a', targetPct: 60 }
       ];
       var totalBatches = rows.reduce(function (acc, r) { return acc + Number(aging[r.key] || 0); }, 0);
       if (totalBatches <= 0) {
